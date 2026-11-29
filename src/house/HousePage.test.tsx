@@ -1,10 +1,18 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HouseMember, HouseServerMessage, HouseState } from '../../shared/house-protocol.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
-import { getLastHouse, getName, getShape, getToken, setName, setShape } from '../online/identity.ts'
+import {
+  getLastHouse,
+  getName,
+  getShape,
+  getToken,
+  setLastHouse,
+  setName,
+  setShape,
+} from '../online/identity.ts'
 import { HousePage } from './HousePage.tsx'
 import type { HouseDeps } from './useHouse.ts'
 
@@ -360,6 +368,302 @@ describe('inviting in the house', () => {
   })
 })
 
+const peopleRegion = (name = 'Wie er is') => within(screen.getByRole('region', { name }))
+
+describe('the people you can do something with', () => {
+  const scrollIntoView = vi.fn()
+  beforeEach(() => {
+    // jsdom has no scrolling to an element.
+    Element.prototype.scrollIntoView = scrollIntoView
+  })
+  afterEach(() => {
+    scrollIntoView.mockReset()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  const person = (
+    id: string,
+    name: string,
+    shape?: HouseMember['shape'],
+    status: HouseMember['status'] = 'free',
+  ): HouseMember => ({ id, name, ...(shape ? { shape } : {}), status })
+  const anna = person('a', 'Anna', 'heart')
+  const bas = person('b', 'Bas', 'star')
+  const cor = person('c', 'Cor')
+  const dirk = person('d', 'Dirk', 'moon', 'playing')
+
+  const row = (name: string) => screen.getByRole('button', { name: `Acties voor ${name}` })
+  const rows = () => peopleRegion().queryAllByRole('button', { expanded: false })
+  const actions = () =>
+    peopleRegion()
+      .queryAllByRole('button')
+      .filter((button) => !button.hasAttribute('aria-expanded'))
+      .map((button) => button.textContent)
+
+  async function inHouse(members: HouseMember[]) {
+    const { sockets, deps } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(house(members))
+    return { user, socket, sockets, deps }
+  }
+
+  it('makes a row of everybody else who is free, and of nobody else', async () => {
+    await inHouse([
+      anna,
+      bas,
+      cor,
+      dirk,
+      person('e', 'Eva', 'bolt', 'invited'),
+      person('f', 'Fie', 'fort', 'inviting'),
+      { ...person('g', 'Bas'), number: 2 },
+    ])
+    expect(rows().map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Acties voor Bas',
+      'Acties voor Cor',
+      'Acties voor Bas (2)',
+    ])
+    // The name and the status are heard too, and the text is as it was.
+    expect(row('Bas')).toHaveAccessibleDescription('Bas – vrij')
+    expect(row('Cor')).toHaveAccessibleDescription('Cor – kiest nog – vrij')
+    expect(row('Bas')).toHaveTextContent(/^Bas – vrij$/)
+    expect(
+      peopleRegion()
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Anna – jij – vrij',
+      'Bas – vrij',
+      'Cor – kiest nog – vrij',
+      'Dirk – speelt',
+      'Eva – uitgenodigd',
+      'Fie – nodigt uit',
+      'Bas (2) – kiest nog – vrij',
+    ])
+    expect(actions()).toEqual([])
+  })
+
+  it('opens one row at a time, with the keyboard too, and closes the open one when pressed', async () => {
+    const { user } = await inHouse([anna, bas, person('c', 'Cor', 'moon')])
+    await user.click(row('Bas'))
+    expect(row('Bas')).toHaveAttribute('aria-expanded', 'true')
+    expect(actions()).toEqual(['Uitnodigen', 'Uit het huis halen'])
+    expect(screen.getByRole('button', { name: 'Uitnodigen' })).toHaveClass('button-primary')
+    expect(screen.getByRole('button', { name: 'Uit het huis halen' })).not.toHaveClass(
+      'button-primary',
+    )
+    await user.click(row('Cor'))
+    expect(row('Bas')).toHaveAttribute('aria-expanded', 'false')
+    expect(row('Cor')).toHaveAttribute('aria-expanded', 'true')
+    expect(actions()).toHaveLength(2)
+    await user.click(row('Cor'))
+    expect(actions()).toEqual([])
+
+    row('Bas').focus()
+    await user.keyboard('{Enter}')
+    expect(row('Bas')).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard(' ')
+    expect(row('Bas')).toHaveAttribute('aria-expanded', 'false')
+    await user.tab()
+    expect(row('Cor')).toHaveFocus()
+  })
+
+  it('closes a row when its person stops being free or leaves, and keeps it closed', async () => {
+    const { user, socket } = await inHouse([anna, bas])
+    await user.click(row('Bas'))
+    // Something else changes: the row stays open.
+    socket.receive(house([anna, bas, cor]))
+    expect(row('Bas')).toHaveAttribute('aria-expanded', 'true')
+    socket.receive(house([anna, { ...bas, status: 'invited' }, cor]))
+    expect(screen.queryByRole('button', { name: 'Acties voor Bas' })).not.toBeInTheDocument()
+    expect(actions()).toEqual([])
+    socket.receive(house([anna, bas, cor]))
+    expect(row('Bas')).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(row('Bas'))
+    socket.receive(house([anna, cor]))
+    socket.receive(house([anna, bas, cor]))
+    expect(row('Bas')).toHaveAttribute('aria-expanded', 'false')
+    expect(actions()).toEqual([])
+  })
+
+  it.each([
+    ['they have no shape', [anna, person('b', 'Bas')]],
+    ['you have no shape', [person('a', 'Anna'), bas]],
+    ['you are not free', [{ ...anna, status: 'playing' as const }, bas]],
+  ])('offers only to take somebody out when %s', async (_, members) => {
+    const { user } = await inHouse(members)
+    await user.click(row('Bas'))
+    expect(actions()).toEqual(['Uit het huis halen'])
+  })
+
+  it('ticks the person you invite in the form and takes you there, sending nothing', async () => {
+    const { user, socket } = await inHouse([anna, bas, person('c', 'Cor', 'moon')])
+    const form = screen.getByRole('form', { name: 'Een spel beginnen' })
+    const box = (name: string) => within(form).getByRole('checkbox', { name })
+    await user.click(box('Cor'))
+    const sent = socket.sent.length
+    await user.click(row('Bas'))
+    await user.click(screen.getByRole('button', { name: 'Uitnodigen' }))
+    expect(box('Bas')).toBeChecked()
+    expect(box('Bas')).toHaveFocus()
+    expect(box('Cor')).toBeChecked()
+    expect(row('Bas')).toHaveAttribute('aria-expanded', 'false')
+    expect(scrollIntoView.mock.contexts[0]).toBe(form)
+    expect(socket.sent).toHaveLength(sent)
+
+    // Somebody ticked already stays ticked.
+    await user.click(row('Cor'))
+    await user.click(screen.getByRole('button', { name: 'Uitnodigen' }))
+    expect(box('Cor')).toBeChecked()
+    expect(box('Cor')).toHaveFocus()
+
+    await user.click(within(form).getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'invite', people: ['c', 'b'] })
+  })
+
+  it('puts away "Kies wie er meespeelt" when it ticks somebody', async () => {
+    const { user } = await inHouse([anna, bas])
+    await user.click(screen.getByRole('button', { name: 'Nodig uit' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Kies wie er meespeelt.')
+    await user.click(row('Bas'))
+    await user.click(screen.getByRole('button', { name: 'Uitnodigen' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('ticks no more people than the form allows, and goes to the title of the form', async () => {
+    const shapes = [
+      'star',
+      'moon',
+      'bolt',
+      'fort',
+      'circle',
+      'cross',
+      'square',
+      'triangle',
+      'diamond',
+      'oval',
+      'anchor',
+      'drop',
+    ] as const
+    const others = shapes.map((shape, index) =>
+      person(`p${index.toString()}`, `P${index.toString()}`, shape),
+    )
+    const { user } = await inHouse([anna, ...others])
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    const boxes = form.getAllByRole('checkbox')
+    for (const box of boxes.slice(0, 11)) await user.click(box)
+    await user.click(row('P11'))
+    await user.click(screen.getByRole('button', { name: 'Uitnodigen' }))
+    expect(boxes[11]).not.toBeChecked()
+    expect(boxes.filter((box) => (box as HTMLInputElement).checked)).toHaveLength(11)
+    expect(form.getByRole('heading', { name: 'Een spel beginnen' })).toHaveFocus()
+
+    // Somebody ticked already can still be gone to.
+    await user.click(row('P3'))
+    await user.click(screen.getByRole('button', { name: 'Uitnodigen' }))
+    expect(boxes[3]).toBeChecked()
+    expect(boxes[3]).toHaveFocus()
+  })
+
+  it('takes somebody out at once, and goes to "Wie er is"', async () => {
+    const { user, socket } = await inHouse([anna, bas])
+    await user.click(row('Bas'))
+    await user.click(screen.getByRole('button', { name: 'Uit het huis halen' }))
+    expect(socket.sent.at(-1)).toEqual({ type: 'remove', id: 'b' })
+    expect(screen.getByRole('heading', { name: 'Wie er is' })).toHaveFocus()
+    expect(row('Bas')).toHaveAttribute('aria-expanded', 'false')
+    socket.receive(house([anna]))
+    expect(peopleRegion().getAllByRole('listitem')).toHaveLength(1)
+  })
+})
+
+function showPage(visibility: DocumentVisibilityState) {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibility)
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
+
+/** Waits a long while, loses and finds the network, and puts the page away and back. */
+async function waitAround() {
+  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  await act(async () => {
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(0)
+  })
+  showPage('hidden')
+  showPage('visible')
+  await act(() => vi.advanceTimersByTimeAsync(60_000))
+}
+
+describe('being taken out of the house', () => {
+  const members: HouseState['members'] = [
+    { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
+    { id: 'b', name: 'Bas', shape: 'star', status: 'free' },
+  ]
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('says so, with only the way back to the start', async () => {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(house(members))
+    // In the middle of doing things: a row open, somebody ticked.
+    await user.click(screen.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(screen.getByRole('button', { name: 'Acties voor Bas' }))
+    expect(getLastHouse()).toBe('123456')
+    socket.closeFromServer(4403)
+    expect(screen.getByRole('alert')).toHaveTextContent('Je bent uit het huis gehaald.')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Terug naar het begin',
+    ])
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    expect(getLastHouse()).toBeNull()
+  })
+
+  it('does not come back by itself', async () => {
+    const { sockets, deps } = setup()
+    await enter()
+    const socket = await connected(sockets)
+    socket.receive(house(members))
+    vi.useFakeTimers()
+    socket.closeFromServer(4403)
+    await waitAround()
+    expect(sockets).toHaveLength(1)
+    expect(deps.api.houseExists).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('Je bent uit het huis gehaald.')
+    expect(getLastHouse()).toBeNull()
+  })
+
+  it('is not what a lost connection does: that does come back', async () => {
+    const { sockets } = setup()
+    await enter()
+    const socket = await connected(sockets)
+    socket.receive(house(members))
+    vi.useFakeTimers()
+    socket.closeFromServer(1006)
+    await waitAround()
+    expect(sockets.length).toBeGreaterThan(1)
+    expect(getLastHouse()).toBe('123456')
+  })
+
+  it('leaves another house this browser remembers alone', async () => {
+    const { sockets } = setup()
+    await enter()
+    const socket = await connected(sockets)
+    socket.receive(house(members))
+    // Another tab went into another house since.
+    setLastHouse('654321')
+    socket.closeFromServer(4403)
+    expect(getLastHouse()).toBe('654321')
+  })
+})
+
 describe.each([
   {
     language: 'en',
@@ -372,6 +676,11 @@ describe.each([
     yes: 'Play',
     no: 'No, thanks',
     invitedRows: ['Anna – you – invited', 'Bas – inviting', 'Cor – also invited'],
+    actionsFor: 'Actions for Bas',
+    inviteOne: 'Invite',
+    remove: 'Remove from the house',
+    removed: 'You have been removed from the house.',
+    back: 'Back to the start',
   },
   {
     language: 'fy',
@@ -384,10 +693,67 @@ describe.each([
     yes: 'Doch mei',
     no: 'Nee, tankewol',
     invitedRows: ['Anna – do – útnoege', 'Bas – noeget út', 'Cor – ek útnoege'],
+    actionsFor: 'Aksjes foar Bas',
+    inviteOne: 'Útnoegje',
+    remove: 'Út it hûs helje',
+    removed: 'Do bist út it hûs helle.',
+    back: 'Werom nei it begjin',
   },
 ] as const)(
   'the house in $language',
-  ({ language, title, enter: button, people, rows, invite, invited, yes, no, invitedRows }) => {
+  ({
+    language,
+    title,
+    enter: button,
+    people,
+    rows,
+    invite,
+    invited,
+    yes,
+    no,
+    invitedRows,
+    actionsFor,
+    inviteOne,
+    remove,
+    removed,
+    back,
+  }) => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('offers what can be done with somebody, and says when you are removed', async () => {
+      setLanguage(language)
+      setName('Anna')
+      const { sockets } = setup()
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: button }))
+      const socket = await connected(sockets)
+      socket.receive(
+        house([
+          { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
+          { id: 'b', name: 'Bas', shape: 'star', status: 'free' },
+          { id: 'c', name: 'Cor', shape: 'moon', status: 'playing' },
+        ]),
+      )
+      const list = within(screen.getByRole('region', { name: people }))
+      expect(list.getAllByRole('button')).toHaveLength(1)
+      await user.click(list.getByRole('button', { name: actionsFor }))
+      expect(list.getByRole('button', { name: inviteOne })).toBeVisible()
+      expect(list.getByRole('button', { name: remove })).toBeVisible()
+      expect(dutchLeaks(language)).toEqual([])
+      vi.useFakeTimers()
+      socket.closeFromServer(4403)
+      expect(screen.getByRole('alert')).toHaveTextContent(removed)
+      expect(screen.getByRole('link', { name: back })).toBeVisible()
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      expect(dutchLeaks(language)).toEqual([])
+      // And stays out: no new connection.
+      await waitAround()
+      expect(sockets).toHaveLength(1)
+      expect(screen.getByRole('alert')).toHaveTextContent(removed)
+    })
+
     it('says everything in the language', async () => {
       setLanguage(language)
       setName('Anna')

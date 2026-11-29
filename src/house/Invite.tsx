@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import type { SyntheticEvent } from 'react'
+import { useImperativeHandle, useRef, useState } from 'react'
+import type { Ref, SyntheticEvent } from 'react'
 import type { HouseClientMessage, HouseState } from '../../shared/house-protocol.ts'
 import { CLASSIC_FIELD, PLAYER_LIMITS } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
@@ -17,11 +17,22 @@ interface InviteProps {
   send: (message: HouseClientMessage) => void
 }
 
+/** What the list of people can ask of the form. */
+export interface InviteHandle {
+  /**
+   * Ticks this person, unless the form is full, and takes you to their checkbox (to the title of
+   * the form when it can't be ticked). Sends nothing.
+   */
+  pick: (id: string) => void
+}
+
+const checkboxId = (id: string) => `house-invite-person-${id}`
+
 /**
  * Starting a game: choosing who plays among those who are free and have a shape, and the field (as
  * on the start screen), and inviting them. Only for somebody who is free and has a shape.
  */
-export function InviteForm({ state, send }: InviteProps) {
+export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<InviteHandle> }) {
   const t = useText()
   const [chosen, setChosen] = useState<readonly string[]>([])
   const [field, setField] = useState<FieldSettings>(() => getRoomChoice()?.field ?? CLASSIC_FIELD)
@@ -33,6 +44,24 @@ export function InviteForm({ state, send }: InviteProps) {
   // Somebody who was chosen and isn't free any more is left out.
   const people = chosen.filter((id) => free.some((member) => member.id === id))
   const full = people.length >= PLAYER_LIMITS.max - 1
+  const form = useRef<HTMLFormElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+
+  useImperativeHandle(ref, () => ({
+    pick(id) {
+      const ticked = people.includes(id)
+      if (!ticked && !full) {
+        setMissing(false)
+        setChosen([...people, id])
+      }
+      const box = ticked || !full ? document.getElementById(checkboxId(id)) : null
+      const target = box ?? title.current
+      form.current?.scrollIntoView({ block: 'start' })
+      target?.focus({ preventScroll: true })
+      // In a long list of people their checkbox can be further down than the screen is high.
+      target?.scrollIntoView({ block: 'nearest' })
+    },
+  }))
 
   function invite(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -45,8 +74,15 @@ export function InviteForm({ state, send }: InviteProps) {
   }
 
   return (
-    <form className="house-invite" aria-labelledby="house-invite-title" onSubmit={invite}>
-      <h3 id="house-invite-title">{t('house.invite.title')}</h3>
+    <form
+      ref={form}
+      className="house-invite"
+      aria-labelledby="house-invite-title"
+      onSubmit={invite}
+    >
+      <h3 id="house-invite-title" ref={title} tabIndex={-1}>
+        {t('house.invite.title')}
+      </h3>
       {free.length === 0 ? (
         <p>{t('house.invite.nobodyFree')}</p>
       ) : (
@@ -58,6 +94,7 @@ export function InviteForm({ state, send }: InviteProps) {
               return (
                 <label key={member.id} className="house-invite-person">
                   <input
+                    id={checkboxId(member.id)}
                     type="checkbox"
                     checked={checked}
                     disabled={!checked && full}

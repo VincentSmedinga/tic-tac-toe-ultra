@@ -2,14 +2,14 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { HouseState } from '../../shared/house-protocol.ts'
 import { Lost } from '../online/RoomPage.tsx'
 import { Screen } from '../styleguide/Screen.tsx'
-import { HouseEnter, HouseView } from './HousePage.tsx'
+import { HouseEnter, HouseStopped, HouseView } from './HousePage.tsx'
 
 /**
- * A house (issues #95 and #96): who you are before you come in, and the house from the inside, with
- * who is there, the numbers after names that people share, the shapes the others have, starting a
- * game, an invitation and how the others invited with you answered. Use the
- * toolbar's Thema, Licht of donker and Taal, and a phone's viewport, to see it in every look and
- * language.
+ * A house (issues #95, #96 and #104): who you are before you come in, and the house from the
+ * inside, with who is there, the numbers after names that people share, what you can do with
+ * somebody who is free, the shapes the others have, starting a game, an invitation and how the
+ * others invited with you answered, and what somebody sees who was taken out. Use the toolbar's
+ * Thema, Licht of donker and Taal, and a phone's viewport, to see it in every look and language.
  */
 const meta = {
   title: 'Onderdelen/Huis',
@@ -148,6 +148,21 @@ export const InvitationOff: Story = {
 export const Family: Story = {
   name: 'De familie is er',
   render: () => <HouseView state={family} send={nothing} />,
+}
+
+/** A tap on somebody who is free unfolds their row: "Uitnodigen" and "Uit het huis halen". */
+export const OpenRow: Story = {
+  name: 'Een rij open',
+  render: () => <HouseView state={family} send={nothing} />,
+  play: ({ canvasElement }) => {
+    canvasElement.querySelector<HTMLButtonElement>('.house-person-row')?.click()
+  },
+}
+
+/** Somebody took you out of the house: only the way back to the start. */
+export const Removed: Story = {
+  name: 'Uit het huis gehaald',
+  render: () => <HouseStopped problem="removed" onRetry={nothing} />,
 }
 
 /** The shape somebody tried was taken by somebody else just before. */

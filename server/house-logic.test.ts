@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { HOUSE_LIMIT } from '../shared/house.ts'
 import { SHAPE_IDS } from '../shared/shapes.ts'
 import type { ShapeId } from '../shared/shapes.ts'
-import { EMPTY_HOUSE, choose, invite, join, settle, stateFor } from './house-logic.ts'
+import {
+  EMPTY_HOUSE,
+  answer,
+  choose,
+  gameMade,
+  invite,
+  join,
+  remove,
+  settle,
+  stateFor,
+} from './house-logic.ts'
 import type { HouseData, Member, Present } from './house-logic.ts'
 import { INVITATION_MS } from '../shared/house.ts'
 
@@ -122,5 +132,59 @@ describe('an invitation in a house', () => {
       { id: 'a', name: 'Anna', shape: 'heart', status: 'inviting' },
       { id: 'b', name: 'Bas', shape: 'star', status: 'invited' },
     ])
+  })
+})
+
+describe('removing somebody from a house', () => {
+  const anna = person('a', 'Anna', 'heart', 1)
+  const bas = person('b', 'Bas', 'star', 2)
+  const cor = person('c', 'Cor', undefined, 3)
+  const everybody = [anna, bas, cor]
+  const classic = { width: 3, height: 3, winLength: 3 }
+  const notFree = { ok: false, error: 'not-free' }
+
+  function changed(result: ReturnType<typeof invite>): HouseData {
+    if (!result.ok) throw new Error(result.error)
+    return result.data
+  }
+  /** Anna has invited Bas, who hasn't answered yet. */
+  const invited = changed(invite(everybody, EMPTY_HOUSE, anna, ['b'], classic, 100))
+
+  it('takes out whoever is free, with or without a shape', () => {
+    expect(remove(everybody, EMPTY_HOUSE, anna, 'b', 100)).toEqual({ ok: true, token: 'token-b' })
+    expect(remove(everybody, EMPTY_HOUSE, anna, 'c', 100)).toEqual({ ok: true, token: 'token-c' })
+  })
+
+  it('lets everybody do it, whatever they are doing themselves', () => {
+    expect(remove(everybody, invited, anna, 'c', 100)).toEqual({ ok: true, token: 'token-c' })
+    expect(remove(everybody, invited, bas, 'c', 100)).toEqual({ ok: true, token: 'token-c' })
+  })
+
+  it('refuses to remove yourself', () => {
+    expect(remove(everybody, EMPTY_HOUSE, anna, 'a', 100)).toEqual(notFree)
+  })
+
+  it('refuses to remove somebody who is inviting, invited or playing', () => {
+    expect(remove(everybody, invited, cor, 'a', 100)).toEqual(notFree)
+    expect(remove(everybody, invited, cor, 'b', 100)).toEqual(notFree)
+    const yes = changed(answer(invited, 'token-b', true))
+    const [invitation] = settle(yes, 101).start
+    if (!invitation) throw new Error('no game')
+    const playing = gameMade(settle(yes, 101).data, invitation, 'BCDF', 101)
+    expect(remove(everybody, playing, cor, 'a', 102)).toEqual(notFree)
+    expect(remove(everybody, playing, cor, 'b', 102)).toEqual(notFree)
+    // Also with the house closed: the list keeps them, under the id they had.
+    expect(remove([cor], playing, cor, 'b', 102)).toEqual(notFree)
+  })
+
+  it('takes out somebody who answered no, since they are free again', () => {
+    const two = changed(invite(everybody, EMPTY_HOUSE, anna, ['b'], classic, 100))
+    const no = changed(answer(two, 'token-b', false))
+    expect(remove(everybody, no, anna, 'b', 101)).toEqual({ ok: true, token: 'token-b' })
+  })
+
+  it('does nothing about an id that is not in the list (any more)', () => {
+    expect(remove(everybody, EMPTY_HOUSE, anna, 'z', 100)).toEqual({ ok: true, token: null })
+    expect(remove([anna], EMPTY_HOUSE, anna, 'b', 100)).toEqual({ ok: true, token: null })
   })
 })
