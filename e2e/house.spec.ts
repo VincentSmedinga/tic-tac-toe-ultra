@@ -130,3 +130,51 @@ test('one invites two, one says yes, they play, and Stoppen goes back to the hou
   await anna.getByRole('button', { name: 'Kom binnen' }).click()
   await expect(people(cor)).toHaveText(['Cor – jij – vrij', 'Anna – vrij'])
 })
+
+test('one takes another out of the house, who stays out until they come in again', async ({
+  browser,
+}) => {
+  const anna = await newPerson(browser)
+  await anna.getByRole('button', { name: 'Maak een huis' }).click()
+  await comeIn(anna, 'Anna')
+  const code = (await anna.locator('.room-code').textContent()) ?? ''
+  const bo = await newPerson(browser)
+  await bo.goto(`/huis/${code}`)
+  await comeIn(bo, 'Bo')
+  await bo.getByRole('button', { name: 'ster', exact: true }).click()
+  const cor = await newPerson(browser)
+  await cor.goto(`/huis/${code}`)
+  await comeIn(cor, 'Cor')
+  await expect(people(anna)).toHaveText([
+    'Anna – jij – kiest nog – vrij',
+    'Bo – vrij',
+    'Cor – kiest nog – vrij',
+  ])
+
+  // Bo has a row of their own open while Anna takes them out.
+  await bo.getByRole('button', { name: 'Acties voor Cor' }).click()
+  await anna.getByRole('button', { name: 'Acties voor Bo' }).click()
+  await anna.getByRole('button', { name: 'Uit het huis halen' }).click()
+  await expect(anna.getByRole('heading', { name: 'Wie er is' })).toBeFocused()
+  await expect(bo.getByRole('alert')).toHaveText('Je bent uit het huis gehaald.')
+  await expect(bo.getByRole('button')).toHaveCount(0)
+  await expect(people(anna)).toHaveText(['Anna – jij – kiest nog – vrij', 'Cor – kiest nog – vrij'])
+  await expect(people(cor)).toHaveText(['Anna – kiest nog – vrij', 'Cor – jij – kiest nog – vrij'])
+  // Bo's shape is free again.
+  await expect(cor.getByRole('button', { name: 'ster', exact: true })).toBeEnabled()
+
+  // The browser doesn't come back by itself; the wait is longer than the first tries of a lost one.
+  await bo.waitForTimeout(2000)
+  await expect(people(anna)).toHaveCount(2)
+
+  // The start screen has no way back, but the code still lets Bo in, and remembers the house.
+  await bo.getByRole('link', { name: 'Terug naar het begin' }).click()
+  await expect(bo.getByRole('button', { name: 'Maak een huis' })).toBeVisible()
+  await expect(bo.getByRole('link', { name: `Terug naar huis ${code}` })).toHaveCount(0)
+  await bo.getByLabel('Code van de kamer of het huis').fill(code)
+  await bo.getByRole('button', { name: 'Meedoen' }).click()
+  await comeIn(bo, 'Bo')
+  await expect(people(anna)).toHaveCount(3)
+  await bo.getByRole('link', { name: 'Start', exact: true }).click()
+  await expect(bo.getByRole('link', { name: `Terug naar huis ${code}` })).toBeVisible()
+})
