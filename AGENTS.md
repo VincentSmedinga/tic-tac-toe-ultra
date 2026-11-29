@@ -79,6 +79,7 @@ Tests sit next to the code as `*.test.ts(x)`: in `src/` they run in jsdom, in `s
 - `e2e/`: the Playwright tests, which need the build and a browser.
 - `scripts/`: tools that make files: the app icon (`icons.ts`), with its test.
 - `.storybook/`: the style guide's set-up; `src/**/*.stories.tsx` and `src/styleguide/` are its pages.
+- `.claude/`: Claude Code's shared settings, the dev servers and the whole commands the Reviewer may run (`reviewer-commands.json`), which count once they are on `main`.
 - `docs/`: the plan and decisions; `docs/architecture/` the facts per area; `docs/reference/` source material such as the drawn shapes.
 
 Read the file for the area you work in before changing it:
