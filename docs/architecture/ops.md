@@ -14,6 +14,8 @@ Read this before changing a workflow, a deploy or how a pull request shows scree
 - Editing a title also runs the small `Pull request title` workflow (`pr-title.yml`), which isn't required. Keep the pattern of both in sync.
 - The repository is public, so Actions minutes are free and everything runs on every pull request.
 - Actions are pinned to a commit with the version in a comment.
+- Dependabot (`.github/dependabot.yml`) proposes updates of the dependencies and the actions every Monday.
+- Its minor and patch updates come in one pull request for each of the two, and a major update in its own.
 - A new check that must pass is added to the ruleset by name.
 
 ## Deploys
