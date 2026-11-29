@@ -113,3 +113,30 @@ Read the file for the area you work in before changing it:
 - A new screen has to look right in all three looks, light and dark, and has component tests in English and Frisian.
 - A new part or state that people see gets a story in the same pull request; nothing in the game imports a story.
 - An animation uses only transforms, opacity and SVG strokes, and never holds the game up, see [motion.md](docs/architecture/motion.md).
+
+## Roles
+
+The roles (Coordinator, Designer, Analyst, Builder, Reviewer and Researcher) come from the `roles` plugin.
+These are this project's settings.
+
+- **Repository:** `VincentSmedinga/tic-tac-toe-ultra`, public; default branch `main`.
+- **Owner on GitHub:** `VincentSmedinga`.
+  Pull requests are opened from this account, so no review is requested.
+- **Writing to GitHub:** plain `git push` and `gh`.
+- **Languages:** code, commits, issues, pull requests and review reports in English; what players see: Language, above.
+- **Conventions:** Way of working, above.
+- **Ready and done:** Way of working, above.
+  Approval line of an issue: "Approved to build on YYYY-MM-DD."
+- **Checks:** before a pull request `pnpm check`, plus `pnpm test:e2e` for a change people see.
+  CI: [ops.md](docs/architecture/ops.md).
+  `pnpm test:e2e` is slow and uses a fixed port, so one runs at a time on a computer.
+- **Review checklists:** the pull request template, Rules that hold everywhere, and the area files under Structure for what the change touches.
+  Every pull request is reviewed.
+- **Push and pull request:** the Builder pushes and opens it after the final check, without asking.
+- **Merge:** the owner.
+  Standing approvals: none.
+- **Planning:** project board 5; milestones, labels and status: Way of working, Planning.
+- **Builders at once:** 2, counted over all projects.
+- **Designer:** private design canvases (Claude artifacts of the Design type); handover notes in `design-notes/` in this project's Claude Code memory folder, outside the repository.
+- **Decision log:** [docs/plan.md](docs/plan.md), under the subject it concerns: what was decided, the date, why and the alternatives.
+- **Screenshots:** Screenshots in a pull request, in [ops.md](docs/architecture/ops.md).
