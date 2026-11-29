@@ -578,30 +578,30 @@ describe('the people you can do something with', () => {
   })
 })
 
+function showPage(visibility: DocumentVisibilityState) {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibility)
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
+
+/** Waits a long while, loses and finds the network, and puts the page away and back. */
+async function waitAround() {
+  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  await act(async () => {
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(0)
+  })
+  showPage('hidden')
+  showPage('visible')
+  await act(() => vi.advanceTimersByTimeAsync(60_000))
+}
+
 describe('being taken out of the house', () => {
   const members: HouseState['members'] = [
     { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
     { id: 'b', name: 'Bas', shape: 'star', status: 'free' },
   ]
-
-  function showPage(visibility: DocumentVisibilityState) {
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibility)
-    act(() => {
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
-  }
-
-  /** Waits a long while, loses and finds the network, and puts the page away and back. */
-  async function waitAround() {
-    await act(() => vi.advanceTimersByTimeAsync(60_000))
-    await act(async () => {
-      window.dispatchEvent(new Event('online'))
-      await vi.advanceTimersByTimeAsync(0)
-    })
-    showPage('hidden')
-    showPage('visible')
-    await act(() => vi.advanceTimersByTimeAsync(60_000))
-  }
 
   afterEach(() => {
     vi.useRealTimers()
@@ -718,6 +718,10 @@ describe.each([
     removed,
     back,
   }) => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
     it('offers what can be done with somebody, and says when you are removed', async () => {
       setLanguage(language)
       setName('Anna')
@@ -738,11 +742,16 @@ describe.each([
       expect(list.getByRole('button', { name: inviteOne })).toBeVisible()
       expect(list.getByRole('button', { name: remove })).toBeVisible()
       expect(dutchLeaks(language)).toEqual([])
+      vi.useFakeTimers()
       socket.closeFromServer(4403)
       expect(screen.getByRole('alert')).toHaveTextContent(removed)
       expect(screen.getByRole('link', { name: back })).toBeVisible()
       expect(screen.queryByRole('button')).not.toBeInTheDocument()
       expect(dutchLeaks(language)).toEqual([])
+      // And stays out: no new connection.
+      await waitAround()
+      expect(sockets).toHaveLength(1)
+      expect(screen.getByRole('alert')).toHaveTextContent(removed)
     })
 
     it('says everything in the language', async () => {
