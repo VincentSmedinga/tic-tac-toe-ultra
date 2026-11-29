@@ -67,6 +67,13 @@ describe('a message from a person in a house', () => {
     expect(parse({ type: 'answer', yes: 'maybe' })).toBeNull()
   })
 
+  it('removes somebody by their id', () => {
+    expect(parse({ type: 'remove', id: 'b' })).toEqual({ type: 'remove', id: 'b' })
+    expect(parse({ type: 'remove' })).toBeNull()
+    expect(parse({ type: 'remove', id: '' })).toBeNull()
+    expect(parse({ type: 'remove', id: 'a'.repeat(65) })).toBeNull()
+  })
+
   it('is refused when it is no JSON, too long or something else', () => {
     expect(parseHouseClientMessage('{')).toBeNull()
     expect(parseHouseClientMessage(42)).toBeNull()

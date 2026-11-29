@@ -51,6 +51,11 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
   }),
   /** Answers the invitation this person has: yes ("Speel mee") or no ("Nee, dank je"). */
   z.object({ type: z.literal('answer'), yes: z.boolean() }),
+  /**
+   * Takes somebody else out of the house, by their id in the state. Only somebody free can be
+   * removed, and may come in again.
+   */
+  z.object({ type: z.literal('remove'), id: z.string().min(1).max(64) }),
 ])
 export type HouseClientMessage = z.infer<typeof houseClientMessageSchema>
 
@@ -59,7 +64,10 @@ export const houseErrorCodeSchema = z.enum([
   'not-joined',
   'house-full',
   'shape-taken',
-  /** Somebody to invite, or the one who invites, is invited, inviting or playing already. */
+  /**
+   * Somebody to invite or to remove, or the one who invites, is invited, inviting or playing
+   * already; also the answer to somebody who removes themselves.
+   */
   'not-free',
   /** Somebody to invite, or the one who invites, has no shape yet. */
   'shape-needed',

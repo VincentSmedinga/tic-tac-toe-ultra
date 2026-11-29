@@ -257,6 +257,28 @@ export function answer(data: HouseData, token: string, yes: boolean): Changed {
   }
 }
 
+/**
+ * Somebody takes another out of the house, by the id the list shows. Only somebody free can go, so
+ * that no invitation and no round changes: they have the house open, since the list only holds
+ * somebody who hasn't when they are invited or playing. Answers the token of the browser that goes,
+ * or null when nobody in the list has this id (any more).
+ */
+export function remove(
+  present: readonly Present[],
+  data: HouseData,
+  from: Present,
+  id: string,
+  now: number,
+): { ok: true; token: string | null } | { ok: false; error: HouseErrorCode } {
+  const person = everyone(present, data, now).find((candidate) => candidate.id === id)
+  if (!person) return { ok: true, token: null }
+  const yourself = person.token === from.member.token
+  if (yourself || statusOf(data, person.token, now) !== 'free') {
+    return { ok: false, error: 'not-free' }
+  }
+  return { ok: true, token: person.token }
+}
+
 /** Who plays when an invitation is over: the one who invited, then those who said yes. */
 export function playersOf(invitation: Invitation): Person[] {
   return [invitation.from, ...invitation.invited.filter(({ answer }) => answer === 'yes')]

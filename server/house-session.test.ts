@@ -4,7 +4,7 @@ import { INVITATION_MS } from '../shared/house.ts'
 import { EMPTY_HOUSE } from './house-logic.ts'
 import type { HouseData, Member } from './house-logic.ts'
 import type { HouseSeat } from './room-logic.ts'
-import { HouseSession } from './house-session.ts'
+import { CLOSE_REMOVED, HouseSession } from './house-session.ts'
 import type { HouseHost } from './house-session.ts'
 import { CLOSE_REPLACED } from './room-session.ts'
 
@@ -262,6 +262,80 @@ describe('an invitation', () => {
     expect(anna.sent.at(-1)).toEqual({ type: 'error', error: 'no-room' })
     expect(bas.sent.at(-1)).toEqual({ type: 'error', error: 'no-room' })
     expect(statuses(house.lastState(anna))).toEqual(['Anna free', 'Bas free', 'Cor free'])
+  })
+})
+
+describe('removing somebody', () => {
+  const names = (state: HouseState | undefined) => state?.members.map(({ name }) => name)
+
+  it('closes their socket, and the others see them gone and their shape free', async () => {
+    const { house, anna, bas, cor } = await family()
+    const before = bas.sent.length
+    await house.say(anna, { type: 'remove', id: '2' })
+    expect(house.closed).toEqual([{ id: '2', code: CLOSE_REMOVED }])
+    expect(names(house.lastState(anna))).toEqual(['Anna', 'Cor'])
+    expect(names(house.lastState(cor))).toEqual(['Anna', 'Cor'])
+    // The removed person hears nothing more, and the house keeps nothing about them.
+    expect(bas.sent).toHaveLength(before)
+    expect(bas.member).toBeNull()
+    expect(JSON.stringify(house.data())).not.toContain(tokenB)
+    await house.say(cor, { type: 'choose', shape: 'star' })
+    expect(house.lastState(cor)?.members[1]?.shape).toBe('star')
+  })
+
+  it('closes every socket of that browser, and nobody else’s', async () => {
+    const { house, anna, bas } = await family()
+    // A second socket of Bas's browser that is still on its way out.
+    const old = house.connect('4')
+    old.member = bas.member
+    old.open = false
+    await house.say(anna, { type: 'remove', id: '2' })
+    expect(house.closed.map(({ id }) => id)).toEqual(['2', '4'])
+    expect(old.member).toBeNull()
+  })
+
+  it('lets them come in again, as anybody does', async () => {
+    const { house, anna } = await family()
+    await house.say(anna, { type: 'remove', id: '2' })
+    const again = house.connect('5')
+    await house.say(again, { type: 'join', token: tokenB, name: 'Bas', shape: 'star' })
+    expect(names(house.lastState(anna))).toEqual(['Anna', 'Cor', 'Bas'])
+    expect(house.lastState(again)?.members.at(-1)?.shape).toBe('star')
+  })
+
+  it('is only for somebody who has come in', async () => {
+    const { house, anna } = await family()
+    const stranger = house.connect('4')
+    await house.say(stranger, { type: 'remove', id: '1' })
+    expect(stranger.sent).toEqual([{ type: 'error', error: 'not-joined' }])
+    expect(house.closed).toEqual([])
+    expect(anna.open).toBe(true)
+  })
+
+  it('refuses yourself and somebody who is not free, and tells only the sender', async () => {
+    const { house, anna, bas, cor } = await family()
+    await house.say(anna, { type: 'invite', people: ['2'], field: CLASSIC })
+    const data = house.data()
+    const heard = [anna.sent.length, bas.sent.length]
+    await house.say(cor, { type: 'remove', id: '3' })
+    expect(cor.sent.at(-1)).toEqual({ type: 'error', error: 'not-free' })
+    await house.say(cor, { type: 'remove', id: '1' })
+    await house.say(cor, { type: 'remove', id: '2' })
+    expect(cor.sent.slice(-2)).toEqual([
+      { type: 'error', error: 'not-free' },
+      { type: 'error', error: 'not-free' },
+    ])
+    expect([anna.sent.length, bas.sent.length]).toEqual(heard)
+    expect(house.closed).toEqual([])
+    expect(house.data()).toBe(data)
+  })
+
+  it('does nothing and says nothing about an id that is not there any more', async () => {
+    const { house, anna, bas } = await family()
+    const heard = [anna.sent.length, bas.sent.length]
+    await house.say(anna, { type: 'remove', id: '9' })
+    expect([anna.sent.length, bas.sent.length]).toEqual(heard)
+    expect(house.closed).toEqual([])
   })
 })
 

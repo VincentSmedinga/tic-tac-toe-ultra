@@ -7,6 +7,7 @@ import {
   invite,
   join,
   playersOf,
+  remove,
   reported,
   settle,
   stateFor,
@@ -22,8 +23,8 @@ export interface HouseHost {
   code: string
   /** Every socket there is, in any state; `member` is null until somebody has joined on it. */
   sockets(): { id: string; member: Member | null; open: boolean }[]
-  /** Remember who is on this socket, also after the house has slept. */
-  attach(id: string, member: Member): void
+  /** Remember who is on this socket, or that nobody is any more, also after the house has slept. */
+  attach(id: string, member: Member | null): void
   send(id: string, message: HouseServerMessage): void
   close(id: string, code: number, reason: string): void
   /** Something happened: a house that nobody has had open for a day goes away. */
@@ -43,6 +44,8 @@ export interface HouseHost {
 
 /** The house is full: every shape is somebody's. The same code as a full room. */
 export const CLOSE_HOUSE_FULL = CLOSE_ROOM_FULL
+/** Somebody took this person out of the house: their browser doesn't come back by itself. */
+export const CLOSE_REMOVED = 4403
 
 /**
  * What happens when a socket of a house says something or goes away: read the message, let the
@@ -109,6 +112,18 @@ export class HouseSession {
       return
     }
 
+    if (message.type === 'remove') {
+      const removed = remove(present, data, self, message.id, now)
+      if (!removed.ok) {
+        this.error(socketId, removed.error)
+        return
+      }
+      if (removed.token === null) return
+      this.takeOut(removed.token)
+      this.broadcast()
+      return
+    }
+
     const changed =
       message.type === 'invite'
         ? invite(present, data, self, message.people, message.field, now)
@@ -160,6 +175,18 @@ export class HouseSession {
   closed(): void {
     this.host.touch()
     this.broadcast()
+  }
+
+  /**
+   * Closes every socket of this browser. Nobody is on them from here on, so the person is out of
+   * the list at once, and the house keeps nothing about them.
+   */
+  private takeOut(token: string): void {
+    for (const socket of this.host.sockets()) {
+      if (socket.member?.token !== token) continue
+      this.host.attach(socket.id, null)
+      this.host.close(socket.id, CLOSE_REMOVED, 'removed')
+    }
   }
 
   /** The open sockets that somebody has joined on: the people in the house. */
