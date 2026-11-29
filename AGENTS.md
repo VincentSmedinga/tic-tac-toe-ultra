@@ -26,10 +26,12 @@ It is loaded into every session, so it stays short: facts about one area go in `
   - A pull request says `Closes #n` only when merging it finishes all of that issue's boxes (a box such as "the family tries it" can be ticked afterwards); otherwise it says `Part of #n`.
 - **Pull requests only.** Every change goes through a pull request from a branch.
   - `main` only changes by squash-merging a pull request. The first commit, with this documentation, is the one exception.
-  - A ruleset on `main` (Settings, Rules) makes a pull request, one approval and the `Checks` check a condition for merging, allows squash merges only, and refuses force pushes and deleting `main`. The repository's admins can bypass it on a pull request.
-- **Authors.** Whoever writes a change is its author, so that someone else can review it: GitHub doesn't let anyone approve their own pull request.
-  - A coding agent commits under its own name, with the person who runs it as the committer, and opens its pull requests as itself, with Vincent as reviewer.
-  - Claude Code commits as `Claude <noreply@anthropic.com>`, set in `.claude/settings.json`, and works on GitHub as the `smedinga-claude` app (see [CLAUDE.md](CLAUDE.md)).
+  - A ruleset on `main` (Settings, Rules) makes a pull request and the `Checks` and `End-to-end` checks a condition for merging, allows squash merges only, and refuses force pushes and deleting `main`. The repository's admins can bypass it on a pull request.
+  - The ruleset asks for no approval: Vincent's merge is the approval.
+  - A coding agent never merges a pull request, approves one or turns on auto-merge, unless Vincent says so in its session.
+- **Authors.** A coding agent commits under its own name, with the person who runs it as the committer.
+  - It opens its pull requests from Vincent's GitHub account.
+  - Claude Code commits as `Claude <noreply@anthropic.com>`, set in `.claude/settings.json`.
 - **Branches.** Short and descriptive: `game-engine`, `shape-gallery`.
 - **Commits.** Small and focused, one concern each, so the history explains itself.
   - Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject` in the imperative, plus a body that says why.

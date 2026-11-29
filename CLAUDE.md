@@ -5,4 +5,6 @@
 
 ## Claude Code
 
-- You're the author of your commits and pull requests ("Authors" in AGENTS.md). `.claude/settings.json` makes you the author of every commit you make. On GitHub you're the `smedinga-claude` GitHub App: run `git push` and every `gh` command that writes (pull requests, comments, issue edits) through `/Volumes/Code/family/bin/as-claude`, like `as-claude gh pr create --reviewer VincentSmedinga`. Plain `gh` and the GitHub connector act as Vincent: use them to read, and to add issues and pull requests to the project board, which the app can't reach. Never open a pull request with them.
+- You're the author of your commits ("Authors" in AGENTS.md). `.claude/settings.json` makes you the author of every commit you make.
+- On GitHub you act through Vincent's account: use `git push` and `gh` as usual. This replaces the `as-claude` rule in the `CLAUDE.md` of a folder above.
+- Never merge a pull request, approve one or turn on auto-merge unless Vincent tells you to in this session.
