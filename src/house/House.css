@@ -24,6 +24,75 @@
   font-weight: 700;
 }
 
+/* Somebody you can do something with: a row to tap, with its buttons right below it. */
+.house-people .house-person {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/*
+ * The shape and the text where every other row has them: the room for the chevron at the end is
+ * kept free at the start too.
+ */
+.house-person-row {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.25rem 2rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) {
+  .house-person-row:hover {
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+  }
+}
+
+.house-person-row:focus-visible,
+.house-people h3:focus-visible,
+.house-invite h3:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Points down while the row is closed, and up while it is open. */
+.house-chevron {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.house-person-row[aria-expanded='true'] .house-chevron {
+  transform: rotate(180deg);
+}
+
+/* Side by side in every look, and under each other where a phone is too narrow for both. */
+.house-person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  /* Room for the shadow some looks give a button. */
+  padding: 0.25rem 0 0.5rem;
+}
+
 /* An invitation, waiting for the others, and the game you play: cards like those of the start screen. */
 .house-invited h3,
 .house-playing h3,
@@ -42,6 +111,8 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  /* Jumped to from the list of people, its title doesn't stick to the edge of the screen. */
+  scroll-margin-top: 1rem;
 }
 
 .house-invite p {

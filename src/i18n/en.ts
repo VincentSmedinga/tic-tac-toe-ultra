@@ -256,6 +256,9 @@ export const en: Dictionary = {
   'house.alone': 'You are on your own so far. Give the code to the others.',
   'house.pickShape': 'Choose your shape',
   'house.person.number': '{name} ({number})',
+  'house.person.actions': 'Actions for {name}',
+  'house.person.invite': 'Invite',
+  'house.person.remove': 'Remove from the house',
   'house.person.free': 'free',
   'house.person.playing': 'playing',
   'house.person.watching': 'watching',
@@ -293,6 +296,7 @@ export const en: Dictionary = {
   'problem.shapeLocked': 'The game has already begun: you can no longer change your shape.',
   'problem.unknownHouse':
     'This house does not exist (any more). Check the code, or make a new house.',
+  'problem.houseRemoved': 'You have been removed from the house.',
   'problem.houseFull': 'This house is full: every shape is already somebody’s.',
   'problem.houseShapeTaken': 'Somebody else in the house already has that shape. Choose another.',
   'problem.houseUnreachable':

@@ -263,6 +263,9 @@ export const ro: Dictionary = {
   'house.alone': 'Deocamdată ești singur. Dă codul celorlalți.',
   'house.pickShape': 'Alege-ți forma',
   'house.person.number': '{name} ({number})',
+  'house.person.actions': 'Acțiuni pentru {name}',
+  'house.person.invite': 'Invită',
+  'house.person.remove': 'Scoate din casă',
   'house.person.free': 'liber',
   'house.person.playing': 'joacă',
   'house.person.watching': 'se uită',
@@ -301,6 +304,7 @@ export const ro: Dictionary = {
   'problem.shapeLocked': 'Jocul a început deja: nu îți mai poți schimba forma.',
   'problem.unknownHouse':
     'Această casă nu există (sau nu mai există). Verifică codul sau fă o casă nouă.',
+  'problem.houseRemoved': 'Cineva te-a scos din casă.',
   'problem.houseFull': 'Această casă e plină: fiecare formă e deja a cuiva.',
   'problem.houseShapeTaken': 'Altcineva din casă are deja forma aceea. Alege alta.',
   'problem.houseUnreachable':

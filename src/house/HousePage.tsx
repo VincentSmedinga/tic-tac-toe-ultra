@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, SyntheticEvent } from 'react'
-import type { HouseClientMessage, HouseMember, HouseState } from '../../shared/house-protocol.ts'
+import type { HouseClientMessage, HouseState } from '../../shared/house-protocol.ts'
 import { MAX_NAME_LENGTH } from '../../shared/protocol.ts'
 import type { ShapeId } from '../../shared/shapes.ts'
 import { useText } from '../i18n/store.ts'
@@ -8,6 +8,7 @@ import type { PlainKey } from '../i18n/types.ts'
 import { CopyLink } from '../online/CopyLink.tsx'
 import {
   clearLastHouse,
+  getLastHouse,
   getName,
   getShape,
   getToken,
@@ -21,9 +22,10 @@ import { housePath, navigate, roomPath } from '../online/route.ts'
 import { Lost } from '../online/RoomPage.tsx'
 import { useScrollToTop } from '../online/scroll.ts'
 import { ShapePicker } from '../play/ShapePicker.tsx'
-import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import { InvitationCard, InviteForm, PlayingCard } from './Invite.tsx'
+import type { InviteHandle } from './Invite.tsx'
 import { nameOf } from './names.ts'
+import { People } from './People.tsx'
 import { browserHouseDeps, isNotice, useHouse } from './useHouse.ts'
 import type { HouseDeps, HouseIdentity, HouseNotice, HouseProblem } from './useHouse.ts'
 import '../online/Online.css'
@@ -40,6 +42,7 @@ const PROBLEMS: Record<HouseProblem, PlainKey> = {
   'house-full': 'problem.houseFull',
   'shape-taken': 'problem.houseShapeTaken',
   replaced: 'problem.replaced',
+  removed: 'problem.houseRemoved',
   unreachable: 'problem.houseUnreachable',
   'invalid-message': 'problem.generic',
   'not-joined': 'problem.generic',
@@ -59,10 +62,13 @@ export function HousePage({ code, deps = browserHouseDeps }: HousePageProps) {
   const [identity, setIdentity] = useState<HouseIdentity | null>(null)
   const { connection, state, problem, retry, send } = useHouse(code, identity, deps)
 
-  // Remember the house once you are in it, so that the start screen leads back; forget it when it is gone.
+  // Remember the house once you are in it, so that the start screen leads back; forget it when it is
+  // gone, and when somebody took you out of it.
   const inside = state !== null
   useEffect(() => {
-    if (inside) setLastHouse(code)
+    if (problem === 'removed') {
+      if (getLastHouse() === code) clearLastHouse()
+    } else if (inside) setLastHouse(code)
     else if (problem === 'unknown-house') clearLastHouse()
   }, [inside, problem, code])
 
@@ -105,25 +111,7 @@ export function HousePage({ code, deps = browserHouseDeps }: HousePageProps) {
 
   const stops = problem !== null && !isNotice(problem)
   if (stops && (state === null || problem !== 'unreachable')) {
-    const canRetry =
-      problem === 'replaced' || problem === 'unreachable' || problem === 'invalid-message'
-    return (
-      <div className="room house">
-        <p className="message" role="alert">
-          {t(PROBLEMS[problem])}
-        </p>
-        <div className="actions">
-          {canRetry && (
-            <button type="button" className="button button-primary" onClick={retry}>
-              {t('common.retry')}
-            </button>
-          )}
-          <Link to="/" className="button">
-            {t('nav.back')}
-          </Link>
-        </div>
-      </div>
-    )
+    return <HouseStopped problem={problem} onRetry={retry} />
   }
 
   if (state === null) {
@@ -204,6 +192,34 @@ export function HouseEnter({ code, onEnter }: HouseEnterProps) {
   )
 }
 
+/**
+ * The house is over for this page: why, the way back to the start, and trying again where that can
+ * help. Somebody who was removed has only the way back.
+ */
+export function HouseStopped({ problem, onRetry }: { problem: HouseProblem; onRetry: () => void }) {
+  const t = useText()
+  useScrollToTop('stopped')
+  const canRetry =
+    problem === 'replaced' || problem === 'unreachable' || problem === 'invalid-message'
+  return (
+    <div className="room house">
+      <p className="message" role="alert">
+        {t(PROBLEMS[problem])}
+      </p>
+      <div className="actions">
+        {canRetry && (
+          <button type="button" className="button button-primary" onClick={onRetry}>
+            {t('common.retry')}
+          </button>
+        )}
+        <Link to="/" className="button">
+          {t('nav.back')}
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 interface HouseViewProps {
   state: HouseState
   send: (message: HouseClientMessage) => void
@@ -220,6 +236,7 @@ interface HouseViewProps {
 export function HouseView({ state, send, problem = null, banner = null }: HouseViewProps) {
   const t = useText()
   useScrollToTop('house')
+  const inviteForm = useRef<InviteHandle>(null)
   const mine = state.members.find((member) => member.id === state.you)
 
   // The shapes the others have can't be picked: with whose they are.
@@ -249,21 +266,19 @@ export function HouseView({ state, send, problem = null, banner = null }: HouseV
       )}
       {state.room !== undefined && <PlayingCard room={state.room} />}
       <InvitationCard state={state} send={send} />
-      <section className="house-people" aria-labelledby="house-people-title">
-        <h3 id="house-people-title">{t('house.people')}</h3>
-        <ul className="players">
-          {state.members.map((member) => (
-            <Member key={member.id} member={member} state={state} />
-          ))}
-        </ul>
-        {state.members.length < 2 && <p>{t('house.alone')}</p>}
-      </section>
+      <People
+        state={state}
+        send={send}
+        onInvite={(id) => {
+          inviteForm.current?.pick(id)
+        }}
+      />
       {mine?.status === 'free' &&
         state.members.length >= 2 &&
         (mine.shape === undefined ? (
           <p>{t('house.invite.needShape')}</p>
         ) : (
-          <InviteForm state={state} send={send} />
+          <InviteForm ref={inviteForm} state={state} send={send} />
         ))}
       {mine?.status === 'free' && (
         <ShapePicker
@@ -277,51 +292,4 @@ export function HouseView({ state, send, problem = null, banner = null }: HouseV
       )}
     </div>
   )
-}
-
-const STATUS: Record<HouseMember['status'], PlainKey> = {
-  free: 'house.person.free',
-  inviting: 'house.person.inviting',
-  invited: 'house.person.invited',
-  playing: 'house.person.playing',
-  watching: 'house.person.watching',
-}
-
-/**
- * One person in the house: their shape, their name, and what they are doing. Somebody invited
- * together with you shows how they answered instead.
- */
-function Member({ member, state }: { member: HouseMember; state: HouseState }) {
-  const t = useText()
-  const you = member.id === state.you
-  const answer = you ? undefined : answerNote(member, state)
-  // What else there is to say, in a row: the dash is punctuation, every word comes from the dictionary.
-  const notes = [
-    you && t('player.you'),
-    member.shape === undefined && t('player.choosing'),
-    answer === undefined ? t(STATUS[member.status]) : t(answer),
-  ].filter(Boolean)
-  return (
-    <li className="player" {...(you ? { 'data-you': '' } : {})}>
-      {member.shape ? (
-        <ShapeIcon shape={member.shape} size={32} decorative />
-      ) : (
-        <span className="shape-blank" aria-hidden="true" />
-      )}
-      <span>{[nameOf(t, member), ...notes].join(' – ')}</span>
-    </li>
-  )
-}
-
-/**
- * How somebody answered the invitation you are part of: "ook uitgenodigd" while they haven't (to
- * the one who invited they are simply "uitgenodigd"), or that they said yes or no.
- */
-function answerNote(member: HouseMember, state: HouseState): PlainKey | undefined {
-  const invitation = state.invitation
-  const answer = invitation?.people.find((person) => person.id === member.id)?.answer
-  if (answer === undefined) return undefined
-  if (answer === 'yes') return 'house.answer.yes'
-  if (answer === 'no') return 'house.answer.no'
-  return invitation?.from === state.you ? undefined : 'house.answer.open'
 }

@@ -256,6 +256,9 @@ export const fy: Dictionary = {
   'house.alone': 'Do bist noch allinnich. Jou de koade oan de oaren.',
   'house.pickShape': 'Kies dyn foarm',
   'house.person.number': '{name} ({number})',
+  'house.person.actions': 'Aksjes foar {name}',
+  'house.person.invite': 'Útnoegje',
+  'house.person.remove': 'Út it hûs helje',
   'house.person.free': 'frij',
   'house.person.playing': 'spilet',
   'house.person.watching': 'sjocht mei',
@@ -294,6 +297,7 @@ export const fy: Dictionary = {
   'problem.shapeLocked': 'It spultsje is al begûn: dyn foarm kinst no net mear feroarje.',
   'problem.unknownHouse':
     'Dit hûs bestiet net (mear). Kontrolearje de koade, of meitsje in nij hûs.',
+  'problem.houseRemoved': 'Do bist út it hûs helle.',
   'problem.houseFull': 'Dit hûs is fol: elke foarm is al fan ien.',
   'problem.houseShapeTaken': 'Dy foarm hat in oar yn it hûs al. Kies in oare.',
   'problem.houseUnreachable':

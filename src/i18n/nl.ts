@@ -259,6 +259,9 @@ export const nl = {
   'house.alone': 'Je bent nog alleen. Geef de code aan de anderen.',
   'house.pickShape': 'Kies je vorm',
   'house.person.number': '{name} ({number})',
+  'house.person.actions': 'Acties voor {name}',
+  'house.person.invite': 'Uitnodigen',
+  'house.person.remove': 'Uit het huis halen',
   'house.person.free': 'vrij',
   'house.person.playing': 'speelt',
   'house.person.watching': 'kijkt mee',
@@ -298,6 +301,7 @@ export const nl = {
   'problem.shapeLocked': 'Het spel is al begonnen: je vorm kun je nu niet meer veranderen.',
   'problem.unknownHouse':
     'Dit huis bestaat niet (meer). Controleer de code, of maak een nieuw huis.',
+  'problem.houseRemoved': 'Je bent uit het huis gehaald.',
   'problem.houseFull': 'Dit huis is vol: elke vorm is al van iemand.',
   'problem.houseShapeTaken': 'Die vorm heeft iemand anders in het huis al. Kies een andere.',
   'problem.houseUnreachable':

@@ -9,10 +9,14 @@ import { houseApi } from './api.ts'
 
 /** The WebSocket close codes the house uses (server/house-session.ts). */
 const CLOSE_REPLACED = 4001
+const CLOSE_REMOVED = 4403
 const CLOSE_HOUSE_FULL = 4409
 
-/** What went wrong with the house itself: the codes of the server, plus three only the app knows. */
-export type HouseProblem = HouseErrorCode | 'unknown-house' | 'replaced' | 'unreachable'
+/**
+ * What went wrong with the house itself: the codes of the server, plus four only the app knows.
+ * `removed` is somebody else having taken this person out of the house.
+ */
+export type HouseProblem = HouseErrorCode | 'unknown-house' | 'replaced' | 'removed' | 'unreachable'
 
 /**
  * Problems that are only news: the house goes on. They are about something this person tried, or
@@ -38,6 +42,7 @@ const FINAL: readonly HouseProblem[] = [
   'unknown-house',
   'house-full',
   'replaced',
+  'removed',
   'invalid-message',
 ]
 
@@ -130,7 +135,8 @@ function usePageVisible(): boolean {
  * One person's connection to a house, once they have said who they are (`identity`): it asks
  * whether the house exists, opens the socket and comes in. A house shows who has it open, so the
  * socket is closed while the page can't be seen and opened again when it can: the others see a
- * person go when they put the app away. A lost connection is tried again by itself.
+ * person go when they put the app away. A lost connection is tried again by itself, but somebody
+ * who was removed stays out.
  */
 export function useHouse(
   code: string,
@@ -142,9 +148,11 @@ export function useHouse(
   const socketRef = useRef<WebSocket | null>(null)
   const failuresRef = useRef(0)
   const visible = usePageVisible()
+  // Whoever was removed doesn't come back by itself, also not when the page is visible again.
+  const removed = view.problem === 'removed'
 
   useEffect(() => {
-    if (identity === null || !visible) return
+    if (identity === null || !visible || removed) return
     const session = { active: true }
     let socket: WebSocket | null = null
     dispatch({ type: 'connecting' })
@@ -183,6 +191,7 @@ export function useHouse(
       socket.onclose = (event) => {
         if (!session.active) return
         if (event.code === CLOSE_REPLACED) dispatch({ type: 'closed', problem: 'replaced' })
+        else if (event.code === CLOSE_REMOVED) dispatch({ type: 'closed', problem: 'removed' })
         else if (event.code === CLOSE_HOUSE_FULL)
           dispatch({ type: 'closed', problem: 'house-full' })
         else dispatch({ type: 'closed' })
@@ -194,7 +203,7 @@ export function useHouse(
       socket?.close()
       socketRef.current = null
     }
-  }, [code, deps, identity, visible, attempt])
+  }, [code, deps, identity, visible, attempt, removed])
 
   const retry = useCallback(() => {
     failuresRef.current = 0
