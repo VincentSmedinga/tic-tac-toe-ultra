@@ -6,14 +6,15 @@ The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on th
 ## Server
 
 - A house is a Durable Object of its own (`server/house.ts`, SQLite storage, WebSocket Hibernation API), bound as `HOUSE` (migration `v3` in `wrangler.jsonc`).
-- `house-logic.ts` holds the rules as pure functions (`join`, `choose`, `stateFor`), tested without Cloudflare (`house-logic.test.ts`).
+- `house-logic.ts` holds the rules as pure functions (`join`, `choose`, `invite`, `remove`, `stateFor`), tested without Cloudflare (`house-logic.test.ts`).
 - `house-session.ts` decides what happens on a message or a closed socket, through a `HouseHost` that the Durable Object implements and `house-session.test.ts` fakes.
 - Who is on a socket (`Member`: token, name, shape, when they came in) lives in the socket's attachment; the storage holds the code, when it was last touched, and `HouseData`: the running invitations and the games it made (the newest 50, `GAMES_KEPT`).
 - Who is in the house is the open sockets that have joined; a browser with two sockets is one person, and joining on a new socket closes the old one with `CLOSE_REPLACED`.
 - A house is deleted a day after it was last touched while no socket is open (`mayGo` in `room-expiry.ts`); coming in and going away both touch it.
 - The code is six digits (`newHouseCode` in `house-code.ts`, `houseCodeSchema`), so one field on the start screen tells it from a room's four consonants.
 - A house holds at most one person per shape (`HOUSE_LIMIT`, 36); one more is refused with `house-full` and the socket is closed with 4409.
-- The messages are in `shared/house-protocol.ts` (zod): a person says `join` (token, a required name, the shape of last time) or `choose`; the house answers with the whole `state` or an `error`, which only the sender hears.
+- The messages are in `shared/house-protocol.ts` (zod): a person says `join` (token, a required name, the shape of last time), `choose`, `invite`, `answer` or `remove`.
+- The house answers with the whole `state` or an `error`, which only the sender hears.
 - `join` sent again on the same socket changes the name and keeps the place in the list.
 - A shape is unique in a house: `join` gives the shape asked for only when nobody else has it, `choose` answers `shape-taken`.
 - The state lists the people in the order they came in, each with an id (the socket's), the typed name, `number` (2, 3, …) for a name somebody before them has (`nameNumbers` in `shared/house.ts`, capitals don't count), the shape and a status (`statusOf`: `free`, `inviting`, `invited`, `playing`; `watching` comes with #97).
@@ -32,12 +33,26 @@ The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on th
 - The state of somebody in an invitation has `invitation` (who invited, the field, and each invited person's answer), and of somebody playing `room`, the code of their room.
 - A room of the house reports `over` and `started` (`roomReport` on the Durable Object): who plays is `playing` until the round is over, and again after a rematch; a round the house hasn't heard of for a day counts as over.
 
+## Removing somebody
+
+- `remove` names a person by their id; everybody who has joined may say it (otherwise `not-joined`).
+- Only somebody `free` can be removed, so no invitation, round or held shape changes; removing yourself or somebody else who isn't free answers `not-free`.
+- An id that isn't in the list (any more) changes nothing and gives no error.
+- The house takes whoever is on them off every socket of that browser and closes it with `CLOSE_REMOVED` (4403), so they are gone from the next state at once.
+- Nothing is stored about a removed browser: it comes in again with the code or the link, as anybody does (`house-session.test.ts`).
+- A browser whose connection was already lost, or another tab of it, can come in again by itself and can be removed again.
+
 ## App
 
 - `/huis/<code>` is `HousePage.tsx`: first "Wie ben je?" with the name of last time filled in (a name is required), then the house.
 - `useHouse.ts` is the connection: it asks whether the house exists, opens the socket and joins; a lost connection is tried again after 0.5 s growing to 8 s.
 - The socket is closed while the page is hidden and opened again when it is visible, so the others see a person go when they put the app away.
 - The house shows its code, the link to copy, who is there (shape, name, "jij", "kiest nog", the status) and the shape picker with the others' shapes disabled.
+- In the list (`People.tsx`) everybody else who is `free` is a row that unfolds, one at a time, to "Uitnodigen" and "Uit het huis halen"; a row closes when its person leaves or stops being free.
+- The row is a button named "Acties voor <naam>", described by the text it shows.
+- "Uitnodigen" is there when you and they are free and have a shape; it sends nothing, but ticks them in "Een spel beginnen" (never more than the form allows) and puts the focus on their checkbox, or on the form's title when it can't be ticked.
+- "Uit het huis halen" asks nothing and puts the focus on "Wie er is".
+- Who is removed (`CLOSE_REMOVED`) sees that with only the way back to the start, forgets the house as the last one, and doesn't reconnect, also not when the page is shown again (`HousePage.test.tsx`).
 - The shape chosen in the house is the shape of last time for the next room or house (`setShape`).
 - `identity.ts` remembers the last house (`getLastHouse`); the start screen offers "Terug naar huis …" while it exists, and forgets it when it is gone.
 - The start screen's "Maak een huis" makes one; its code field takes four letters or, once a digit is typed, six digits.
@@ -47,4 +62,4 @@ The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on th
 - Who made or said yes to an invitation goes to the room as soon as the state has `room`; somebody who comes into the house during their round gets "Naar je spel" instead.
 - The problems about an invitation (`NOTICES` in `useHouse.ts`) are news: the house stays, and the next message the person sends puts them away.
 - The shape can only be changed while free.
-- Tests: `HousePage.test.tsx` (in Dutch, English and Frisian), `StartScreen.test.tsx`, `e2e/house.spec.ts` (two browsers in one house; three where one invites two, one says yes, they play and "Stoppen" goes back); stories: `HousePage.stories.tsx`.
+- Tests: `HousePage.test.tsx` (in Dutch, English and Frisian), `StartScreen.test.tsx`, `e2e/house.spec.ts` (two browsers in one house; three where one invites two, one says yes, they play and "Stoppen" goes back; three where one removes another); stories: `HousePage.stories.tsx`.

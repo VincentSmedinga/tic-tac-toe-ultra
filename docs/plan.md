@@ -413,13 +413,27 @@ The game is offered in Dutch (the first language, and the one that is written fi
 
 ## House
 
-Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all: the people who want to play have to agree somewhere else who makes a room and pass the code on, and nobody can see what the others are playing. A house is the lobby of other games: one place for an evening, where the family sees who is there, starts games together and watches them. Decided with Vincent on 2026-11-08; built in #95 (the house itself), #96 (inviting) and #97 (the games and guests).
+Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all: the people who want to play have to agree somewhere else who makes a room and pass the code on, and nobody can see what the others are playing. A house is the lobby of other games: one place for an evening, where the family sees who is there, starts games together and watches them. Decided with Vincent on 2026-11-08; built in #95 (the house itself), #96 (inviting) and #97 (the games and guests). Removing a person was decided on 2026-11-29 and built in #104.
 
 - **A house is made like a room, and entered with its code or its link** (`/huis/<code>`). Its name is "Huis" (nl), "House" (en) and "Hûs" (fy).
   It sits on the start screen, "Maak een huis" and "Naar een huis", not as a fifth place in the menu: four tabs already fill a quarter of a phone each.
 - **The code of a house is digits, six of them.** A room's code is four consonants, so one field on the start screen can tell which of the two a code is, and the person typing it doesn't have to say.
   Six and not four, because a house shows the names of the family and four digits are quickly guessed; six are still easy to read out.
-- **A house has no owner.** Everybody in it may do the same, and nobody can be put out of it; that can come later, if a family ever needs it.
+- **A house has no owner.** Everybody in it may do the same.
+- **Everybody in a house may remove somebody else** (2026-11-29, #104).
+  Why: it fits "everybody may do the same" and needs nothing new to store; a mistake, or a stranger doing it, is undone by coming in again.
+  Alternatives: only the person who made the house (the house must remember its maker, and nobody can tidy up without them); only yourself (closing the app already does that, and it doesn't help against a stranger or an old tab).
+- **Removing sends a person away, and they may return** (2026-11-29).
+  They are told, and their browser doesn't come back by itself; who removed them isn't said.
+  Why: it is a tidy-up, for somebody who is in the house and shouldn't be, such as a stranger who got the code or someone's old tab; a ban on a browser is got around by clearing it, and a mistake must be undone easily.
+  Alternative: refusing that browser for as long as the house exists.
+- **Only somebody free can be removed** (2026-11-29).
+  Why: free people always have the house open, so invitations, rounds and held shapes stay as they are; an invitation ends within a minute, after which its people are free.
+  Alternatives: removing invited people as well (a "no", or the invitation off); removing everybody, also players an abandoned game leaves in the list for up to a day.
+- **A row of the list unfolds to "Uitnodigen" and "Uit het huis halen", with no question before removing** (2026-11-29).
+  Why: it is what a click on a person is expected to do, it needs no pop-up menu (the app has none), and removing is two taps and easy to undo.
+  "Uitnodigen" goes through "Een spel beginnen", where the field is chosen.
+  Alternatives: removing only; a confirmation; a floating menu, designed first.
 - **A house lives while people are in it, and a day after the last one left**, as a room lives a day after its last move. A browser that comes back is the same person (its token, as in a room).
 - **In a house a name is required.** The field holds the name of last time (as the settings page has it), and can be changed every time someone comes in.
   Two people with the same name may both be there: the second is shown with " (2)" after it, the third " (3)".
@@ -437,7 +451,7 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
   A guest can leave at any time, also in the middle of a round, and is never in the stored game or the statistics.
 - **The owner of a room can invite a guest for the next round.** A guest who says yes gets a seat from the next round on, with the shape it has in the house (which is free, since the shapes of a house are unique), up to the room's twelve.
   This is the one way to sit down in a room whose game has started (see the seats under Decisions).
-- **Not now:** a chat, sending emoji, and putting someone out of a house.
+- **Not now:** a chat and sending emoji; a ban, a "leave the house" button, and removing somebody who isn't free.
 
 ## Milestones
 
