@@ -26,7 +26,7 @@ It is loaded into every session, so it stays short: facts about one area go in `
   - A pull request says `Closes #n` only when merging it finishes all of that issue's boxes (a box such as "the family tries it" can be ticked afterwards); otherwise it says `Part of #n`.
 - **Pull requests only.** Every change goes through a pull request from a branch.
   - `main` only changes by squash-merging a pull request. The first commit, with this documentation, is the one exception.
-  - A ruleset on `main` (Settings, Rules) makes a pull request and the `Checks` and `End-to-end` checks a condition for merging, allows squash merges only, and refuses force pushes and deleting `main`. The repository's admins can bypass it on a pull request.
+  - A ruleset on `main` (Settings, Rules) makes a pull request and the `Checks` and `End-to-end` checks a condition for merging, allows squash merges only, and refuses force pushes and deleting `main`. Nobody can bypass it, admins included.
   - The ruleset asks for no approval: Vincent's merge is the approval.
   - A coding agent never merges a pull request, approves one or turns on auto-merge, unless Vincent says so in its session.
 - **Authors.** A coding agent commits under its own name, with the person who runs it as the committer.
