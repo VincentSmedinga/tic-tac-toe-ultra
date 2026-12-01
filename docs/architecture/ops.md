@@ -15,7 +15,9 @@ Read this before changing a workflow, a deploy or how a pull request shows scree
 - The repository is public, so Actions minutes are free and everything runs on every pull request.
 - Actions are pinned to a commit with the version in a comment.
 - Dependabot (`.github/dependabot.yml`) proposes updates of the dependencies and the actions every Monday.
-- Its minor and patch updates come in one pull request for each of the two, and a major update in its own.
+- Its minor and patch updates come in a `production` and a `development` pull request (and `actions` for the workflows), and a major update in its own, except that the majors of Storybook, typescript-eslint and React are grouped.
+- Titles read `chore(deps): …` or `chore(deps-dev): …`, so they pass the title check; a new release waits three days (`cooldown`) before it is proposed.
+- The Operator squash-merges the minor and patch updates one at a time when the plugin's Dependabot procedure allows it, and follows the deploy of each; the owner merges the rest (the Dependabot line in `AGENTS.md`).
 - A new check that must pass is added to the ruleset by name.
 
 ## Deploys

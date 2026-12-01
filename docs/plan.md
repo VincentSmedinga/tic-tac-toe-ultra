@@ -43,6 +43,12 @@ A game where many players play noughts and crosses together on one big field, ea
   Only the deploy of `main` claims the domain (the repository variable `PRODUCTION_DOMAIN`); a preview stays on workers.dev, and the workers.dev address of production keeps working.
   `www.tttu.nl` is a redirect rule of Cloudflare to `tttu.nl`, not the Worker's: files that don't wake the Worker would be served on `www` too.
   The cost: an installed app and its data (the list of played games, the seat in a room, the settings) are tied to the address, so who installed the workers.dev address keeps that one until they install tttu.nl.
+- **Dependabot's minor and patch updates are merged by the Operator (2026-12-01).** The Coordinator delegates them to the Operator, who squash-merges them one at a time after the checks have passed and follows the deploy of each, as the plugin's Dependabot procedure says; majors go to the owner as an issue.
+  Why: the owner doesn't read these updates, and the checks (types, lint, tests, build, the end-to-end game) and the check of the page and `/api/health` after the deploy are what protect the live game.
+  Alternatives: the owner merges them (what happened, and left them open for weeks), or auto-merge (turned off on purpose, and it can't follow a deploy).
+- **`dependabot.yml` waits, groups and names (2026-12-01).** A cooldown of three days, one group of minor and patch updates for production and one for development, `chore` titles.
+  Why: smaller pull requests that are merged one by one, and a broken release is usually pulled before it is proposed.
+  Alternative: the single `dependencies` group, so one failing update holds back the rest.
 - **Players can type an optional name.** It is kept in the room, not in an account; the shape is what identifies a player.
 - **A room has two to twelve seats.** Whoever makes the room says how many (two when nobody says), together with the field (`players` in the body of `POST /api/rooms`, validated with the field).
   The first to join is the one who made it and holds the first seat; the seats are named `X`, `O`, `3`, `4`, … in order.

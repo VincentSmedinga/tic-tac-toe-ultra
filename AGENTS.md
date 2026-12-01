@@ -29,6 +29,7 @@ It is loaded into every session, so it stays short: facts about one area go in `
   - A ruleset on `main` (Settings, Rules) makes a pull request and the `Checks` and `End-to-end` checks a condition for merging, allows squash merges only, and refuses force pushes and deleting `main`. Nobody can bypass it, admins included.
   - The ruleset asks for no approval: Vincent's merge is the approval.
   - A coding agent never merges a pull request, approves one or turns on auto-merge, unless Vincent says so in its session.
+    The one exception is the Operator merging a Dependabot update, as the Dependabot line of the profile allows; nobody approves, turns on auto-merge or merges their own pull request.
 - **Authors.** A coding agent commits under its own name, with the person who runs it as the committer.
   - It opens its pull requests from Vincent's GitHub account.
   - Claude Code commits as `Claude <noreply@anthropic.com>`, set in `.claude/settings.json`.
@@ -117,7 +118,7 @@ Read the file for the area you work in before changing it:
 
 ## Roles
 
-The roles (Coordinator, Designer, Analyst, Builder, Reviewer and Researcher) come from the `roles` plugin.
+The roles (Coordinator, Designer, Analyst, Builder, Reviewer, Researcher and Operator) come from the `roles` plugin.
 These are this project's settings.
 
 - **Repository:** `VincentSmedinga/tic-tac-toe-ultra`, public; default branch `main`.
@@ -132,12 +133,22 @@ These are this project's settings.
   CI: [ops.md](docs/architecture/ops.md).
   `pnpm test:e2e` is slow and uses a fixed port, so one runs at a time on a computer.
 - **Review checklists:** the pull request template, Rules that hold everywhere, and the area files under Structure for what the change touches.
-  Every pull request is reviewed.
+  Every pull request is reviewed, except the Dependabot updates the Operator merges (see Dependabot).
 - **Push and pull request:** the Builder pushes and opens it after the final check, without asking.
-- **Merge:** the owner.
-  Standing approvals: none.
+- **Merge:** the owner, except the Dependabot updates in the Dependabot line.
 - **Planning:** project board 5; milestones, labels and status: Way of working, Planning.
 - **Builders at once:** 2, counted over all projects.
 - **Designer:** private design canvases (Claude artifacts of the Design type); handover notes in `design-notes/` in this project's Claude Code memory folder, outside the repository.
+- **Dependabot:** standing approval: the Coordinator delegates Dependabot's pull requests to the Operator, who merges those the plugin's Dependabot procedure allows.
+  Majors, and a minor update from a `0.x` version, go to the owner as an issue; a pull request that changes `pnpm-workspace.yaml` stays open.
+  The settings are in `.github/dependabot.yml`.
+- **Operator:**
+  - environments: production at `https://tttu.nl` and its workers.dev address;
+  - deploy: every merge to `main` runs the `Deploy` job of the `CI` workflow, which publishes with `wrangler deploy` and checks the page and `/api/health` on both addresses; follow it with `gh run list --workflow CI --branch main` and `gh run view`; a deploy that failed on a time-out or a broken connection may be run again once;
+  - data commands: none;
+  - checks on the site: those of the `Deploy` job;
+  - releases and release notes: none;
+  - standing approvals: follow the deploys, run a failed deploy again once as above and, when the Coordinator asks, merge Dependabot's pull requests as the Dependabot line says;
+  - note for the next Operator: in this project's Claude Code memory folder.
 - **Decision log:** [docs/plan.md](docs/plan.md), under the subject it concerns: what was decided, the date, why and the alternatives.
 - **Screenshots:** Screenshots in a pull request, in [ops.md](docs/architecture/ops.md).
