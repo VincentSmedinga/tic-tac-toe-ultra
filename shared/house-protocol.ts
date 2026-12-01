@@ -46,7 +46,7 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
       .array(z.string().min(1).max(64))
       .min(1)
       .max(PLAYER_LIMITS.max - 1)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'everybody once' }),
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'everybody once' }),
     field: fieldSchema,
   }),
   /** Answers the invitation this person has: yes ("Speel mee") or no ("Nee, dank je"). */

@@ -77,7 +77,8 @@ describe('ShapeIcon', () => {
     const name = shapeNamesFor('nl').name(id)
     render(<ShapeIcon shape={id} />)
     const icon = screen.getByRole('img', { name })
-    expect(icon).toHaveStyle({ stroke: `var(--shape-${id})` })
+    // The style as it is written: jsdom resolves var(), and these tests load no theme.
+    expect(icon.style.stroke).toBe(`var(--shape-${id})`)
     expect(icon.querySelectorAll('path')).toHaveLength(PATHS[id].length)
   })
 

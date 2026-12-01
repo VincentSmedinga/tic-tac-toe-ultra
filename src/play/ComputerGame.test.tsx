@@ -32,6 +32,8 @@ function waiting() {
     answer: async (y: number, x: number) => {
       await act(async () => {
         answer({ x: x - 1, y: y - 1 })
+        // First the hook gets the answer and starts its timer, so that it goes off before this one.
+        await Promise.resolve()
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
     },
