@@ -1,5 +1,9 @@
-# Weekly dependency updates, grouped so there's one pull request for the minor and patch updates of
-# the week; a major update gets a pull request of its own.
+# Weekly dependency updates. The file follows the fansite's: a cooldown of three days (a broken or
+# malicious release is usually pulled before it is proposed; security updates don't wait), `chore`
+# titles that pass the title check, and groups so that a week brings a few small pull requests.
+# Only minor and patch updates are grouped: a major update gets a pull request of its own, because a
+# major in a group would make the whole pull request a major one. The Dependabot line of the profile
+# in AGENTS.md says who merges which of them.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,10 +11,30 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
+      timezone: Europe/Amsterdam
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+      prefix-development: chore
+      include: scope
+    # A dependency joins the first group that matches, so the order matters.
     groups:
-      dependencies:
-        patterns: ['*']
+      storybook:
+        patterns: ['storybook', '@storybook/*']
+        update-types: [major]
+      typescript-eslint:
+        patterns: ['typescript-eslint', '@typescript-eslint/*']
+        update-types: [major]
+      react:
+        patterns: ['react', 'react-dom', '@types/react', '@types/react-dom']
+        update-types: [major]
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      development:
+        dependency-type: development
         update-types: [minor, patch]
     ignore:
       # typescript-eslint supports TypeScript up to 6.0; move to 7 once it supports it.
@@ -22,6 +46,13 @@ updates:
     schedule:
       interval: weekly
       day: monday
+      timezone: Europe/Amsterdam
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore
+      include: scope
     groups:
       actions:
         patterns: ['*']
+        update-types: [minor, patch]
