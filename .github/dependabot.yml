@@ -1,5 +1,5 @@
-# Weekly dependency updates. The file follows the fansite's: a cooldown of three days (a broken or
-# malicious release is usually pulled before it is proposed; security updates don't wait), `chore`
+# Weekly dependency updates: a cooldown of three days (a broken or malicious release is usually
+# pulled before it is proposed; security updates don't wait), `chore`
 # titles that pass the title check, and groups so that a week brings a few small pull requests.
 # Only minor and patch updates are grouped: a major update gets a pull request of its own, because a
 # major in a group would make the whole pull request a major one. The Dependabot line of the profile
