@@ -348,7 +348,10 @@ describe('keeping a finished game', () => {
     expect(game).toMatchObject({
       players: [{ id: 'cross', name: 'Anna' }, { id: 'circle' }],
       result: { kind: 'won', winner: 'cross' },
-      owners: [TOKEN_X, TOKEN_O],
+      owners: [
+        { token: TOKEN_X, player: 'cross' },
+        { token: TOKEN_O, player: 'circle' },
+      ],
     })
     const replayed = replayGame(game.config, game.moves)
     expect(replayed.ok && replayed.state.status.kind).toBe('won')
@@ -704,7 +707,7 @@ describe('leaving the evening', () => {
     say(session, 'b', { type: 'leave' })
 
     expect(host.archived).toHaveLength(1)
-    expect(game.owners).toEqual([TOKEN_X, TOKEN_O])
+    expect(game.owners.map(({ token }) => token)).toEqual([TOKEN_X, TOKEN_O])
     session.archived(id)
     expect(host.lastState('a').gameId).toBe(id)
   })

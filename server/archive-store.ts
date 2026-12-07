@@ -7,10 +7,22 @@ export interface Sql {
   exec(query: string, ...bindings: (string | number)[]): { toArray(): Record<string, unknown>[] }
 }
 
+/**
+ * A person who sat at a game: their token (from a room; a hash in the store, never sent back out)
+ * and the id of the player they were. A bot is a player without an owner.
+ */
+export interface Owner {
+  token: string
+  player: string
+}
+
 /** A game to keep, as the room hands it over; the store adds the time. */
 export type NewGame = Omit<StoredGame, 'finishedAt'> & {
-  /** Who sat at the game: tokens from a room, hashes in the store, never sent back out. */
-  owners: readonly string[]
+  /**
+   * Who sat at the game. A plain token is how a room handed an owner over before bots, in the order
+   * of the players: a game that waited in a room's queue then may still come in like that.
+   */
+  owners: readonly (Owner | string)[]
   /**
    * Which room it was played in, to count the rounds of a room. Kept next to the game and not in
    * it, so it is never sent back out; a game from before this has none.
@@ -71,20 +83,17 @@ export class ArchiveStore {
         ? [stored.id, finishedAt, JSON.stringify(stored)]
         : [stored.id, finishedAt, JSON.stringify(stored), roomId]),
     )
-    // The owners are in seat order, like the players of the game: the same index is the same person.
-    const aligned = owners.length === game.players.length
     const seen = new Set<string>()
-    for (const [index, owner] of owners.entries()) {
-      if (seen.has(owner)) continue
-      seen.add(owner)
-      const player = aligned ? game.players[index]?.id : undefined
+    for (const { token, player } of ownersOf(owners, game.players)) {
+      if (seen.has(token)) continue
+      seen.add(token)
       this.sql.exec(
         player === undefined
           ? 'INSERT OR IGNORE INTO players (owner, game_id, finished_at) VALUES (?, ?, ?)'
           : 'INSERT OR IGNORE INTO players (owner, game_id, finished_at, player_id) VALUES (?, ?, ?, ?)',
         ...(player === undefined
-          ? [owner, stored.id, finishedAt]
-          : [owner, stored.id, finishedAt, player]),
+          ? [token, stored.id, finishedAt]
+          : [token, stored.id, finishedAt, player]),
       )
     }
   }
@@ -169,6 +178,26 @@ export class ArchiveStore {
       ? { games: page, next: `${last.finishedAt.toString()}.${last.id}` }
       : { games: page }
   }
+}
+
+/**
+ * Each owner with the player they were, by id: a player that is no person of the game (a bot, or an
+ * id the game doesn't have) gives no player. A plain token of the time before bots is the player at
+ * its position, when there are as many owners as players.
+ */
+function ownersOf(
+  owners: readonly (Owner | string)[],
+  players: StoredGame['players'],
+): { token: string; player: string | undefined }[] {
+  const people = new Set(players.flatMap(({ id, ai }) => (ai === undefined ? [id] : [])))
+  const aligned = owners.length === players.length
+  return owners.map((owner, index) => {
+    const { token, player } =
+      typeof owner === 'string'
+        ? { token: owner, player: aligned ? players[index]?.id : undefined }
+        : owner
+    return { token, player: player !== undefined && people.has(player) ? player : undefined }
+  })
 }
 
 /** A game as it was stored; null when what is in storage is no game (broken JSON, wrong shape). */

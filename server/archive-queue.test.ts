@@ -8,7 +8,10 @@ const GAME: Finished = {
   moves: [],
   players: [{ id: 'X' }, { id: 'O' }],
   result: { kind: 'draw' },
-  owners: ['token-x', 'token-o'],
+  owners: [
+    { token: 'token-x', player: 'X' },
+    { token: 'token-o', player: 'O' },
+  ],
 }
 
 /** A queue on storage that is a variable, and an archive that can be told to fail. */
