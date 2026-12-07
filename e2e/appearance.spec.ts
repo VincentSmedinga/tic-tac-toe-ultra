@@ -107,6 +107,46 @@ test('the menu is at the bottom of the window on every screen, and covers none o
   await expect.poll(() => page.evaluate('window.scrollY')).toBe(0)
 })
 
+for (const height of [500, 400]) {
+  test(`what gets the focus is never behind the menu, in a window ${String(height)} px high`, async ({
+    page,
+  }) => {
+    // A short window, so that most of the settings can lie where the bar is; below 30 rem the bar is compact.
+    await page.setViewportSize({ width: 412, height })
+    await page.goto('/instellingen')
+    const menu = page.getByRole('navigation', { name: 'Hoofdmenu' })
+    const count = await page.evaluate<number>(
+      `(window.focusables = [...document.querySelectorAll('main button, main a[href], main input')]).length`,
+    )
+    let checked = 0
+    for (let index = 1; index < count; index++) {
+      // The control lies whole in the window, just above its bottom edge: behind the bar, unless the
+      // browser takes the bar for covered and scrolls it up when it gets the focus.
+      const placed = await page.evaluate<boolean>(`(() => {
+      const target = window.focusables[${String(index)}]
+      const bottom = target.getBoundingClientRect().bottom + scrollY
+      if (bottom < innerHeight || target.getBoundingClientRect().height === 0) return false
+      scrollTo(0, bottom - innerHeight + 8)
+      window.focusables[${String(index - 1)}].focus({ preventScroll: true })
+      return true
+    })()`)
+      if (!placed) continue
+      await page.keyboard.press('Tab')
+      if (
+        !(await page.evaluate<boolean>(
+          `document.activeElement === window.focusables[${String(index)}]`,
+        ))
+      )
+        continue
+      const box = await page.locator(':focus').boundingBox()
+      const bar = await menu.boundingBox()
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(bar?.y ?? 0)
+      checked++
+    }
+    expect(checked).toBeGreaterThan(3)
+  })
+}
+
 test('the menu stops sticking while the keyboard is open on a text field', async ({ page }) => {
   await page.goto('/instellingen')
   const menu = page.getByRole('navigation', { name: 'Hoofdmenu' })
@@ -123,7 +163,7 @@ test('a phone that is turned gets a compact menu, with tabs of 44 by 44 px at le
   await page.goto('/samen')
   const menu = page.getByRole('navigation', { name: 'Hoofdmenu' })
   const box = await menu.boundingBox()
-  expect(box?.height).toBeLessThanOrEqual(56)
+  expect(box?.height).toBeLessThanOrEqual(52)
   for (const link of await menu.getByRole('link').all()) {
     const tab = await link.boundingBox()
     expect(tab?.width).toBeGreaterThanOrEqual(44)

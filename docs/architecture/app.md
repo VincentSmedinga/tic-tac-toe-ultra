@@ -40,6 +40,7 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - It is the one element of the page that sticks to an edge; `src/styles/top-edge.test.ts` refuses any other, besides the layer of the play mode. iOS draws the band behind its toolbar or home bar in the bar's colour, see [appearance.md](appearance.md).
 - It is a strip as wide as the window, out of the room `.app` keeps at its sides, in the page colour with a top edge per look; its padding keeps the tabs above `env(safe-area-inset-bottom)` and clear of the side insets.
 - On a phone each tab is an icon over its name; from 48 rem the icon is beside the name and the tabs are in the middle; in a window less than 30 rem high it is compact (icon beside name, about 48 px, tabs of 44 by 44 px at least).
+- `html` has a `scroll-padding-bottom` a little higher than the bar, so a control that gets the focus is scrolled above it and never behind it (`e2e/appearance.spec.ts`).
 - On a touch screen with a text field focused (the on-screen keyboard) it stops sticking, so it neither covers the field nor floats over the page.
 - `.app` has `data-screen="game"` on `/samen`, on `/computer` and in a room. Then, on a phone (below 48 rem, or less than 30 rem high), the header shows nothing and keeps the title for screen readers; the Start tab is the way back.
 - The layer of the play mode covers it, and makes it `inert` with the rest of the page (see [play-mode.md](play-mode.md)).

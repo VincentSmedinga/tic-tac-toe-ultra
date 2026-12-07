@@ -30,6 +30,12 @@
   font-family: var(--font-title);
 }
 
+/* What gets the focus (the keyboard's Tab) is scrolled into view above the bar, not behind it: the
+   browser takes this much of the bottom of the window as covered. A little more than the bar is high. */
+html {
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
 /* While the on-screen keyboard is open on a text field, the bar neither covers the field nor floats
    over the page: it stops sticking and is at the end of the page until the field is left. */
 @media (pointer: coarse) {
@@ -146,13 +152,23 @@
     width: 1.25rem;
     height: 1.25rem;
   }
+
+  html {
+    scroll-padding-bottom: calc(3.75rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* The top edge of each look, and how it marks the place you are in. */
 
-/* Getekend: a crooked line of ink, drawn over the whole width. */
+/* Getekend: a crooked line of ink, drawn over the whole width, with room under it. */
 html[data-look='drawn'] .main-nav {
   padding-top: 0.5rem;
+}
+
+@media (max-height: 29.99rem) {
+  html[data-look='drawn'] .main-nav {
+    padding-top: 0.25rem;
+  }
 }
 
 html[data-look='drawn'] .main-nav::before {
