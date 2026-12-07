@@ -92,9 +92,19 @@ function roomsOf({ made, rounds }: RoomCounts): Stats['rooms'] {
   }
 }
 
-/** The shapes that sat at a game, each once; a player that is no shape (never happens) is left out. */
-function shapesOf(game: StoredGame): ShapeId[] {
-  const shapes = game.config.players.flatMap((player) => shapeOfPlayer(player) ?? [])
+/** The players of a game that were bots. */
+function botsOf(game: StoredGame): Set<string> {
+  return new Set(game.players.flatMap(({ id, ai }) => (ai === undefined ? [] : [id])))
+}
+
+/**
+ * The shapes the people of a game played, each once. A bot is left out: a shape's numbers are about
+ * the people who play it. A player that is no shape (never happens) is left out too.
+ */
+function shapesOf(game: StoredGame, bots: ReadonlySet<string>): ShapeId[] {
+  const shapes = game.config.players.flatMap((player) =>
+    bots.has(player) ? [] : (shapeOfPlayer(player) ?? []),
+  )
   return [...new Set(shapes)]
 }
 
@@ -153,7 +163,9 @@ export function computeStats(
       else starter.lost++
     }
 
-    const here = shapesOf(game)
+    // A game with bots counts in every total; only what names a shape leaves the bots out.
+    const bots = botsOf(game)
+    const here = shapesOf(game, bots)
     for (const shape of here) {
       const entry = shapes.get(shape) ?? { games: 0, won: 0, drawn: 0 }
       entry.games++
@@ -177,7 +189,7 @@ export function computeStats(
       }
     }
 
-    if (result.kind === 'won' && lasted !== null && lasted >= 0) {
+    if (result.kind === 'won' && lasted !== null && lasted >= 0 && !bots.has(result.winner)) {
       const shape = shapeOfPlayer(result.winner)
       const quicker =
         fastestWin === null ||
