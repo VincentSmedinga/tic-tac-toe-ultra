@@ -14,7 +14,7 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - `useRoom.ts` is one player's connection to a room: first asking whether it exists, then the WebSocket, joining with the token.
 - A lost connection is tried again by itself, after 0.5 s growing to 8 s, and at once when the phone wakes up or the network is back; never when the room is gone or full.
 - `identity.ts` keeps this browser's token, name and last room in localStorage, with a fallback to memory when storage is off. The start screen offers the way back to the last room while it exists.
-- "Terug naar het begin" and the menu do not leave a room: the seat stays and the start screen offers the way back. Only "Stoppen" on the end-of-game screen leaves: `leave` goes to the room, and when it closes the socket with `CLOSE_LEFT` the page clears the last room (`clearLastRoom`) and goes to the start, or to the house the room was made from (the state's `house`). `RoomPage.tsx` also clears it on the problem `left`.
+- The menu does not leave a room: the seat stays and the start screen offers the way back. Only "Stoppen" on the end-of-game screen leaves: `leave` goes to the room, and when it closes the socket with `CLOSE_LEFT` the page clears the last room (`clearLastRoom`) and goes to the start, or to the house the room was made from (the state's `house`). `RoomPage.tsx` also clears it on the problem `left`.
 - "Stoppen" asks first in a room (`OnlineGame.tsx`, "Blijven" has the focus), is disabled while the connection is not open, and on `/samen` (`Game.tsx`) goes to the start at once.
 - A seat that left stays in `state.players` with `left`: the room says who left (`online.left`) and not "even weg", shows only the shapes of the round (`config.players`), and offers no rematch when fewer than two are left.
 - `play/` is the game on one screen: `Game` starts with `ShapePicker`, once per player, and `LocalPlay` keeps the state with the engine, also against the computer. The player who starts alternates every round.
@@ -34,12 +34,19 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 
 - The page is `.app` with a `header` (`SiteHeader`: the wordmark), the nav (`MainNav`), and the screen in `main`. There is no footer.
 - `MainNav` (`src/layout/`) is a `nav` named "Hoofdmenu" with four links: the start, the games played, the statistics and the settings. The place you are in has `aria-current="page"`; `placeOf` in `place.ts` says which (a replay belongs to the games, a game being played to none).
-- It comes right after the header in the page, so the keyboard reaches it first; on a phone `order: 1` puts it after the screen, as a bar of tabs, and from 48 rem it is a row under the title.
-- A game on a phone has no bar. `.app` has `data-screen="game"` on `/samen`, on `/computer` and in a room, and then the nav is hidden and the header is a "‹ Terug naar het begin" link (`.back-link`) with the title only for screen readers. From 48 rem the nav stays and the link is hidden.
-- The menu is part of the page, never `position: fixed` or `sticky`: iOS draws a bar behind such an element at the edge of the screen, see [appearance.md](appearance.md). `MainNav.test.tsx` reads the CSS for it.
+- It comes right after the header in the page, so the keyboard reaches it first; `order: 1` puts it after the screen.
+- It is at the bottom of the window on every screen and at every width, a game and a room included: `position: sticky; bottom: 0`, never `fixed` (`MainNav.test.tsx` reads the CSS for it).
+- Sticky keeps it part of the page: at the end of a long page it sits after the content and covers none of it, so a screen needs no room for it.
+- It is the one element of the page that sticks to an edge; `src/styles/top-edge.test.ts` refuses any other, besides the layer of the play mode. iOS draws the band behind its toolbar or home bar in the bar's colour, see [appearance.md](appearance.md).
+- It is a strip as wide as the window, out of the room `.app` keeps at its sides, in the page colour with a top edge per look; its padding keeps the tabs above `env(safe-area-inset-bottom)` and clear of the side insets.
+- On a phone each tab is an icon over its name; from 48 rem the icon is beside the name and the tabs are in the middle; in a window less than 30 rem high it is compact (icon beside name, about 48 px, tabs of 44 by 44 px at least).
+- On a touch screen with a text field focused (the on-screen keyboard) it stops sticking, so it neither covers the field nor floats over the page.
+- `.app` has `data-screen="game"` on `/samen`, on `/computer` and in a room. Then, on a phone (below 48 rem, or less than 30 rem high), the header shows nothing and keeps the title for screen readers; the Start tab is the way back.
+- The layer of the play mode covers it, and makes it `inert` with the rest of the page (see [play-mode.md](play-mode.md)).
+- `.app` is as wide as the window; `main` is at most `--app-width` (a look may change it) less the margins.
 - A new screen goes in the menu only if it is one of the places you move between all day; anything else is reached from a screen.
 - A choice that is kept per device (the look, the language, the name, the app) goes on the settings page, not on the screen it is about.
-- Nothing is fixed over the screen, so a control never covers what a screen needs.
+- Nothing but the menu sticks to the screen, and it never covers the end of a screen, so a control never covers what a screen needs.
 - A button is as wide as what is on it.
 - A new screen has to look right in all three looks, light and dark, see [appearance.md](appearance.md).
 - Every screen has component tests in English and Frisian, see [i18n.md](i18n.md).
