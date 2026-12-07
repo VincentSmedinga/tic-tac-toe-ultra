@@ -84,30 +84,40 @@ Computer against computer on 2026-11-28, each side starting half of the games; w
 | Field         | Players               | Won before | Won after | Moves after | Wins after                 | Slowest move after |
 | ------------- | --------------------- | ---------- | --------- | ----------- | -------------------------- | ------------------ |
 | 15 × 15, five | 3 medium              | 0 %        | 99 %      | 45          |                            | 0.9 ms             |
-| 15 × 15, five | 3 hard                | 0 %        | 99 %      | 44          |                            | 0.5 ms             |
-| 15 × 15, five | 4 medium              | 0 %        | 38 %      | 160         |                            | 0.8 ms             |
-| 15 × 15, five | 4 hard                | 0 %        | 38 %      | 158         |                            | 0.6 ms             |
-| 19 × 19, five | 3 medium              | 0 %        | 100 %     | 43          |                            | 0.5 ms             |
-| 19 × 19, five | 3 hard                | 0 %        | 100 %     | 41          |                            | 0.8 ms             |
-| 19 × 19, five | 4 medium              | 0 %        | 53 %      | 205         |                            | 1.0 ms             |
-| 19 × 19, five | 4 hard                | 0 %        | 49 %      | 210         |                            | 0.9 ms             |
+| 15 × 15, five | 3 hard                | 0 %        | 99 %      | 44          |                            | 0.3 ms             |
+| 15 × 15, five | 4 medium              | 0 %        | 38 %      | 160         |                            | 0.6 ms             |
+| 15 × 15, five | 4 hard                | 0 %        | 38 %      | 158         |                            | 0.3 ms             |
+| 19 × 19, five | 3 medium              | 0 %        | 100 %     | 43          |                            | 0.6 ms             |
+| 19 × 19, five | 3 hard                | 0 %        | 100 %     | 41          |                            | 0.4 ms             |
+| 19 × 19, five | 4 medium              | 0 %        | 53 %      | 205         |                            | 0.9 ms             |
+| 19 × 19, five | 4 hard                | 0 %        | 49 %      | 210         |                            | 0.8 ms             |
 | 7 × 7, five   | 3 medium              | 0 %        | 14 %      | 40          |                            | 0.1 ms             |
 | 7 × 7, five   | 3 hard                | 0 %        | 29 %      | 36          |                            | 0.1 ms             |
-| 15 × 15, five | person and 2 medium   | 0 %        | 99 %      | 45          | person 39, medium 60       | 0.5 ms             |
-| 15 × 15, five | hard, medium and easy | 7 %        | 100 %     | 28          | hard 56, medium 44, easy 0 | 0.4 ms             |
-| 15 × 15, five | 3 easy                | 95 %       | 95 %      | 69          |                            | 0.3 ms             |
-| 15 × 15, five | 4 easy                | 36 %       | 36 %      | 151         |                            | 0.5 ms             |
-| 15 × 15, five | 8 easy                | 0 %        | 0 %       | 177         |                            | 0.7 ms             |
-| 19 × 19, five | 8 easy                | 0 %        | 0 %       | 294         |                            | 0.9 ms             |
-| 19 × 19, five | 8 medium              | 0 %        | 0 %       | 334         |                            | 1.4 ms             |
-| 19 × 19, five | 8 hard                | 0 %        | 0 %       | 338         |                            | 2.6 ms             |
-| 19 × 19, nine | 8 easy                | 0 %        | 0 %       | 183         |                            | 1.0 ms             |
-| 19 × 19, nine | 8 medium              | 0 %        | 0 %       | 283         |                            | 1.4 ms             |
-| 19 × 19, nine | 8 hard                | 0 %        | 0 %       | 285         |                            | 1.5 ms             |
+| 15 × 15, five | person and 2 medium   | 0 %        | 99 %      | 45          | person 39, medium 60       | 0.7 ms             |
+| 15 × 15, five | hard, medium and easy | 7 %        | 100 %     | 28          | hard 56, medium 44, easy 0 | 0.3 ms             |
+| 15 × 15, five | 3 easy                | 95 %       | 95 %      | 69          |                            | 0.8 ms             |
+| 15 × 15, five | 4 easy                | 36 %       | 36 %      | 151         |                            | 0.4 ms             |
+| 15 × 15, five | 8 easy                | 0 %        | 0 %       | 177         |                            | 0.8 ms             |
+| 19 × 19, five | 5 easy                | —          | 24 %      | 261         |                            | 1.0 ms             |
+| 19 × 19, five | 6 easy                | —          | 8 %       | 285         |                            | 0.9 ms             |
+| 19 × 19, five | 7 easy                | —          | 4 %       | 288         |                            | 0.9 ms             |
+| 19 × 19, five | 8 easy                | 0 %        | 0 %       | 294         |                            | 1.1 ms             |
+| 19 × 19, nine | 8 easy                | 0 %        | 0 %       | 183         |                            | 1.8 ms             |
+| 19 × 19, five | 5 medium              | —          | 5 %       | 326         |                            | 1.0 ms             |
+| 19 × 19, five | 6 medium              | —          | 0 %       | 335         |                            | 1.0 ms             |
+| 19 × 19, five | 7 medium              | —          | 0 %       | 336         |                            | 0.9 ms             |
+| 19 × 19, five | 8 medium              | 0 %        | 0 %       | 334         |                            | 1.3 ms             |
+| 19 × 19, nine | 8 medium              | 0 %        | 0 %       | 283         |                            | 1.0 ms             |
+| 19 × 19, five | 5 hard                | —          | 4 %       | 327         |                            | 0.7 ms             |
+| 19 × 19, five | 6 hard                | —          | 0 %       | 336         |                            | 0.7 ms             |
+| 19 × 19, five | 7 hard                | —          | 0 %       | 338         |                            | 1.0 ms             |
+| 19 × 19, five | 8 hard                | 0 %        | 0 %       | 338         |                            | 0.9 ms             |
+| 19 × 19, nine | 8 hard                | 0 %        | 0 %       | 285         |                            | 0.9 ms             |
 
-- The target of #135 is met: three or four `medium` or `hard` bots win 38–100 % of games on 15 × 15 and 19 × 19 (at least 30 %), three on 7 × 7 14 and 29 % (at least 10 %), the stand-in for a person 39 % (at least 10 %), `hard` wins more than `medium` and `medium` more than `easy`, and no move took more than 2.6 ms with three to eight players on 19 × 19 (at most 5 ms).
+- The target of #135 is met: three or four `medium` or `hard` bots win 38–100 % of games on 15 × 15 and 19 × 19 (at least 30 %), three on 7 × 7 14 and 29 % (at least 10 %), the stand-in for a person 39 % (at least 10 %), `hard` wins more than `medium` and `medium` more than `easy`, and no move took more than 1.8 ms with three to eight players on 19 × 19 (at most 5 ms).
 - Three players almost always have a winner, in about 45 moves; four players about half of the time, after 160–210 moves.
-- Eight players never win on these fields, at any level: a strike then needs eight winning cells at once.
-- The limit of players allows twelve on 15 × 15, so a game of five or more bots will mostly be a draw.
+- With more players a strike needs more winning cells at once: five `medium` or `hard` bots on 19 × 19 win 4–5 % of games, six to eight never, and `easy` wins fewer the more players there are.
+- The limit of players allows twelve on 15 × 15 and 19 × 19, so a game of five or more bots will mostly be a draw.
+- "—": the row was added after the measurement before.
 - `easy` is unchanged, and so are games of two players.
 - On a busy computer a single move once took 13.5 ms; the same games alone took at most 1.0 ms.

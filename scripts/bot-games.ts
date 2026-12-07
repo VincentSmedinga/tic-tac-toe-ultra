@@ -114,10 +114,21 @@ function rows(): Row[] {
     })
   }
   // The most players and the longest rows, for the time a move takes.
-  for (const field of [FIELDS.biggest, FIELDS.long]) {
-    for (const level of ['easy', 'medium', 'hard'] as const) {
-      all.push({ name: `8 ${level}`, field, seats: everyone(level, 8), characters: true })
+  for (const level of ['easy', 'medium', 'hard'] as const) {
+    for (const count of [5, 6, 7, 8]) {
+      all.push({
+        name: `${count.toString()} ${level}`,
+        field: FIELDS.biggest,
+        seats: everyone(level, count),
+        characters: true,
+      })
     }
+    all.push({
+      name: `8 ${level}`,
+      field: FIELDS.long,
+      seats: everyone(level, 8),
+      characters: true,
+    })
   }
   return all
 }
