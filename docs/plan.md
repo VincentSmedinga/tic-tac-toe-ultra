@@ -255,6 +255,7 @@ Issue #81: with the games played, the statistics, three languages, the full scre
 - **The settings page (`/instellingen`) holds what was in the footer:** Uiterlijk (Thema, Licht of donker, Animaties), Taal, the name ("Wie ben je?"), "De app" (the install hint, only where it applies) and "Over" (what the game is, the version, the fonts, a link to the code). Each is kept per device and applied at once.
 - **There is no footer.** What it held is the menu or the settings page.
 - **The start screen is about one thing.** A big "Nieuwe kamer" makes a room with what the last one was made with (two players, 3 × 3 the first time); the line under it, "2 spelers · 3 × 3, drie op een rij · Aanpassen", opens the number of players and the field picker where they stand. Joining with a code is one row, "Samen op één scherm" and "Tegen de computer" are the next buttons, and the name lives on the settings page, with a line at the end of the start screen ("Je speelt als …", or "Voeg je naam toe") that links there. The room you are still in comes first, as before.
+- **Later:** "Dit apparaat vergeten" on the settings page (it would also lose the list of played games, so it needs a warning).
 
 ### The menu at the bottom of the window
 
@@ -278,8 +279,6 @@ Issue #132, decided on 2026-12-07. It replaces three decisions of #81 above, whi
 - **At the bottom edge the bar is a strip as wide as the window, not a floating card**: the page colour, and only a top edge in the style of the look (Getekend a crooked ink line, Speels its thick edge, Rustig a thin line).
   Why: iOS draws the bar's colour under it to the edge of the screen, and a card with a border and a shadow would float over a band of its own colour.
   Alternative: keep the card, and accept that band.
-
-- **Later:** "Dit apparaat vergeten" on the settings page (it would also lose the list of played games, so it needs a warning).
 
 ## Leaving a game
 
