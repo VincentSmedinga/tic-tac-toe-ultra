@@ -340,9 +340,10 @@ Issue #52, so that you can play when nobody else is there. The levels were in th
   Why: sitting next to others cuts off so many lines that games of four bots on 15 × 15 were won in 15–18 % of games with it, 18–35 % at a tenth of its weight, and 38 % without, against a target of 30 %.
   Alternatives: keep it with three or more players, and miss the target with a Wildebras at the table.
 - **At most four bots in a game, for now** (2026-12-08, #135).
-  Approved by the owner on 2026-12-08. Players add one to four bots; the limit of players per field stays as it is, so people can still fill a big field. #137 puts the cap in.
+  Approved by the owner on 2026-12-08. Players add one to four bots; #137 puts the cap in.
+  A game keeps the limit of players per field, also approved by the owner on 2026-12-08: no cap at seven players, though no game of eight bots was ever won, so people can still fill a big field.
   Why: measured with `scripts/bot-games.ts`, 100 games a row on 19 × 19 with five in a row, three or four `medium` or `hard` bots win 49–100 % of games, five 4–5 %, and six, seven or eight none; `easy` wins 24 % with five, 8 % with six, 4 % with seven and none with eight. A game that nobody can win isn't worth offering.
-  Alternatives: one to seven bots, as decided on 2026-12-07, with mostly draws from five; more than four only at `easy`.
+  Alternatives: one to seven bots, as decided on 2026-12-07, with mostly draws from five; more than four only at `easy`; a cap of seven players in a game, rejected.
 - **A field takes at most ⌊playable cells ÷ winLength⌋ players, and never more than twelve** (2026-12-07, #135).
   Classic 3 × 3 takes three, 5 × 5 with four in a row six, 7 × 7 with five nine, the pyramid and the plus nine, 15 × 15 twelve. The room refuses more (`POST /api/rooms`), the house refuses an invitation of more (the one who invites counted), and the start screens offer no more, with "Op dit veld kunnen hooguit {count} spelers." under the choice.
   Why: every player can then have as many marks as a win needs, and the numbers are round and easy to explain.
