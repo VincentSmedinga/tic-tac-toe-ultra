@@ -248,8 +248,18 @@ Issue #81: with the games played, the statistics, three languages, the full scre
 - **The bar is part of the page, at the end of it, and not fixed to the bottom of the screen.** iOS 26 draws a bar of its own behind an element that is fixed or sticky near the edge (see Look and feel, issue #77), and the rule since is that nothing of the page is fixed. On a short screen (the start, with its few cards) the bar is at the bottom of the window; on a long one (the settings, a long list of games) it is at the end of the page and you scroll to it. Making it stick is one CSS line (`position: sticky; bottom: 0` on `.main-nav`) and `MainNav.test.tsx` and `top-edge.test.ts` would change with it; it needs trying on an iPhone, in Safari and in the installed app, first.
 - **A game on a phone has no bar.** The board keeps all its room, and the header gives way to a "‹ Terug naar het begin" link (the title stays for screen readers). A room is not lost by leaving it: the start screen offers the way back. From 48 rem the row stays in a game, there is room.
 - **The settings page (`/instellingen`) holds what was in the footer:** Uiterlijk (Thema, Licht of donker, Animaties), Taal, the name ("Wie ben je?"), "De app" (the install hint, only where it applies) and "Over" (what the game is, the version, the fonts, a link to the code). Each is kept per device and applied at once.
+  Later (2026-12-07, #133): "Over" moved to the page Info, below; the rest of the list stays.
 - **There is no footer.** What it held is the menu or the settings page.
 - **The start screen is about one thing.** A big "Nieuwe kamer" makes a room with what the last one was made with (two players, 3 × 3 the first time); the line under it, "2 spelers · 3 × 3, drie op een rij · Aanpassen", opens the number of players and the field picker where they stand. Joining with a code is one row, "Samen op één scherm" and "Tegen de computer" are the next buttons, and the name lives on the settings page, with a line at the end of the start screen ("Je speelt als …", or "Voeg je naam toe") that links there. The room you are still in comes first, as before.
+- **Info is a page at `/info`, reached from the start screen and the settings page, not a fifth place in the menu** (2026-12-07, #133).
+  It belongs to the Settings place: on `/info` the menu marks Instellingen, the way a replay belongs to the games.
+  Why: four tabs already fill a quarter of a phone each, and the longest labels ("Statistieken", "Ynstellingen") don't fit a fifth of a 375 px phone; the house was decided the same way.
+  Alternative: a fifth tab, with shorter labels or smaller text, which would change the decisions of #81 and House.
+- **Info covers the whole game in short sections, and takes over "Over" from the settings page** (2026-12-07, #133).
+  A section per subject, each with a link to where it is done: what the game is, how to play, bigger fields and more players, playing together, against the computer, the games played and the statistics, full screen, looks and language, and Over (the family, the version, the fonts, the code).
+  The start screen ends with a line "Hoe werkt het spel?" under "Je speelt als …", and the settings page has the same link where Over was.
+  Why: one place that explains everything is easier to find than explanations spread over the screens, and Over is about the game rather than a setting.
+  Alternative: only the rules and how to join a room.
 - **Later:** "Dit apparaat vergeten" on the settings page (it would also lose the list of played games, so it needs a warning).
 
 ## Leaving a game
