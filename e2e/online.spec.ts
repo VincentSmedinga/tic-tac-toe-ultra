@@ -368,6 +368,12 @@ test('three people play in a room of four seats, started by the one who made it'
 }) => {
   const anna = await newPlayer(browser, 'Anna')
   await anna.getByRole('button', { name: /Aanpassen/ }).click()
+  // Classic 3 × 3 takes three players: 5 × 5 with three in a row takes eight, and the game below
+  // is played in its top left corner as it would be on 3 × 3.
+  await anna.getByRole('button', { name: /Eigen veld/ }).click()
+  await anna.getByLabel('Breedte').selectOption('5')
+  await anna.getByLabel('Hoogte').selectOption('5')
+  await anna.getByLabel('Op een rij').selectOption('3')
   await anna.getByLabel('Aantal spelers').selectOption('4')
   await anna.getByRole('button', { name: 'Nieuwe kamer' }).click()
   await expect(anna.getByText('Wachten op meer spelers…')).toBeVisible()
