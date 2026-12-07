@@ -36,10 +36,12 @@ test('the board starts at its top after Start, which is at the bottom of a tall 
 test('a link goes to the top of the next screen, and back puts the page where it was', async ({
   page,
 }) => {
-  // The settings are a long page, with the menu at the end of it.
+  // The settings are a long page; the menu is at the bottom of the window wherever the page is.
   await page.goto('/instellingen')
-  const link = page.getByRole('link', { name: 'Spellen' })
-  await link.scrollIntoViewIfNeeded()
+  await page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
+  const link = page
+    .getByRole('navigation', { name: 'Hoofdmenu' })
+    .getByRole('link', { name: 'Spellen' })
   const before = await page.evaluate<number>('scrollY')
   expect(before).toBeGreaterThan(0)
 
