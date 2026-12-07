@@ -316,6 +316,7 @@ Issue #52, so that you can play when nobody else is there. The levels were in th
   _Later (2026-12-07, #134):_ replaced by one to seven bots in a game, below. What stays: the first step was one computer on one screen.
 - **Three levels:** Makkelijk, Gemiddeld and Moeilijk. Makkelijk takes and blocks a win only part of the time, so that a young child can beat it. Moeilijk can't be beaten on 3 × 3, and the choice says so.
 - **Four characters:** Gewoon, Verdediger, Aanvaller and Wildebras. The level is how well the computer plays, the character is what it likes to do. The Wildebras is the "aggressive" one: it threatens and sits right next to your marks, which sets it apart from the Aanvaller. To be tried by the family.
+  _Later (2026-12-08, #135):_ with three or more players the Wildebras doesn't sit next to the others' marks (see The Wildebras doesn't sit next to the others' marks with three or more players). The rest stays.
 - **No character on a field of nine cells,** where it makes no difference.
 - **A fixed number of positions, not a time limit,** so that the same random numbers give the same game on every device.
 - **Nothing is kept:** like the game on one screen, it is not in the played games or the statistics.
