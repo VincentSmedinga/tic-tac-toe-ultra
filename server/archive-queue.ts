@@ -1,10 +1,15 @@
+import type { Owner } from './archive-store.ts'
 import type { Finished } from './room-logic.ts'
 
 /** A finished game that is waiting to be kept, with the moment it ended and the tries so far. */
 export interface Pending {
   id: string
   finishedAt: number
-  game: Finished
+  /**
+   * A game queued before bots holds its owners as plain tokens, in the order of the players; the
+   * archive still takes those.
+   */
+  game: Omit<Finished, 'owners'> & { owners: (Owner | string)[] }
   attempts: number
 }
 
