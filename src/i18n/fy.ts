@@ -32,7 +32,7 @@ export const fy: Dictionary = {
     'Om bar set do dyn foarm yn in leech fak. Wa’t as earste genôch foarmen op in rige hat, wint: neist elkoar, ûnder elkoar of skean. Hoefolle dat binne, stiet by it fjild. Kin nimmen mear winne, dan is it lykspul, ek as it fjild noch net fol is.',
   'info.fields.title': 'Gruttere fjilden en mear spilers',
   'info.fields.body':
-    'Der kinne twa oant tolve spilers meidwaan. Elkenien kiest ien fan de seisentritich foarmen. It klassike fjild is 3\u00a0×\u00a03, mei trije op in rige. Gruttere fjilden binne 7\u00a0×\u00a07 en 15\u00a0×\u00a015, in piramide en in plus, mei fiif op in rige. Op in eigen fjild oant 19\u00a0×\u00a019 kiest do sels hoefolle der op in rige moatte, fan trije oant njoggen. Do kiest it by Oanpasse op it begjin, foardatst op ien skerm of tsjin de kompjûter spilest, en ast yn in hûs ien útnoegest.',
+    'Der kinne twa oant tolve spilers meidwaan. Elkenien kiest ien fan de seisentritich foarmen. It klassike fjild is 3\u00a0×\u00a03, mei trije op in rige. Gruttere fjilden binne 7\u00a0×\u00a07 en 15\u00a0×\u00a015, in piramide en in plus, mei fiif op in rige. Op in eigen fjild oant 19\u00a0×\u00a019 kiest do sels hoefolle der op in rige moatte, fan trije oant njoggen. Foar in nije keamer kiest do it fjild en it tal spilers by Oanpasse op it begjin. Op ien skerm, tsjin de kompjûter en yn in hûs kiest do it fjild foardat it spul begjint.',
   'info.together.title': 'Tegearre spylje',
   'info.together.body':
     'Op ien skerm spylje jim om bar op itselde apparaat. Yn in keamer spilet elkenien op in eigen apparaat: do makkest in keamer en joust de koade of de keppeling oan de oaren. Yn in hûs sjochst wa’t der fan de famylje is. Do noegest se út foar in spul, en wa’t ja seit, spilet mei yn in keamer. Do makkest in keamer of in hûs op it begjin.',
@@ -47,7 +47,7 @@ export const fy: Dictionary = {
     'Mei de knop Folslein skerm neist it fjild krijt it spul it hiele skerm, en bliuwt it skerm oan. Op in toetseboerd docht de toets F itselde, ast op it fjild bist. Mei Slute, F of Esc giest werom.',
   'info.looks.title': 'Uterlik en taal',
   'info.looks.body':
-    'Kies ien fan de trije tema’s: Tekene, Boartlik of Rêstich. Kies ljocht of tsjuster, en oft der animaasjes binne. It spul is der yn it Nederlânsk, it Ingelsk en it Frysk. Do kiest it allegear by Ynstellingen, foar elk apparaat apart.',
+    'Kies ien fan de trije tema’s: Tekene, Boartlik of Rêstich. Kies ljocht of tsjuster, en oft der animaasjes binne. Do kiest ek de taal. Do kiest it allegear by Ynstellingen, foar elk apparaat apart.',
   'info.about.title': 'Oer',
   'info.about.body': 'Makke troch en foar de famylje.',
   'info.about.version': 'Ferzje {version}',

@@ -32,7 +32,7 @@ export const nl = {
     'Om de beurt zet je je vorm in een leeg vak. Wie als eerste genoeg vormen op een rij heeft, wint: naast elkaar, onder elkaar of schuin. Hoeveel dat er zijn, staat bij het veld. Kan niemand meer winnen, dan is het gelijkspel, ook als het veld nog niet vol is.',
   'info.fields.title': 'Grotere velden en meer spelers',
   'info.fields.body':
-    'Er kunnen twee tot twaalf spelers meedoen. Iedereen kiest een van de zesendertig vormen. Het klassieke veld is 3\u00a0×\u00a03, met drie op een rij. Grotere velden zijn 7\u00a0×\u00a07 en 15\u00a0×\u00a015, een piramide en een plus, met vijf op een rij. Op een eigen veld tot 19\u00a0×\u00a019 kies je zelf hoeveel er op een rij moeten, van drie tot negen. Je kiest het bij Aanpassen op de start, voordat je op één scherm of tegen de computer speelt, en als je in een huis iemand uitnodigt.',
+    'Er kunnen twee tot twaalf spelers meedoen. Iedereen kiest een van de zesendertig vormen. Het klassieke veld is 3\u00a0×\u00a03, met drie op een rij. Grotere velden zijn 7\u00a0×\u00a07 en 15\u00a0×\u00a015, een piramide en een plus, met vijf op een rij. Op een eigen veld tot 19\u00a0×\u00a019 kies je zelf hoeveel er op een rij moeten, van drie tot negen. Voor een nieuwe kamer kies je het veld en het aantal spelers bij Aanpassen op de start. Op één scherm, tegen de computer en in een huis kies je het veld voordat het spel begint.',
   'info.together.title': 'Samen spelen',
   'info.together.body':
     'Op één scherm speel je om de beurt op hetzelfde apparaat. In een kamer speelt iedereen op een eigen apparaat: je maakt een kamer en geeft de code of de link aan de anderen. In een huis zie je wie van de familie er is. Je nodigt ze uit voor een spel, en wie ja zegt, speelt mee in een kamer. Een kamer of een huis maak je op de start.',
@@ -47,7 +47,7 @@ export const nl = {
     'Met de knop Volledig scherm naast het veld krijgt het spel het hele scherm, en blijft het scherm aan. Op een toetsenbord doet de toets F hetzelfde, als je op het veld bent. Met Sluiten, F of Esc ga je terug.',
   'info.looks.title': 'Uiterlijk en taal',
   'info.looks.body':
-    "Kies een van de drie thema's: Getekend, Speels of Rustig. Kies licht of donker, en of er animaties zijn. Het spel is er in het Nederlands, het Engels en het Fries. Je kiest het allemaal bij Instellingen, voor elk apparaat apart.",
+    "Kies een van de drie thema's: Getekend, Speels of Rustig. Kies licht of donker, en of er animaties zijn. Je kiest ook de taal. Je kiest het allemaal bij Instellingen, voor elk apparaat apart.",
   'info.about.title': 'Over',
   'info.about.body': 'Gemaakt door en voor de familie.',
   'info.about.version': 'Versie {version}',
