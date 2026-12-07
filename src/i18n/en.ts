@@ -32,13 +32,13 @@ export const en: Dictionary = {
     'Take turns putting your shape in an empty square. Whoever first has enough shapes in a row wins: side by side, one above the other or diagonally. The field says how many that is. When nobody can win any more it is a draw, even if the field is not full yet.',
   'info.fields.title': 'Bigger fields and more players',
   'info.fields.body':
-    'Two to twelve players can play. Everybody chooses one of the thirty-six shapes. The classic field is 3 × 3, with three in a row. Bigger fields are 7 × 7 and 15 × 15, a pyramid and a plus, with five in a row. On a field of your own, up to 19 × 19, you choose how many in a row, from three to nine. You choose it under Change on the start screen, before you play on one screen or against the computer, and when you invite somebody in a house.',
+    'Two to twelve players can play. Everybody chooses one of the thirty-six shapes. The classic field is 3\u00a0×\u00a03, with three in a row. Bigger fields are 7\u00a0×\u00a07 and 15\u00a0×\u00a015, a pyramid and a plus, with five in a row. On a field of your own, up to 19\u00a0×\u00a019, you choose how many in a row, from three to nine. You choose it under Change on the start screen, before you play on one screen or against the computer, and when you invite somebody in a house.',
   'info.together.title': 'Playing together',
   'info.together.body':
     'On one screen you take turns on the same device. In a room everybody plays on their own device: you make a room and give the code or the link to the others. In a house you see who of the family is there. You invite them to a game, and whoever says yes plays along in a room. You make a room or a house on the start screen.',
   'info.computer.title': 'Against the computer',
   'info.computer.body':
-    "Nobody around? Play against the computer. It plays Easy, Medium or Hard. On 3 × 3, Hard can't be beaten. On a bigger field you also choose a character: Even, Defender, Attacker or Daredevil. On a field of nine squares the character makes no difference. A game against the computer is not kept.",
+    "Nobody around? Play against the computer. It plays Easy, Medium or Hard. On 3\u00a0×\u00a03, Hard can't be beaten. On a bigger field you also choose a character: Even, Defender, Attacker or Daredevil. On a field of nine squares the character makes no difference. A game against the computer is not kept.",
   'info.games.title': 'Games played and statistics',
   'info.games.body':
     "After every game you can watch it again, move by move. A game in a room is kept. Under Games you find the games you played on this device, and you can watch them again later. A game on one screen or against the computer is not kept. Under Stats are numbers about everybody's games together.",

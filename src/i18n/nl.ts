@@ -32,13 +32,13 @@ export const nl = {
     'Om de beurt zet je je vorm in een leeg vak. Wie als eerste genoeg vormen op een rij heeft, wint: naast elkaar, onder elkaar of schuin. Hoeveel dat er zijn, staat bij het veld. Kan niemand meer winnen, dan is het gelijkspel, ook als het veld nog niet vol is.',
   'info.fields.title': 'Grotere velden en meer spelers',
   'info.fields.body':
-    'Er kunnen twee tot twaalf spelers meedoen. Iedereen kiest een van de zesendertig vormen. Het klassieke veld is 3 × 3, met drie op een rij. Grotere velden zijn 7 × 7 en 15 × 15, een piramide en een plus, met vijf op een rij. Op een eigen veld tot 19 × 19 kies je zelf hoeveel er op een rij moeten, van drie tot negen. Je kiest het bij Aanpassen op de start, voordat je op één scherm of tegen de computer speelt, en als je in een huis iemand uitnodigt.',
+    'Er kunnen twee tot twaalf spelers meedoen. Iedereen kiest een van de zesendertig vormen. Het klassieke veld is 3\u00a0×\u00a03, met drie op een rij. Grotere velden zijn 7\u00a0×\u00a07 en 15\u00a0×\u00a015, een piramide en een plus, met vijf op een rij. Op een eigen veld tot 19\u00a0×\u00a019 kies je zelf hoeveel er op een rij moeten, van drie tot negen. Je kiest het bij Aanpassen op de start, voordat je op één scherm of tegen de computer speelt, en als je in een huis iemand uitnodigt.',
   'info.together.title': 'Samen spelen',
   'info.together.body':
     'Op één scherm speel je om de beurt op hetzelfde apparaat. In een kamer speelt iedereen op een eigen apparaat: je maakt een kamer en geeft de code of de link aan de anderen. In een huis zie je wie van de familie er is. Je nodigt ze uit voor een spel, en wie ja zegt, speelt mee in een kamer. Een kamer of een huis maak je op de start.',
   'info.computer.title': 'Tegen de computer',
   'info.computer.body':
-    'Is er niemand? Speel dan tegen de computer. Die speelt Makkelijk, Gemiddeld of Moeilijk. Op 3 × 3 is Moeilijk niet te verslaan. Op een groter veld kies je ook een karakter: Gewoon, Verdediger, Aanvaller of Wildebras. Op een veld van negen vakken maakt het karakter niets uit. Een spel tegen de computer wordt niet bewaard.',
+    'Is er niemand? Speel dan tegen de computer. Die speelt Makkelijk, Gemiddeld of Moeilijk. Op 3\u00a0×\u00a03 is Moeilijk niet te verslaan. Op een groter veld kies je ook een karakter: Gewoon, Verdediger, Aanvaller of Wildebras. Op een veld van negen vakken maakt het karakter niets uit. Een spel tegen de computer wordt niet bewaard.',
   'info.games.title': 'Gespeelde spellen en statistieken',
   'info.games.body':
     'Na elk spel kun je het terugkijken, zet voor zet. Een spel in een kamer wordt bewaard. Bij Spellen staan de spellen die je op dit apparaat speelde, en daar kijk je ze later nog eens terug. Een spel op één scherm of tegen de computer wordt niet bewaard. Bij Statistieken staan cijfers over de spellen van iedereen samen.',

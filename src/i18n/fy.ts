@@ -32,13 +32,13 @@ export const fy: Dictionary = {
     'Om bar set do dyn foarm yn in leech fak. Wa’t as earste genôch foarmen op in rige hat, wint: neist elkoar, ûnder elkoar of skean. Hoefolle dat binne, stiet by it fjild. Kin nimmen mear winne, dan is it lykspul, ek as it fjild noch net fol is.',
   'info.fields.title': 'Gruttere fjilden en mear spilers',
   'info.fields.body':
-    'Der kinne twa oant tolve spilers meidwaan. Elkenien kiest ien fan de seisentritich foarmen. It klassike fjild is 3 × 3, mei trije op in rige. Gruttere fjilden binne 7 × 7 en 15 × 15, in piramide en in plus, mei fiif op in rige. Op in eigen fjild oant 19 × 19 kiest do sels hoefolle der op in rige moatte, fan trije oant njoggen. Do kiest it by Oanpasse op it begjin, foardatst op ien skerm of tsjin de kompjûter spilest, en ast yn in hûs ien útnoegest.',
+    'Der kinne twa oant tolve spilers meidwaan. Elkenien kiest ien fan de seisentritich foarmen. It klassike fjild is 3\u00a0×\u00a03, mei trije op in rige. Gruttere fjilden binne 7\u00a0×\u00a07 en 15\u00a0×\u00a015, in piramide en in plus, mei fiif op in rige. Op in eigen fjild oant 19\u00a0×\u00a019 kiest do sels hoefolle der op in rige moatte, fan trije oant njoggen. Do kiest it by Oanpasse op it begjin, foardatst op ien skerm of tsjin de kompjûter spilest, en ast yn in hûs ien útnoegest.',
   'info.together.title': 'Tegearre spylje',
   'info.together.body':
     'Op ien skerm spylje jim om bar op itselde apparaat. Yn in keamer spilet elkenien op in eigen apparaat: do makkest in keamer en joust de koade of de keppeling oan de oaren. Yn in hûs sjochst wa’t der fan de famylje is. Do noegest se út foar in spul, en wa’t ja seit, spilet mei yn in keamer. Do makkest in keamer of in hûs op it begjin.',
   'info.computer.title': 'Tsjin de kompjûter',
   'info.computer.body':
-    'Is der nimmen? Spylje dan tsjin de kompjûter. Dy spilet Maklik, Gemiddeld of Dreech. Op 3 × 3 is Dreech net te ferslaan. Op in grutter fjild kiest do ek in karakter: Gewoan, Ferdigener, Oanfaller of Wyldebras. Op in fjild fan njoggen fakken makket it karakter neat út. In spul tsjin de kompjûter wurdt net bewarre.',
+    'Is der nimmen? Spylje dan tsjin de kompjûter. Dy spilet Maklik, Gemiddeld of Dreech. Op 3\u00a0×\u00a03 is Dreech net te ferslaan. Op in grutter fjild kiest do ek in karakter: Gewoan, Ferdigener, Oanfaller of Wyldebras. Op in fjild fan njoggen fakken makket it karakter neat út. In spul tsjin de kompjûter wurdt net bewarre.',
   'info.games.title': 'Spile spultsjes en statistiken',
   'info.games.body':
     'Nei elk spul kinst it werom sjen, set foar set. In spul yn in keamer wurdt bewarre. By Spultsjes steane de spultsjes dy’tst op dit apparaat spile hast, en dêr sjochst se letter nochris werom. In spul op ien skerm of tsjin de kompjûter wurdt net bewarre. By Statistiken steane sifers oer de spultsjes fan elkenien tegearre.',
