@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import {
+  DEFAULT_PLAYERS,
   FIELD_LIMITS,
+  maxPlayers,
   PLAYER_LIMITS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -52,10 +54,16 @@ const FIELD_MESSAGE =
 /** A field somebody asks for: for a new room, or with an invitation in a house. */
 export const fieldSchema = fieldShape.refine(isValidField, { error: FIELD_MESSAGE })
 
-/** What whoever makes a room asks for: the field, and how many people may play (two by default). */
+/**
+ * What whoever makes a room asks for: the field, and how many people may play (two by default), no
+ * more than the field takes (`maxPlayers`).
+ */
 export const roomSettingsSchema = fieldShape
   .extend({ players: z.number().int().min(PLAYER_LIMITS.min).max(PLAYER_LIMITS.max).optional() })
   .refine(isValidField, { error: FIELD_MESSAGE })
+  .refine(({ players, ...field }) => (players ?? DEFAULT_PLAYERS) <= maxPlayers(field), {
+    error: 'no more players than the field takes',
+  })
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
   /** `shape` is the one this browser used last: taken when it is free and none is chosen yet. */

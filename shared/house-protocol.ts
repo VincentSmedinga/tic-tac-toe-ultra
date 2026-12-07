@@ -9,7 +9,7 @@ import {
   toldFieldSchema,
   tokenSchema,
 } from './protocol.ts'
-import { PLAYER_LIMITS } from './room.ts'
+import { maxPlayers, PLAYER_LIMITS } from './room.ts'
 
 /** What goes over the WebSocket between a person and a house: JSON, validated on both sides. */
 
@@ -38,17 +38,22 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('choose'), shape: shapeSchema }),
   /**
    * Invites these people (their ids in the state) to a game on this field. The one who invites
-   * plays too, so a room holds at most one fewer than its limit of others.
+   * plays too, so a room holds at most one fewer than its limit of others, and the field at most
+   * one fewer than it takes (`maxPlayers`).
    */
-  z.object({
-    type: z.literal('invite'),
-    people: z
-      .array(z.string().min(1).max(64))
-      .min(1)
-      .max(PLAYER_LIMITS.max - 1)
-      .refine((ids) => new Set(ids).size === ids.length, { error: 'everybody once' }),
-    field: fieldSchema,
-  }),
+  z
+    .object({
+      type: z.literal('invite'),
+      people: z
+        .array(z.string().min(1).max(64))
+        .min(1)
+        .max(PLAYER_LIMITS.max - 1)
+        .refine((ids) => new Set(ids).size === ids.length, { error: 'everybody once' }),
+      field: fieldSchema,
+    })
+    .refine(({ people, field }) => people.length + 1 <= maxPlayers(field), {
+      error: 'no more players than the field takes',
+    }),
   /** Answers the invitation this person has: yes ("Speel mee") or no ("Nee, dank je"). */
   z.object({ type: z.literal('answer'), yes: z.boolean() }),
   /**
