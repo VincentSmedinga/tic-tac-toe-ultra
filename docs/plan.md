@@ -56,6 +56,7 @@ A game where many players play noughts and crosses together on one big field, ea
   From then on nobody new can sit down (`game-started`); the people who play stay for the rematches, with the seats that were left over staying empty.
   The one exception is a room made from a house, whose owner can invite a guest to sit down for the next round (see House).
   The turn order is the order of the seats, and every round the starting player moves one seat on.
+  **A field takes no more players than it has rows of its winning length** (2026-12-07, #135): `maxPlayers` in `shared/room.ts`, see Against the computer.
   **When somebody doesn't come back the game waits for them**, as it does with two; a way to go on without them is for later.
   **The name is "Boter, Kaas en Eieren Ultra"** from here on, with capitals, as one title: "Ultra" is part of the name and not a label next to it, since it is what the game is once it can be played with many people on a bigger field.
   It is the title of the page, of the screen and of the README.
@@ -312,11 +313,36 @@ Issue #52, so that you can play when nobody else is there. The levels were in th
 
 - **First on one screen, in the app.** The computer thinks on the device, in a Web Worker, so it works without the server being asked anything. It is a pure function of the engine, so that the room server can use the same one later; a computer in a room is the next step. Not chosen: letting the browser of the room's owner send its moves, which stops when that browser closes.
 - **One player against one computer.** Several computers belong to bigger games and rooms, later.
+  _Later (2026-12-07, #134):_ replaced by one to seven bots in a game, below. What stays: the first step was one computer on one screen.
 - **Three levels:** Makkelijk, Gemiddeld and Moeilijk. Makkelijk takes and blocks a win only part of the time, so that a young child can beat it. Moeilijk can't be beaten on 3 × 3, and the choice says so.
 - **Four characters:** Gewoon, Verdediger, Aanvaller and Wildebras. The level is how well the computer plays, the character is what it likes to do. The Wildebras is the "aggressive" one: it threatens and sits right next to your marks, which sets it apart from the Aanvaller. To be tried by the family.
 - **No character on a field of nine cells,** where it makes no difference.
 - **A fixed number of positions, not a time limit,** so that the same random numbers give the same game on every device.
 - **Nothing is kept:** like the game on one screen, it is not in the played games or the statistics.
+- **One to seven bots in a game** (2026-12-07, #134).
+  Players add one to seven bots against the computer, in a room or in a house, each with its own level and character, in five pull requests: #135 makes games of three or more players winnable and limits the players per field, #136 lets stored games and statistics know bots, #137 plays against bots on one screen, #138 puts a bot on a free seat of a room, #139 brings bots into a game from a house.
+  Why: the family wants to play with more players than are at home, and the engine already plays for any player on any field; a move with three or more players takes at most a few milliseconds (measured on an Apple M5; Cloudflare not measured).
+  Order: the engine first, because several bots were only worth offering once they could be beaten; stored games before any room holds a bot, or the wins of the people in such a game would count as unknown.
+  Alternatives: one bot only, as before; several bots only at `easy`.
+- **Medium and hard are worth playing against with three or more players** (2026-12-07, #135).
+  Measured before: every game of three or more players at `medium` or `hard` was a draw, on every field, because every player blocks a win in one and cut off every line it saw.
+  Now, with three or more players, they play for a _strike_, a mark that makes a winning cell for every player, which the others can't all block (`bot-many.ts`, see [computer.md](architecture/computer.md)); with two players nothing changed.
+  The target, measured with `scripts/bot-games.ts` in 100 games a row: at least 30 % of games of three or four `medium` or `hard` bots won on 15 × 15 and 19 × 19, at least 10 % of three on 7 × 7, a `medium` bot standing in for a person wins at least 10 % against two `medium` bots on 15 × 15, the levels stay in order with three players, and a move takes at most 5 ms with three to eight players on 19 × 19. All were met; the numbers are in computer.md.
+  Alternatives: accept the draws and say so; offer several bots only at `easy`; change when a game ends as a draw (a rule players see, so not without the owner).
+- **The target is a share of games won, measured with a script in the repository** (2026-12-07, #135).
+  Why: draws are the problem, the script makes the numbers repeatable for the next tuning, and a seeded test in `bot.test.ts` keeps them from slipping.
+  Alternatives: a feel test by the family only (not repeatable); the Researcher's script outside the repository.
+- **The Wildebras doesn't sit next to the others' marks with three or more players** (2026-12-08, #135).
+  It still likes a move that threatens to win, so it stays the most aggressive.
+  Why: sitting next to others cuts off so many lines that games of four bots on 15 × 15 were won in 15–18 % of games instead of 40 %, short of the target; at a tenth of the weight still 18–35 %.
+  Alternatives: keep it, and miss the target with a Wildebras at the table.
+- **A field takes at most ⌊playable cells ÷ winLength⌋ players, and never more than twelve** (2026-12-07, #135).
+  Classic 3 × 3 takes three, 5 × 5 with four in a row six, 7 × 7 with five nine, the pyramid and the plus nine, 15 × 15 twelve. The room refuses more (`POST /api/rooms`), the house refuses an invitation of more (the one who invites counted), and the start screens offer no more, with "Op dit veld kunnen hooguit {count} spelers." under the choice.
+  Why: every player can then have as many marks as a win needs, and the numbers are round and easy to explain.
+  Alternatives: no limit (eight players on 3 × 3 are a draw after one move); a stricter limit from measured draws, which would change with every tuning of the bots.
+- **A number of players that no longer fits becomes the field's most; people ticked in a house stay ticked** (2026-12-07, #135).
+  Why: a number is one choice and can be lowered without losing anything; unticking people would lose choices somebody made, so "Nodig uit" says why it sends nothing, as it does when nobody is ticked.
+  Alternative: refuse the smaller field.
 
 ## Style guide
 

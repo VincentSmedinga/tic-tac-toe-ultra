@@ -25,6 +25,7 @@ The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on th
 
 - `invite` names people by their ids and a field (`fieldSchema`, as a room); everybody in it, the one who invites too, must have the house open, be `free` and have a shape, or it answers `not-free` or `shape-needed`.
 - At most eleven are invited: the one who invites plays too, and a room holds twelve (`PLAYER_LIMITS`).
+- With the one who invites, no more are invited than the field takes (`maxPlayers`): the message is refused otherwise (`house-protocol.test.ts`).
 - Somebody invited isn't free until they answer no, so nobody is invited twice at once; `choose` answers `not-free` while someone is not free, since the room is played with the shape of the invitation.
 - `answer` (yes or no) is for the open invitation of the sender, once; otherwise `no-invitation`.
 - An invitation is over when everybody has answered or after a minute (`INVITATION_MS`); `settle` in `house-logic.ts` decides, the last answer and the house's alarm call it (`house-session.test.ts` moves the clock on).
@@ -57,6 +58,7 @@ The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on th
 - `identity.ts` remembers the last house (`getLastHouse`); the start screen offers "Terug naar huis …" while it exists, and forgets it when it is gone.
 - The start screen's "Maak een huis" makes one; its code field takes four letters or, once a digit is typed, six digits.
 - "Een spel beginnen" (`Invite.tsx`) is for somebody free with a shape: the free people with a shape as checkboxes, the `FieldPicker` (starting from the field of the last room), and "Nodig uit".
+- The checkboxes stop at what the field takes; people ticked for a bigger field stay ticked, and "Nodig uit" then says "Op dit veld kunnen hooguit {count} spelers." where it says "Kies wie er meespeelt." when nobody is ticked, and sends nothing.
 - An invitation shows "<naam> nodigt je uit" with "Speel mee" and "Nee, dank je"; after yes, and for the one who invited, a line says the house waits for the others.
 - Next to the others in your invitation the list says "ook uitgenodigd" (to the one who invited just "uitgenodigd"), "uitnodiging geaccepteerd" or "uitnodiging afgeslagen", instead of their status.
 - Who made or said yes to an invitation goes to the room as soon as the state has `room`; somebody who comes into the house during their round gets "Naar je spel" instead.
