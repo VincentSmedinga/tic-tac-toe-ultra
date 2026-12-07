@@ -12,8 +12,10 @@ The decisions are in [docs/plan.md](../plan.md), Decisions (games can be watched
 - A look may not make play a pill or a square: `Replay.css` holds it above the looks.
 - Both the game on one screen and a room offer the replay with "Kijk terug" once a game is over, next to "Stoppen". A game on one screen is never kept, so its replay is gone when it is left; a game in a room stays in the list of everybody who played it, also of someone who left.
 - `src/games/`: `GamesPage` (`/spellen`) lists the finished games of this browser; `GamePage` (`/spel/<id>`) opens one with the replay, the link to copy and "Speel opnieuw". Both go through `games/api.ts`.
-- A bot is called "Bot" when the game had one, and "Bot 1", "Bot 2" … in the order of the players when it had more (`keptNames` in `play/players.ts`); never by a typed name. The list, the page of a game and its replay all use it.
-- The page of a game with bots lists its players above the replay, each bot with its level and, on a field of more than nine cells, its character ("Bot 1 (hart) · Moeilijk · Aanvaller"), in the words of the screen against the computer. A game without bots shows no such list.
+- A bot is called "Bot" when the game had one, and "Bot 1", "Bot 2" … in the order of the players when it had more, never by a typed name.
+  The list, the page of a game and its replay all call it so (`GamesPage.test.tsx`, `GamePage.test.tsx`).
+- The page of a game with bots lists its players above the replay, each bot with its level and, on a field of more than nine cells, its character ("Bot 1 (hart) · Moeilijk · Aanvaller"), in the words of the screen against the computer.
+  A game without bots shows no such list (`GamePage.test.tsx`).
 - "Speel opnieuw" makes a new room, since every game is still the classic one; once the field and shapes can be chosen it should start a room with the same config.
 - A link to a game that doesn't exist, or can't be read, says so.
 
