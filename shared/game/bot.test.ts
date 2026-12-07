@@ -386,4 +386,70 @@ describe('the computer player', () => {
       expect(touches(close, pick(close, 'wild'), 'b')).toBeGreaterThan(0)
     })
   })
+
+  describe('with three players or more', () => {
+    // Four in a row, three players. `b` has two pairs that cross at 5,5: a mark there makes four
+    // winning cells, more than the two others can block (a strike). `a` has a pair of its own.
+    const config: GameConfig = { width: 11, height: 11, winLength: 4, players: ['a', 'b', 'c'] }
+    const marks: [number, number][][] = [
+      [
+        [7, 8],
+        [8, 8],
+        [1, 1],
+        [9, 2],
+      ],
+      [
+        [3, 5],
+        [4, 5],
+        [5, 3],
+        [5, 4],
+      ],
+      [
+        [0, 0],
+        [10, 0],
+        [0, 10],
+        [10, 10],
+      ],
+    ]
+    const strike = { x: 5, y: 5 }
+
+    it('takes a strike, like a win', () => {
+      const [own = [], ...rest] = marks
+      const state = position(config, [...own, [1, 9]], ...rest)
+      for (const bot of watchful) expect(choose(state, bot)).toEqual(strike)
+    })
+
+    it('defender: stops the strike of another player', () => {
+      const state = position(config, ...marks)
+      for (const level of ['medium', 'hard'] as const) {
+        expect(choose(state, { level, character: 'defender' })).toEqual(strike)
+      }
+    })
+
+    it('attacker: builds on its own line instead', () => {
+      const state = position(config, ...marks)
+      for (const level of ['medium', 'hard'] as const) {
+        const cell = choose(state, { level, character: 'attacker' })
+        expect(cell).not.toEqual(strike)
+        expect(Math.abs(cell.x - 8) <= 1 && Math.abs(cell.y - 8) <= 1).toBe(true)
+      }
+    })
+
+    // The Researcher measured 100 % draws here before: everybody cut off every line.
+    it(
+      'wins some games among medium players on 15 × 15',
+      () => {
+        let won = 0
+        for (let seed = 0; seed < 10; seed++) {
+          const bots = BOT_CHARACTERS.slice(0, 3).map((character) => ({
+            level: 'medium' as const,
+            character,
+          }))
+          if (game(field(15, 5, 3), bots, seeded(seed)).status.kind === 'won') won++
+        }
+        expect(won).toBeGreaterThan(0)
+      },
+      WHOLE_GAMES,
+    )
+  })
 })

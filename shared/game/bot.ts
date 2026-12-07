@@ -8,6 +8,7 @@
 import { EXACT_EMPTY_LIMIT, EXACT_FIELD_LIMIT, EXACT_NODE_LIMIT, Solver } from './analysis.ts'
 import { boardOf, forcedWin, ranked, search } from './bot-search.ts'
 import type { Board, Side } from './bot-search.ts'
+import { crowdValue, potentialOf, strikesOf } from './bot-many.ts'
 import { cellValue, TASTES, windowsOf } from './bot-value.ts'
 import type { BotCharacter, Taste } from './bot-value.ts'
 import type { Cell, GameState, PlayerId } from './game.ts'
@@ -62,6 +63,9 @@ export function chooseMove(
   const { width, players } = config
   const board = boardOf(state, windowsOf(config))
   const taste = TASTES[bot.character]
+  // With three players or more, medium and hard play for a strike (`bot-many.ts`).
+  const potential =
+    players.length > 2 && bot.level !== 'easy' ? potentialOf(state, board.windows) : null
   const moves = worthALook(state)
 
   /** The cells with what the character thinks of them, the best first, with a little chance. */
@@ -70,7 +74,11 @@ export function chooseMove(
       .map((index) => ({
         index,
         value:
-          (cellValue(state, board.windows, index, player, taste) + 0.001) * (1 + random() * JITTER),
+          ((potential === null
+            ? cellValue(state, board.windows, index, player, taste)
+            : crowdValue(state, board.windows, potential, index, player, taste)) +
+            0.001) *
+          (1 + random() * JITTER),
       }))
       .sort((a, b) => b.value - a.value)
       .map(({ index }) => index)
@@ -102,6 +110,12 @@ export function chooseMove(
   if (bot.level === 'easy') {
     const pool = random() < EASY_LIKES ? liked(moves).slice(0, 5) : moves
     return answer(pool[Math.floor(random() * pool.length)])
+  }
+
+  if (potential !== null) {
+    // A strike wins whatever the others do, so it is taken like a win.
+    const strikes = strikesOf(potential, player, players.length)
+    if (strikes.length > 0) return answer(liked(strikes)[0])
   }
 
   const choices = liked(moves)
