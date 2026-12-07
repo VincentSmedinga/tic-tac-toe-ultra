@@ -135,6 +135,7 @@ export const ro: Dictionary = {
 
   'play.chooseShapes': 'Alegeți formele',
   'play.playerCount': 'Numărul de jucători',
+  'play.fieldMaxPlayers': 'Pe această tablă pot juca cel mult {count} jucători.',
   'play.playerChooses': 'Jucătorul {number} alege o formă',
   'play.takenBy': 'jucătorul {number}',
   'play.start': 'Start',

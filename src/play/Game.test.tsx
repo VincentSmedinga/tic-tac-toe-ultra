@@ -356,14 +356,46 @@ describe('Game', () => {
       expect(screen.getByLabelText('Aantal spelers')).toHaveValue('2')
       expect(screen.getAllByRole('group', { name: /kiest een vorm$/ })).toHaveLength(2)
 
-      await userEvent.setup().selectOptions(screen.getByLabelText('Aantal spelers'), '12')
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: /^Groot/ }))
+      await user.selectOptions(screen.getByLabelText('Aantal spelers'), '12')
       expect(screen.getAllByRole('group', { name: /kiest een vorm$/ })).toHaveLength(12)
+    })
+
+    it('offers no more players than the field takes, and says how many that is', async () => {
+      render(<Game />)
+      const count = screen.getByLabelText('Aantal spelers')
+      expect(
+        within(count)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['2', '3'])
+      expect(count).toHaveAccessibleDescription('Op dit veld kunnen hooguit 3 spelers.')
+
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Groter/ }))
+      expect(within(count).getAllByRole('option')).toHaveLength(8)
+      expect(screen.getByText('Op dit veld kunnen hooguit 9 spelers.')).toBeVisible()
+
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Groot/ }))
+      expect(within(count).getAllByRole('option')).toHaveLength(11)
+      expect(screen.queryByText(/hooguit/)).toBeNull()
+    })
+
+    it('lowers the number of players to the most a smaller field takes', async () => {
+      render(<Game />)
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: /^Groot/ }))
+      await user.selectOptions(screen.getByLabelText('Aantal spelers'), '8')
+      await user.click(screen.getByRole('button', { name: /^Klassiek/ }))
+      expect(screen.getByLabelText('Aantal spelers')).toHaveValue('3')
+      expect(screen.getAllByRole('group', { name: /kiest een vorm$/ })).toHaveLength(3)
     })
 
     it('gives every new player the first shape that is free, and takes the last ones away again', async () => {
       render(<Game />)
       const user = userEvent.setup()
       await user.click(picker(1).getByRole('button', { name: 'ster' }))
+      await user.click(screen.getByRole('button', { name: /^Groter/ }))
       await user.selectOptions(screen.getByLabelText('Aantal spelers'), '4')
       expect(picker(3).getByRole('button', { name: 'kruis' })).toHaveAttribute(
         'aria-pressed',
@@ -510,3 +542,21 @@ describe.each([
     })
   },
 )
+
+describe.each([
+  { language: 'en', count: 'Number of players', limit: 'This field takes at most 3 players.' },
+  {
+    language: 'fy',
+    count: 'Oantal spilers',
+    limit: 'Op dit fjild kinne op syn meast 3 spilers.',
+  },
+] as const)('the number of players in $language', ({ language, count, limit }) => {
+  it('goes up to what the field takes, and says so', () => {
+    setLanguage(language)
+    render(<Game />)
+    const choice = screen.getByLabelText(count)
+    expect(within(choice).getAllByRole('option')).toHaveLength(2)
+    expect(choice).toHaveAccessibleDescription(limit)
+    expect(dutchLeaks(language)).toEqual([])
+  })
+})

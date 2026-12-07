@@ -177,4 +177,9 @@ describe('what a new room was last made with', () => {
     setRoomChoice(choice)
     expect(getRoomChoice()).toEqual(choice)
   })
+
+  it('has no more players than the field takes, for a choice from before fields had a limit', () => {
+    setRoomChoice({ players: 8, field: { width: 3, height: 3, winLength: 3 } })
+    expect(getRoomChoice()).toEqual({ players: 3, field: { width: 3, height: 3, winLength: 3 } })
+  })
 })

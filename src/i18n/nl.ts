@@ -135,6 +135,7 @@ export const nl = {
 
   'play.chooseShapes': 'Vormen kiezen',
   'play.playerCount': 'Aantal spelers',
+  'play.fieldMaxPlayers': 'Op dit veld kunnen hooguit {count} spelers.',
   'play.playerChooses': 'Speler {number} kiest een vorm',
   'play.takenBy': 'speler {number}',
   'play.start': 'Start',

@@ -132,6 +132,7 @@ export const en: Dictionary = {
 
   'play.chooseShapes': 'Choose shapes',
   'play.playerCount': 'Number of players',
+  'play.fieldMaxPlayers': 'This field takes at most {count} players.',
   'play.playerChooses': 'Player {number} chooses a shape',
   'play.takenBy': 'player {number}',
   'play.start': 'Start',

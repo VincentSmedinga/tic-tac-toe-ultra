@@ -132,6 +132,7 @@ export const fy: Dictionary = {
 
   'play.chooseShapes': 'Foarmen kieze',
   'play.playerCount': 'Oantal spilers',
+  'play.fieldMaxPlayers': 'Op dit fjild kinne op syn meast {count} spilers.',
   'play.playerChooses': 'Spiler {number} kiest in foarm',
   'play.takenBy': 'spiler {number}',
   'play.start': 'Start',

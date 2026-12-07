@@ -1,7 +1,7 @@
 import { useImperativeHandle, useRef, useState } from 'react'
 import type { Ref, SyntheticEvent } from 'react'
 import type { HouseClientMessage, HouseState } from '../../shared/house-protocol.ts'
-import { CLASSIC_FIELD, PLAYER_LIMITS } from '../../shared/room.ts'
+import { CLASSIC_FIELD, maxPlayers } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import { useText } from '../i18n/store.ts'
 import { getRoomChoice } from '../online/identity.ts'
@@ -36,14 +36,17 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
   const t = useText()
   const [chosen, setChosen] = useState<readonly string[]>([])
   const [field, setField] = useState<FieldSettings>(() => getRoomChoice()?.field ?? CLASSIC_FIELD)
-  const [missing, setMissing] = useState(false)
+  // Why "Nodig uit" sent nothing: nobody is ticked, or more than the field takes.
+  const [problem, setProblem] = useState<'missing' | 'too-many' | null>(null)
 
   const free = state.members.filter(
     (member) => member.id !== state.you && member.status === 'free' && member.shape !== undefined,
   )
   // Somebody who was chosen and isn't free any more is left out.
   const people = chosen.filter((id) => free.some((member) => member.id === id))
-  const full = people.length >= PLAYER_LIMITS.max - 1
+  // The one who invites plays too. People ticked before a smaller field was chosen stay ticked.
+  const most = maxPlayers(field)
+  const full = people.length >= most - 1
   const form = useRef<HTMLFormElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
 
@@ -51,7 +54,7 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
     pick(id) {
       const ticked = people.includes(id)
       if (!ticked && !full) {
-        setMissing(false)
+        setProblem(null)
         setChosen([...people, id])
       }
       const box = ticked || !full ? document.getElementById(checkboxId(id)) : null
@@ -65,8 +68,8 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
 
   function invite(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (people.length === 0) {
-      setMissing(true)
+    if (people.length === 0 || people.length + 1 > most) {
+      setProblem(people.length === 0 ? 'missing' : 'too-many')
       return
     }
     send({ type: 'invite', people, field })
@@ -99,7 +102,7 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
                     checked={checked}
                     disabled={!checked && full}
                     onChange={() => {
-                      setMissing(false)
+                      setProblem(null)
                       setChosen(
                         checked ? people.filter((id) => id !== member.id) : [...people, member.id],
                       )
@@ -111,10 +114,18 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
               )
             })}
           </fieldset>
-          <FieldPicker value={field} onChange={setField} />
-          {missing && (
+          <FieldPicker
+            value={field}
+            onChange={(next) => {
+              setProblem(null)
+              setField(next)
+            }}
+          />
+          {problem !== null && (
             <p className="message" role="alert">
-              {t('house.invite.pickSomeone')}
+              {problem === 'missing'
+                ? t('house.invite.pickSomeone')
+                : t('play.fieldMaxPlayers', { count: most })}
             </p>
           )}
           <button type="submit" className="button button-primary">

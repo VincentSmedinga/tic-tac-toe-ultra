@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CLASSIC_FIELD, DEFAULT_PLAYERS, PLAYER_LIMITS } from '../../shared/room.ts'
+import { CLASSIC_FIELD, DEFAULT_PLAYERS, maxPlayers } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import { useText } from '../i18n/store.ts'
 import { SHAPES } from '../shapes/shapes.ts'
@@ -7,6 +7,7 @@ import type { ShapeId } from '../shapes/shapes.ts'
 import { useScrollToTop } from '../online/scroll.ts'
 import { FieldPicker } from './FieldPicker.tsx'
 import { LocalPlay } from './LocalPlay.tsx'
+import { PlayerCount } from './PlayerCount.tsx'
 import { ShapePicker } from './ShapePicker.tsx'
 import './Game.css'
 
@@ -58,28 +59,16 @@ function ChooseShapes({ onStart }: { onStart: (shapes: Shapes, field: FieldSetti
     })
   }
 
+  const max = maxPlayers(field)
+  // A field that takes fewer players than are chosen leaves the last ones out.
+  const changeField = (next: FieldSettings) => {
+    setField(next)
+    if (shapes.length > maxPlayers(next)) setCount(maxPlayers(next))
+  }
+
   return (
     <section className="game choose-shapes" aria-label={t('play.chooseShapes')}>
-      <div className="player-count-row">
-        <label htmlFor="local-player-count">{t('play.playerCount')}</label>
-        <select
-          id="local-player-count"
-          className="player-count"
-          value={shapes.length}
-          onChange={(event) => {
-            setCount(Number(event.target.value))
-          }}
-        >
-          {Array.from(
-            { length: PLAYER_LIMITS.max - PLAYER_LIMITS.min + 1 },
-            (_, index) => PLAYER_LIMITS.min + index,
-          ).map((count) => (
-            <option key={count} value={count}>
-              {count}
-            </option>
-          ))}
-        </select>
-      </div>
+      <PlayerCount id="local-player-count" value={shapes.length} max={max} onChange={setCount} />
       {shapes.map((shape, index) => (
         <ShapePicker
           key={index}
@@ -95,7 +84,7 @@ function ChooseShapes({ onStart }: { onStart: (shapes: Shapes, field: FieldSetti
           }}
         />
       ))}
-      <FieldPicker value={field} onChange={setField} />
+      <FieldPicker value={field} onChange={changeField} />
       <button
         type="button"
         className="rematch"
