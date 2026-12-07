@@ -331,6 +331,9 @@ export function StartScreen({
           </>
         )}
       </p>
+      <p className="start-name">
+        <Link to="/info">{t('info.open')}</Link>
+      </p>
     </div>
   )
 }

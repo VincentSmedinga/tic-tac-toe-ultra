@@ -118,6 +118,14 @@ describe('StartScreen', () => {
     )
   })
 
+  it('ends with a line to the page about the game', () => {
+    render(<StartScreen api={fakeApi()} />)
+    expect(screen.getByRole('link', { name: 'Hoe werkt het spel?' })).toHaveAttribute(
+      'href',
+      '/info',
+    )
+  })
+
   it('asks for the name on the settings page while there is none', () => {
     render(<StartScreen api={fakeApi()} />)
     expect(screen.getByRole('link', { name: 'Voeg je naam toe' })).toHaveAttribute(
@@ -438,6 +446,7 @@ describe.each([
     create: 'New room',
     join: 'Join',
     local: 'Together on one screen',
+    info: 'How does the game work?',
     code: 'That is not a valid code. Ask the person who made the room for the code again.',
     resume: 'Back to room BCDF',
     house: 'Make a house',
@@ -449,6 +458,7 @@ describe.each([
     create: 'Nije keamer',
     join: 'Meidwaan',
     local: 'Tegearre op ien skerm',
+    info: 'Hoe wurket it spul?',
     code: 'Dat is gjin jildige koade. Freegje de koade opnij oan wa’t de keamer makke hat.',
     resume: 'Werom nei keamer BCDF',
     house: 'Meitsje in hûs',
@@ -457,7 +467,7 @@ describe.each([
   },
 ] as const)(
   'the start screen in $language',
-  ({ language, heading, create, join, local, code, resume, house, kinds }) => {
+  ({ language, heading, create, join, local, info, code, resume, house, kinds }) => {
     it('says everything in the language, also what went wrong and the way back to a room', async () => {
       setLanguage(language)
       setLastRoom('BCDF')
@@ -468,6 +478,7 @@ describe.each([
       expect(screen.getByRole('button', { name: house })).toBeVisible()
       expect(screen.getByRole('button', { name: join })).toBeVisible()
       expect(screen.getByRole('link', { name: local })).toBeVisible()
+      expect(screen.getByRole('link', { name: info })).toHaveAttribute('href', '/info')
       expect(screen.getByRole('alert')).toHaveTextContent(code)
       expect(dutchLeaks(language)).toEqual([])
     })
