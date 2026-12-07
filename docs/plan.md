@@ -333,9 +333,10 @@ Issue #52, so that you can play when nobody else is there. The levels were in th
   Why: draws are the problem, the script makes the numbers repeatable for the next tuning, and a seeded test in `bot.test.ts` keeps them from slipping.
   Alternatives: a feel test by the family only (not repeatable); the Researcher's script outside the repository.
 - **The Wildebras doesn't sit next to the others' marks with three or more players** (2026-12-08, #135).
-  It still likes a move that threatens to win, so it stays the most aggressive.
-  Why: sitting next to others cuts off so many lines that games of four bots on 15 × 15 were won in 15–18 % of games instead of 40 %, short of the target; at a tenth of the weight still 18–35 %.
-  Alternatives: keep it, and miss the target with a Wildebras at the table.
+  Decided under the owner's instruction of 2026-12-07 to take the recommended decisions for the bots, since it serves the target he approved.
+  It still likes a move that threatens to win, so it stays the most aggressive; with two players nothing changed.
+  Why: sitting next to others cuts off so many lines that games of four bots on 15 × 15 were won in 15–18 % of games with it, 18–35 % at a tenth of its weight, and 38 % without, against a target of 30 %.
+  Alternatives: keep it with three or more players, and miss the target with a Wildebras at the table.
 - **A field takes at most ⌊playable cells ÷ winLength⌋ players, and never more than twelve** (2026-12-07, #135).
   Classic 3 × 3 takes three, 5 × 5 with four in a row six, 7 × 7 with five nine, the pyramid and the plus nine, 15 × 15 twelve. The room refuses more (`POST /api/rooms`), the house refuses an invitation of more (the one who invites counted), and the start screens offer no more, with "Op dit veld kunnen hooguit {count} spelers." under the choice.
   Why: every player can then have as many marks as a win needs, and the numbers are round and easy to explain.

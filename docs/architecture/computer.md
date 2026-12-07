@@ -46,7 +46,7 @@ The decisions are in [docs/plan.md](../plan.md), Against the computer.
 - `balanced` (Gewoon) weighs its own and other lines about evenly.
 - `defender` (Verdediger) cares most about cutting off other lines.
 - `attacker` (Aanvaller) cares most about its own lines.
-- `wild` (Wildebras) attacks, likes a move that threatens to win at once, and likes to sit next to your marks.
+- `wild` (Wildebras) attacks, likes a move that threatens to win at once, and, with two players, likes to sit next to your marks.
 - Taking and blocking a win belong to the level, so every character does what its level does there.
 - There is no choice of character on a field of nine cells or fewer (`hasCharacters`); the computer is `balanced` there.
 - A new character is a name in `BOT_CHARACTERS`, its weights, its texts, and a test with a position in which it picks the cell that suits it.
