@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Browser, Page } from '@playwright/test'
 
-/** A player in a browser of their own: separate storage, so a separate token. */
 /** The way back to the start from a game: the first tab of the menu at the bottom (issue #132). */
 async function home(page: Page) {
   await page
@@ -10,6 +9,7 @@ async function home(page: Page) {
     .click()
 }
 
+/** A player in a browser of their own: separate storage, so a separate token. */
 async function newPlayer(browser: Browser, name: string): Promise<Page> {
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL,
