@@ -1,8 +1,18 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import shared from './look-shared.css?raw'
 
 const wallpaper = readFileSync('src/appearance/Wallpaper.css', 'utf8')
+
+/** Every style sheet of the app. */
+function styleSheets(dir = 'src'): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return styleSheets(path)
+    return entry.name.endsWith('.css') ? [path] : []
+  })
+}
 
 /** The declarations of the first rule that has exactly this selector. */
 function rule(css: string, selector: string) {
@@ -22,11 +32,22 @@ describe('the top and the bottom of the screen on an iPhone (issue #77)', () => 
     expect(shared).not.toMatch(/position:\s*fixed/)
   })
 
+  it('fixes or sticks nothing to an edge but the menu at the bottom and the layer of the play mode', () => {
+    const found = styleSheets().flatMap((path) =>
+      [
+        ...readFileSync(path, 'utf8')
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .matchAll(/position:\s*(fixed|sticky)/g),
+      ].map((match) => `${path.replaceAll('\\', '/')}: ${match[1] ?? ''}`),
+    )
+    expect(found.sort()).toEqual(['src/layout/MainNav.css: sticky', 'src/play/PlayMode.css: fixed'])
+  })
+
   it('starts the page under the status bar and a margin, not at the larger of the two', () => {
     expect(rule(shared, '.app')).toContain('padding: calc(1rem + env(safe-area-inset-top))')
   })
 
-  it('leaves room under the footer, on top of the home bar', () => {
-    expect(rule(shared, '.app')).toContain('calc(2.5rem + env(safe-area-inset-bottom))')
+  it('leaves no room under the page: the menu runs to the bottom of the device and keeps the home bar clear itself', () => {
+    expect(rule(shared, '.app')).not.toContain('safe-area-inset-bottom')
   })
 })

@@ -99,7 +99,10 @@ test('a Dutch and an English player can play against each other, and change lang
 
   // Bo changes to Dutch in the middle of the game, on the settings page: everything on the screen
   // follows at once, and the start screen gives the game back.
-  await bo.getByRole('link', { name: 'Back to the start' }).click()
+  await bo
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Home' })
+    .click()
   await bo.getByRole('link', { name: 'Settings' }).click()
   await bo
     .getByRole('group', { name: 'Language' })

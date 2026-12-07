@@ -70,7 +70,7 @@ test('one player plays in the full screen mode, the other does not see it, and b
   const board = await anna.locator('.board').boundingBox()
   expect(board?.width).toBeGreaterThan(412 * 0.85)
   await expect(bo.locator('html')).not.toHaveAttribute('data-play-mode')
-  await expect(bo.getByRole('link', { name: 'Terug naar het begin' })).toBeVisible()
+  await expect(bo.getByRole('navigation', { name: 'Hoofdmenu' })).toBeInViewport()
 
   // The game goes on as usual, in the mode and out of it.
   await cell(anna, 2, 2).click()

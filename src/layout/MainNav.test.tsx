@@ -64,16 +64,42 @@ describe('MainNav', () => {
 describe('the CSS of the menu', () => {
   const css = readFileSync('src/layout/MainNav.css', 'utf8')
   const header = readFileSync('src/layout/SiteHeader.css', 'utf8')
+  /** The declarations of the first rule that is exactly `.main-nav`. */
+  const nav = css.slice(
+    css.indexOf('\n.main-nav {'),
+    css.indexOf('}', css.indexOf('\n.main-nav {')),
+  )
 
-  it('is part of the page and never fixed or sticky at the edge of the screen: iOS draws a bar behind it (issue #77)', () => {
-    expect(css).not.toMatch(/position:\s*(fixed|sticky)/)
+  it('sticks to the bottom of the window, never fixed: it stays part of the page and covers none of its end (issue #132)', () => {
+    expect(nav).toMatch(/position: sticky;\s*bottom: 0;/)
+    expect(css).not.toMatch(/position:\s*fixed/)
     expect(header).not.toMatch(/position:\s*(fixed|sticky)/)
   })
 
-  it('leaves out the bar on a phone while a game is on the screen, and puts it under the title from 48 rem', () => {
+  it('is there on every screen, a game included: nothing hides it', () => {
+    expect(css).not.toMatch(/display:\s*none/)
+    expect(css).not.toContain('data-screen')
+  })
+
+  it('is as wide as the window, in the page colour, and keeps its tabs clear of the home bar and the corners', () => {
+    expect(nav).toContain('background: var(--page)')
+    expect(nav).toContain('calc(-1 * max(1rem, env(safe-area-inset-left)))')
+    expect(nav).toContain('calc(-1 * max(1rem, env(safe-area-inset-right)))')
+    expect(nav).toContain('max(0.25rem, env(safe-area-inset-bottom))')
+    expect(nav).toContain('max(0.25rem, env(safe-area-inset-left))')
+    // A strip with a top edge, not a floating card.
+    expect(css).not.toContain('box-shadow')
+  })
+
+  it('stops sticking while the on-screen keyboard is open on a text field', () => {
     expect(css).toMatch(
-      /max-width: 47\.99rem\)[^@]*\.app\[data-screen='game'\] \.main-nav \{\s*display: none/,
+      /@media \(pointer: coarse\)\s*\{\s*\.app:has\([^{]*:focus\s*\)\s*\.main-nav \{\s*position: relative;/,
     )
-    expect(css).toMatch(/min-width: 48rem\)\s*\{\s*\.main-nav \{\s*order: 0/)
+  })
+
+  it('is compact in a window less than 30 rem high, with tabs of 44 by 44 px at least', () => {
+    expect(css).toMatch(
+      /max-height: 29\.99rem\)[^@]*\.main-nav-link \{[^}]*min-width: 2\.75rem;\s*min-height: 2\.75rem;/,
+    )
   })
 })
