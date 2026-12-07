@@ -3,7 +3,8 @@ import { RANK_SYMBOLS, replayGame, stateAfter, summariseGame } from '../../share
 import type { GameConfig, Move, Rank } from '../../shared/game/index.ts'
 import { useText } from '../i18n/store.ts'
 import { Board } from '../play/Board.tsx'
-import { usePlayerNames, shapeOf } from '../play/players.ts'
+import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
+import type { KeptPlayer } from '../play/players.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import { analyseOffThread } from './analyse.ts'
 import type { Analyser } from './analyse.ts'
@@ -14,8 +15,8 @@ import './Replay.css'
 interface ReplayProps {
   config: GameConfig
   moves: readonly Move[]
-  /** Who sat at the game, to call them by the name they typed. */
-  players?: readonly { id: string; name?: string | undefined }[]
+  /** Who sat at the game, to call them by the name they typed, or a bot "Bot 2". */
+  players?: readonly KeptPlayer[]
   /** Shows a button that leaves the replay. */
   onClose?: () => void
   /** Opens at the end of the game, on the summary: "Bekijk samenvatting" at the end of a game. */
@@ -99,7 +100,8 @@ export function Replay({
 
   const game = stateAfter(replayed.state, step)
   const last = step > 0 ? moves[step - 1] : undefined
-  const who = (id: string) => labelOf(id, players.find((player) => player.id === id)?.name)
+  const names = keptNames(t, players)
+  const who = (id: string) => labelOf(id, names.get(id))
 
   const goTo = (to: number) => {
     setAutoplay(false)

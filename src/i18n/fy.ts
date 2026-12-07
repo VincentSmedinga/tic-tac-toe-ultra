@@ -114,6 +114,8 @@ export const fy: Dictionary = {
   'shape.anchor': 'anker',
   'shape.eye': 'each',
   'player.withShape': '{name} ({shape})',
+  'player.bot': 'Bot',
+  'player.botNumbered': 'Bot {number}',
   'player.anonymous': 'Nije spiler',
   'player.you': 'do',
   'player.youShort': '{name} (do)',
@@ -424,6 +426,9 @@ export const fy: Dictionary = {
   'gamePage.title': 'Spultsje fan {date}',
   'gamePage.again': 'Spylje opnij',
   'gamePage.share': 'Lit dit spultsje oan immen oars sjen mei dizze link:',
+  'gamePage.players': 'Spilers',
+  'gamePage.bot': '{name} · {level} · {character}',
+  'gamePage.botLevel': '{name} · {level}',
 
   'stats.title': 'Statistiken',
   'stats.loading': 'Statistiken ophelje…',

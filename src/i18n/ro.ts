@@ -117,6 +117,8 @@ export const ro: Dictionary = {
   'shape.anchor': 'ancoră',
   'shape.eye': 'ochi',
   'player.withShape': '{name} ({shape})',
+  'player.bot': 'Bot',
+  'player.botNumbered': 'Bot {number}',
   'player.anonymous': 'Jucător nou',
   'player.you': 'tu',
   'player.youShort': '{name} (tu)',
@@ -439,6 +441,9 @@ export const ro: Dictionary = {
   'gamePage.title': 'Jocul din {date}',
   'gamePage.again': 'Joacă din nou',
   'gamePage.share': 'Arată acest joc altcuiva cu acest link:',
+  'gamePage.players': 'Jucători',
+  'gamePage.bot': '{name} · {level} · {character}',
+  'gamePage.botLevel': '{name} · {level}',
 
   'stats.title': 'Statistici',
   'stats.loading': 'Se aduc statisticile…',

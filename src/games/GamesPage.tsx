@@ -6,7 +6,7 @@ import { getToken } from '../online/identity.ts'
 import { Link } from '../online/Link.tsx'
 import { gamePath } from '../online/route.ts'
 import { outlineName } from '../play/field.ts'
-import { usePlayerNames, shapeOf } from '../play/players.ts'
+import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import { OwnStats } from '../stats/OwnStats.tsx'
 import type { OwnStatsApi } from '../stats/api.ts'
@@ -135,7 +135,8 @@ function GameItem({ game }: { game: GameSummary }) {
   const t = useText()
   const { dateTime } = useFormat()
   const { labelOf } = usePlayerNames()
-  const nameOfPlayer = (id: string) => labelOf(id, game.players.find((p) => p.id === id)?.name)
+  const names = keptNames(t, game.players)
+  const nameOfPlayer = (id: string) => labelOf(id, names.get(id))
   const result =
     game.result.kind === 'won'
       ? t('games.won', { name: nameOfPlayer(game.result.winner) })
@@ -154,7 +155,7 @@ function GameItem({ game }: { game: GameSummary }) {
         {game.players.map((player) => (
           <span key={player.id} className="game-player">
             <ShapeIcon shape={shapeOf(player.id)} size={28} decorative />
-            {labelOf(player.id, player.name)}
+            {nameOfPlayer(player.id)}
           </span>
         ))}
       </span>

@@ -117,6 +117,8 @@ export const nl = {
   'shape.anchor': 'anker',
   'shape.eye': 'oog',
   'player.withShape': '{name} ({shape})',
+  'player.bot': 'Bot',
+  'player.botNumbered': 'Bot {number}',
   'player.anonymous': 'Nieuwe speler',
   'player.you': 'jij',
   'player.youShort': '{name} (jij)',
@@ -428,6 +430,9 @@ export const nl = {
   'gamePage.title': 'Spel van {date}',
   'gamePage.again': 'Speel opnieuw',
   'gamePage.share': 'Laat dit spel aan iemand anders zien met deze link:',
+  'gamePage.players': 'Spelers',
+  'gamePage.bot': '{name} · {level} · {character}',
+  'gamePage.botLevel': '{name} · {level}',
 
   'stats.title': 'Statistieken',
   'stats.loading': 'Statistieken ophalen…',
