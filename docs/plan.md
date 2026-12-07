@@ -325,6 +325,7 @@ Issue #52, so that you can play when nobody else is there. The levels were in th
   Why: the family wants to play with more players than are at home, and the engine already plays for any player on any field; a move with three or more players takes at most a few milliseconds (measured on an Apple M5; Cloudflare not measured).
   Order: the engine first, because several bots were only worth offering once they could be beaten; stored games before any room holds a bot, or the wins of the people in such a game would count as unknown.
   Alternatives: one bot only, as before; several bots only at `easy`.
+  _Later (2026-12-08, #135):_ at most four bots for now, below. The rest stays: the five pull requests, their order and the levels and characters per bot.
 - **Medium and hard are worth playing against with three or more players** (2026-12-07, #135).
   Measured before: every game of three or more players at `medium` or `hard` was a draw, on every field, because every player blocks a win in one and cut off every line it saw.
   Now, with three or more players, they play for a _strike_, a mark that makes a winning cell for every player, which the others can't all block (`bot-many.ts`, see [computer.md](architecture/computer.md)); with two players nothing changed.
@@ -334,10 +335,14 @@ Issue #52, so that you can play when nobody else is there. The levels were in th
   Why: draws are the problem, the script makes the numbers repeatable for the next tuning, and a seeded test in `bot.test.ts` keeps them from slipping.
   Alternatives: a feel test by the family only (not repeatable); the Researcher's script outside the repository.
 - **The Wildebras doesn't sit next to the others' marks with three or more players** (2026-12-08, #135).
-  Decided under the owner's instruction of 2026-12-07 to take the recommended decisions for the bots, since it serves the target he approved.
+  Approved by the owner on 2026-12-08.
   It still likes a move that threatens to win, so it stays the most aggressive; with two players nothing changed.
   Why: sitting next to others cuts off so many lines that games of four bots on 15 × 15 were won in 15–18 % of games with it, 18–35 % at a tenth of its weight, and 38 % without, against a target of 30 %.
   Alternatives: keep it with three or more players, and miss the target with a Wildebras at the table.
+- **At most four bots in a game, for now** (2026-12-08, #135).
+  Approved by the owner on 2026-12-08. Players add one to four bots; the limit of players per field stays as it is, so people can still fill a big field. #137 puts the cap in.
+  Why: measured with `scripts/bot-games.ts`, 100 games a row on 19 × 19 with five in a row, three or four `medium` or `hard` bots win 49–100 % of games, five 4–5 %, and six, seven or eight none; `easy` wins 24 % with five, 8 % with six, 4 % with seven and none with eight. A game that nobody can win isn't worth offering.
+  Alternatives: one to seven bots, as decided on 2026-12-07, with mostly draws from five; more than four only at `easy`.
 - **A field takes at most ⌊playable cells ÷ winLength⌋ players, and never more than twelve** (2026-12-07, #135).
   Classic 3 × 3 takes three, 5 × 5 with four in a row six, 7 × 7 with five nine, the pyramid and the plus nine, 15 × 15 twelve. The room refuses more (`POST /api/rooms`), the house refuses an invitation of more (the one who invites counted), and the start screens offer no more, with "Op dit veld kunnen hooguit {count} spelers." under the choice.
   Why: every player can then have as many marks as a win needs, and the numbers are round and easy to explain.
