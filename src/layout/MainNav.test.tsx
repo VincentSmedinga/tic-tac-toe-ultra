@@ -47,6 +47,15 @@ describe('MainNav', () => {
     expect(placeOf({ name: 'game', id: 'abcdefghijklmnop' })).toBe('games')
   })
 
+  it('takes the page about the game for the settings, where it is reached from', () => {
+    render(<MainNav route={{ name: 'info' }} />)
+    expect(menu().getAllByRole('link', { current: 'page' })).toHaveLength(1)
+    expect(menu().getByRole('link', { name: 'Instellingen' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
   it('has no place for a game that is being played', () => {
     const routes: Route[] = [{ name: 'local' }, { name: 'room', code: 'BCDF' }]
     for (const route of routes) expect(placeOf(route)).toBeNull()

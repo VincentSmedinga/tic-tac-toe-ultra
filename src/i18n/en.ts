@@ -21,11 +21,38 @@ export const en: Dictionary = {
   'nav.back': 'Back to the start',
   'settings.title': 'Settings',
   'settings.app.title': 'The app',
-  'settings.about.title': 'About',
-  'settings.about.body': 'Made by and for the family.',
-  'settings.about.version': 'Version {version}',
-  'settings.about.fonts': 'Fonts: Patrick Hand and Fredoka, under the SIL Open Font License.',
-  'settings.about.code': 'The code on GitHub',
+  'info.open': 'How does the game work?',
+  'info.title': 'Info',
+  'info.toStart': 'To the start',
+  'info.what.title': 'What is it?',
+  'info.what.body':
+    'Noughts and crosses, but with more players and more shapes. Everybody plays with a shape of their own on the same field.',
+  'info.play.title': 'How to play',
+  'info.play.body':
+    'Take turns putting your shape in an empty square. Whoever first has enough shapes in a row wins: side by side, one above the other or diagonally. The field says how many that is. When nobody can win any more it is a draw, even if the field is not full yet.',
+  'info.fields.title': 'Bigger fields and more players',
+  'info.fields.body':
+    'Two to twelve players can play. Everybody chooses one of the thirty-six shapes. The classic field is 3\u00a0×\u00a03, with three in a row. Bigger fields are 7\u00a0×\u00a07 and 15\u00a0×\u00a015, a pyramid and a plus, with five in a row. On a field of your own, up to 19\u00a0×\u00a019, you choose how many in a row, from three to nine. For a new room you choose the field and the number of players under Change on the start screen. On one screen, against the computer and in a house you choose the field before the game begins.',
+  'info.together.title': 'Playing together',
+  'info.together.body':
+    'On one screen you take turns on the same device. In a room everybody plays on their own device: you make a room and give the code or the link to the others. In a house you see who of the family is there. You invite them to a game, and whoever says yes plays along in a room. You make a room or a house on the start screen.',
+  'info.computer.title': 'Against the computer',
+  'info.computer.body':
+    "Nobody around? Play against the computer. It plays Easy, Medium or Hard. On 3\u00a0×\u00a03, Hard can't be beaten. On a bigger field you also choose a character: Even, Defender, Attacker or Daredevil. On a field of nine squares the character makes no difference. A game against the computer is not kept.",
+  'info.games.title': 'Games played and statistics',
+  'info.games.body':
+    "After every game you can watch it again, move by move. A game in a room is kept. Under Games you find the games you played on this device, and you can watch them again later. A game on one screen or against the computer is not kept. Under Stats are numbers about everybody's games together.",
+  'info.fullScreen.title': 'Full screen',
+  'info.fullScreen.body':
+    'The Full screen button next to the field gives the game the whole screen and keeps the screen on. On a keyboard the F key does the same, when you are on the field. Close, F or Esc take you back.',
+  'info.looks.title': 'Looks and language',
+  'info.looks.body':
+    'Choose one of the three themes: Drawn, Playful or Calm. Choose light or dark, and whether there are animations. You choose the language too. You choose all of it in Settings, for each device on its own.',
+  'info.about.title': 'About',
+  'info.about.body': 'Made by and for the family.',
+  'info.about.version': 'Version {version}',
+  'info.about.fonts': 'Fonts: Patrick Hand and Fredoka, under the SIL Open Font License.',
+  'info.about.code': 'The code on GitHub',
   'install.button': 'Install the app',
   'install.ios': 'Tap Share and choose Add to Home Screen.',
   'install.dismiss': 'Do not show again',

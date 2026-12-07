@@ -26,6 +26,12 @@ describe('parseRoute', () => {
     expect(parseRoute('/statistieken/meer')).toEqual({ name: 'start' })
   })
 
+  it('knows the page about the game', () => {
+    expect(parseRoute('/info')).toEqual({ name: 'info' })
+    expect(parseRoute('/info/')).toEqual({ name: 'info' })
+    expect(parseRoute('/info/meer')).toEqual({ name: 'start' })
+  })
+
   it('knows the settings', () => {
     expect(parseRoute('/instellingen')).toEqual({ name: 'settings' })
     expect(parseRoute('/instellingen/')).toEqual({ name: 'settings' })

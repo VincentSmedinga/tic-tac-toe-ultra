@@ -22,5 +22,5 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** How the game looks, the language, the name and what the game is. */
+/** How the game looks, the language, the name and the way to Info. */
 export const Settings: Story = { name: 'Instellingen' }

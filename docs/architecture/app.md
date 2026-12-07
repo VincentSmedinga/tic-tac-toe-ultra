@@ -5,10 +5,13 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 
 ## Screens and the router
 
-- `src/online/route.ts` and `Link.tsx` are a minimal router on `history.pushState`: `/` the start screen, `/samen` the game on one screen, `/computer` a game against the computer (see [computer.md](computer.md)), `/kamer/<code>` a room, `/huis/<code>` a house (see [house.md](house.md)), `/spellen`, `/spel/<id>`, `/statistieken`, `/instellingen`.
+- `src/online/route.ts` and `Link.tsx` are a minimal router on `history.pushState`: `/` the start screen, `/samen` the game on one screen, `/computer` a game against the computer (see [computer.md](computer.md)), `/kamer/<code>` a room, `/huis/<code>` a house (see [house.md](house.md)), `/spellen`, `/spel/<id>`, `/statistieken`, `/instellingen`, `/info`.
 - The addresses stay Dutch in every language.
 - A new address goes in the router, in `PAGE_PATHS` and in `run_worker_first`, see [pwa.md](pwa.md).
-- `StartScreen.tsx` is about one thing: "Nieuwe kamer", a room made with what the last one was made with (`getRoomChoice` in `identity.ts`, a classic room for two the first time). A line "2 spelers · 3 × 3, drie op een rij · Aanpassen" opens the number of players and the field picker. Joining with a code is one row, "Samen op één scherm" and "Tegen de computer" buttons, and a line says whose name is used and links to the settings.
+- `StartScreen.tsx` is about one thing: "Nieuwe kamer", a room made with what the last one was made with (`getRoomChoice` in `identity.ts`, a classic room for two the first time). A line "2 spelers · 3 × 3, drie op een rij · Aanpassen" opens the number of players and the field picker. Joining with a code is one row, "Samen op één scherm" and "Tegen de computer" buttons, a line says whose name is used and links to the settings, and the last line links to Info.
+- `src/info/InfoPage.tsx` (`/info`) explains the game: a section per subject with links to where it is done, and Over (the version, the fonts, the code).
+- Info is reached from the start screen and the settings page, not from the menu, and belongs to the settings place (`place.ts`).
+- Every sentence on Info says what the game does: a change to the rules, the fields, the computer, the house, what is kept, full screen or the looks changes its text in `src/i18n/` too.
 - `RoomPage.tsx` is the lobby (code, who is there, free seats, the start button of the first seat, the shape picker) until `isStarted` in `started.ts` says every seat has a shape.
 - `OnlineGame.tsx` is the board of a room. It only follows the server's `state` and sends a move or a rematch.
 - `useRoom.ts` is one player's connection to a room: first asking whether it exists, then the WebSocket, joining with the token.

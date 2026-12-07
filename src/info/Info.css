@@ -1,0 +1,18 @@
+/* The same page as the settings: a title, then a card for each subject. */
+.info-title {
+  margin: 0;
+  text-align: center;
+}
+
+.info-small {
+  font-size: 1rem;
+  opacity: 0.85;
+}
+
+/* The places where a subject is done, side by side while they fit. */
+.info-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.25rem;
+}

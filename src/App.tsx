@@ -5,6 +5,7 @@ import { AppearanceSync } from './appearance/AppearanceSync.tsx'
 import { MainNav } from './layout/MainNav.tsx'
 import { SiteHeader } from './layout/SiteHeader.tsx'
 import { SettingsPage } from './settings/SettingsPage.tsx'
+import { InfoPage } from './info/InfoPage.tsx'
 import { GamePage } from './games/GamePage.tsx'
 import { GamesPage } from './games/GamesPage.tsx'
 import { StatsPage } from './stats/StatsPage.tsx'
@@ -41,6 +42,7 @@ export function App() {
         {route.name === 'games' && <GamesPage />}
         {route.name === 'stats' && <StatsPage />}
         {route.name === 'settings' && <SettingsPage />}
+        {route.name === 'info' && <InfoPage />}
         {route.name === 'game' && <GamePage key={route.id} id={route.id} />}
       </main>
     </div>

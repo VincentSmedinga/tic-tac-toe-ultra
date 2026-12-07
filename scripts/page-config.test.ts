@@ -13,6 +13,8 @@ describe('the pages of the app', () => {
       '/computer',
       '/spellen',
       '/statistieken',
+      '/instellingen',
+      '/info',
       '/spel/abc',
       '/kamer/BCDF',
     ]) {

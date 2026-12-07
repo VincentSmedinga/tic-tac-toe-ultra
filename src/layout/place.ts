@@ -14,7 +14,9 @@ export function placeOf(route: Route): Place | null {
       return 'games'
     case 'stats':
       return 'stats'
+    // The page that explains the game is reached from the settings, as Over was.
     case 'settings':
+    case 'info':
       return 'settings'
     default:
       return null
