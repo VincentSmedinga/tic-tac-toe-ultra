@@ -4,7 +4,7 @@ import { houseCodeSchema } from '../../shared/house-protocol.ts'
 import { roomCodeSchema } from '../../shared/protocol.ts'
 import { pushEntry } from './scroll.ts'
 
-/** Where in the app we are: the start screen, the game on one screen or against the computer, a room, a house, played games, the statistics, or the settings. */
+/** Where in the app we are: the start screen, the game on one screen or against the computer, a room, a house, played games, the statistics, the settings, or the page that explains the game. */
 export type Route =
   | { name: 'start'; notice?: 'bad-code' | 'bad-house-code' }
   | { name: 'local' }
@@ -16,6 +16,8 @@ export type Route =
   | { name: 'games' }
   | { name: 'stats' }
   | { name: 'settings' }
+  /** What the game is and how it works: see docs/architecture/app.md. */
+  | { name: 'info' }
   /** The replay of one finished game; whether the id is a game is up to the server. */
   | { name: 'game'; id: string }
 
@@ -27,6 +29,7 @@ export function parseRoute(pathname: string): Route {
   if (parts.length === 1 && parts[0] === 'spellen') return { name: 'games' }
   if (parts.length === 1 && parts[0] === 'statistieken') return { name: 'stats' }
   if (parts.length === 1 && parts[0] === 'instellingen') return { name: 'settings' }
+  if (parts.length === 1 && parts[0] === 'info') return { name: 'info' }
   if (parts.length === 2 && parts[0] === 'spel') return { name: 'game', id: parts[1] ?? '' }
   if (parts.length === 2 && parts[0] === 'kamer') {
     const code = (parts[1] ?? '').toUpperCase()

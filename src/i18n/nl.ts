@@ -21,11 +21,38 @@ export const nl = {
   'nav.back': 'Terug naar het begin',
   'settings.title': 'Instellingen',
   'settings.app.title': 'De app',
-  'settings.about.title': 'Over',
-  'settings.about.body': 'Gemaakt door en voor de familie.',
-  'settings.about.version': 'Versie {version}',
-  'settings.about.fonts': 'Lettertypen: Patrick Hand en Fredoka, onder de SIL Open Font License.',
-  'settings.about.code': 'De code op GitHub',
+  'info.open': 'Hoe werkt het spel?',
+  'info.title': 'Info',
+  'info.toStart': 'Naar de start',
+  'info.what.title': 'Wat is het?',
+  'info.what.body':
+    'Boter, kaas en eieren, maar dan met meer spelers en meer vormen. Iedereen speelt met een eigen vorm op hetzelfde veld.',
+  'info.play.title': 'Zo speel je',
+  'info.play.body':
+    'Om de beurt zet je je vorm in een leeg vak. Wie als eerste genoeg vormen op een rij heeft, wint: naast elkaar, onder elkaar of schuin. Hoeveel dat er zijn, staat bij het veld. Kan niemand meer winnen, dan is het gelijkspel, ook als het veld nog niet vol is.',
+  'info.fields.title': 'Grotere velden en meer spelers',
+  'info.fields.body':
+    'Er kunnen twee tot twaalf spelers meedoen. Iedereen kiest een van de zesendertig vormen. Het klassieke veld is 3 × 3, met drie op een rij. Grotere velden zijn 7 × 7 en 15 × 15, een piramide en een plus, met vijf op een rij. Op een eigen veld tot 19 × 19 kies je zelf hoeveel er op een rij moeten, van drie tot negen. Je kiest het bij Aanpassen op de start, voordat je op één scherm of tegen de computer speelt, en als je in een huis iemand uitnodigt.',
+  'info.together.title': 'Samen spelen',
+  'info.together.body':
+    'Op één scherm speel je om de beurt op hetzelfde apparaat. In een kamer speelt iedereen op een eigen apparaat: je maakt een kamer en geeft de code of de link aan de anderen. In een huis zie je wie van de familie er is. Je nodigt ze uit voor een spel, en wie ja zegt, speelt mee in een kamer. Een kamer of een huis maak je op de start.',
+  'info.computer.title': 'Tegen de computer',
+  'info.computer.body':
+    'Is er niemand? Speel dan tegen de computer. Die speelt Makkelijk, Gemiddeld of Moeilijk. Op 3 × 3 is Moeilijk niet te verslaan. Op een groter veld kies je ook een karakter: Gewoon, Verdediger, Aanvaller of Wildebras. Op een veld van negen vakken maakt het karakter niets uit. Een spel tegen de computer wordt niet bewaard.',
+  'info.games.title': 'Gespeelde spellen en statistieken',
+  'info.games.body':
+    'Na elk spel kun je het terugkijken, zet voor zet. Een spel in een kamer wordt bewaard. Bij Spellen staan de spellen die je op dit apparaat speelde, en daar kijk je ze later nog eens terug. Een spel op één scherm of tegen de computer wordt niet bewaard. Bij Statistieken staan cijfers over de spellen van iedereen samen.',
+  'info.fullScreen.title': 'Volledig scherm',
+  'info.fullScreen.body':
+    'Met de knop Volledig scherm naast het veld krijgt het spel het hele scherm, en blijft het scherm aan. Op een toetsenbord doet de toets F hetzelfde, als je op het veld bent. Met Sluiten, F of Esc ga je terug.',
+  'info.looks.title': 'Uiterlijk en taal',
+  'info.looks.body':
+    "Kies een van de drie thema's: Getekend, Speels of Rustig. Kies licht of donker, en of er animaties zijn. Het spel is er in het Nederlands, het Engels en het Fries. Je kiest het allemaal bij Instellingen, voor elk apparaat apart.",
+  'info.about.title': 'Over',
+  'info.about.body': 'Gemaakt door en voor de familie.',
+  'info.about.version': 'Versie {version}',
+  'info.about.fonts': 'Lettertypen: Patrick Hand en Fredoka, onder de SIL Open Font License.',
+  'info.about.code': 'De code op GitHub',
   'install.button': 'Installeer de app',
   'install.ios': 'Tik op Deel en kies Zet op beginscherm.',
   'install.dismiss': 'Niet meer tonen',

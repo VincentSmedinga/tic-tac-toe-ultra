@@ -37,6 +37,7 @@
       "/spellen",
       "/statistieken",
       "/instellingen",
+      "/info",
       "/spel/*",
       "/kamer/*",
       "/huis/*",

@@ -15,6 +15,7 @@ export const PAGE_PATHS = [
   '/spellen',
   '/statistieken',
   '/instellingen',
+  '/info',
   '/spel/*',
   '/kamer/*',
   '/huis/*',

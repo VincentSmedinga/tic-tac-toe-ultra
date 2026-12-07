@@ -23,11 +23,38 @@ export const ro: Dictionary = {
   'nav.back': 'Înapoi la început',
   'settings.title': 'Setări',
   'settings.app.title': 'Aplicația',
-  'settings.about.title': 'Despre',
-  'settings.about.body': 'Făcut de familie, pentru familie.',
-  'settings.about.version': 'Versiunea {version}',
-  'settings.about.fonts': 'Fonturi: Patrick Hand și Fredoka, sub licența SIL Open Font License.',
-  'settings.about.code': 'Codul pe GitHub',
+  'info.open': 'Cum se joacă?',
+  'info.title': 'Info',
+  'info.toStart': 'La început',
+  'info.what.title': 'Ce este?',
+  'info.what.body':
+    'X și 0, dar cu mai mulți jucători și mai multe forme. Fiecare joacă cu forma lui, pe aceeași tablă.',
+  'info.play.title': 'Cum se joacă',
+  'info.play.body':
+    'Pe rând, îți pui forma într-o căsuță goală. Cine are primul destule forme la rând câștigă: una lângă alta, una sub alta sau în diagonală. Câte trebuie scrie la tablă. Când nimeni nu mai poate câștiga, e egalitate, chiar dacă tabla nu e plină.',
+  'info.fields.title': 'Table mai mari și mai mulți jucători',
+  'info.fields.body':
+    'Pot juca între doi și doisprezece jucători. Fiecare alege una din cele treizeci și șase de forme. Tabla clasică e de 3 × 3, cu trei la rând. Table mai mari sunt 7 × 7 și 15 × 15, o piramidă și un plus, cu cinci la rând. Pe o tablă proprie de până la 19 × 19 alegi câte la rând, de la trei la nouă. Alegi la Schimbă pe ecranul de start, înainte să joci pe un singur ecran sau împotriva calculatorului, și când inviți pe cineva într-o casă.',
+  'info.together.title': 'Împreună',
+  'info.together.body':
+    'Pe un singur ecran jucați pe rând pe același dispozitiv. Într-o cameră fiecare joacă pe dispozitivul lui: faci o cameră și dai codul sau linkul celorlalți. Într-o casă vezi cine din familie e acolo. Îi inviți la un joc, și cine spune da joacă într-o cameră. O cameră sau o casă faci pe ecranul de start.',
+  'info.computer.title': 'Împotriva calculatorului',
+  'info.computer.body':
+    'Nu e nimeni? Joacă împotriva calculatorului. El joacă Ușor, Mediu sau Greu. Pe 3 × 3, Greu nu poate fi învins. Pe o tablă mai mare alegi și un caracter: Echilibrat, Apărător, Atacant sau Năzdrăvan. Pe o tablă de nouă căsuțe caracterul nu contează. Un joc împotriva calculatorului nu se păstrează.',
+  'info.games.title': 'Jocuri jucate și statistici',
+  'info.games.body':
+    'După fiecare joc îl poți revedea, mutare cu mutare. Un joc într-o cameră se păstrează. La Jocuri găsești jocurile jucate pe acest dispozitiv și le poți revedea mai târziu. Un joc pe un singur ecran sau împotriva calculatorului nu se păstrează. La Statistici sunt cifre despre jocurile tuturor, împreună.',
+  'info.fullScreen.title': 'Ecran complet',
+  'info.fullScreen.body':
+    'Butonul Ecran complet de lângă tablă dă jocului tot ecranul și ține ecranul aprins. Pe o tastatură, tasta F face la fel când ești pe tablă. Cu Închide, F sau Esc te întorci.',
+  'info.looks.title': 'Aspect și limbă',
+  'info.looks.body':
+    'Alege una din cele trei teme: Desenat, Jucăuș sau Liniștit. Alege luminos sau întunecat și dacă sunt animații. Jocul este în olandeză, engleză și frizonă. Toate le alegi la Setări, pentru fiecare dispozitiv în parte.',
+  'info.about.title': 'Despre',
+  'info.about.body': 'Făcut de familie, pentru familie.',
+  'info.about.version': 'Versiunea {version}',
+  'info.about.fonts': 'Fonturi: Patrick Hand și Fredoka, sub licența SIL Open Font License.',
+  'info.about.code': 'Codul pe GitHub',
   'install.button': 'Instalează aplicația',
   'install.ios': 'Atinge Partajează și alege Adaugă pe ecranul principal.',
   'install.dismiss': 'Nu mai arăta',

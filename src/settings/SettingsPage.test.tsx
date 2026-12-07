@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 describe('SettingsPage', () => {
-  it('has how the game looks, the language, the name and what the game is', () => {
+  it('has how the game looks, the language, the name and the way to the page about the game', () => {
     render(<SettingsPage />)
     expect(screen.getByRole('heading', { level: 2, name: 'Instellingen' })).toBeVisible()
     const looks = within(screen.getByRole('region', { name: 'Uiterlijk' }))
@@ -21,12 +21,13 @@ describe('SettingsPage', () => {
     expect(looks.getByRole('group', { name: 'Animaties' })).toBeVisible()
     expect(screen.getByRole('group', { name: 'Taal' })).toBeVisible()
     expect(screen.getByRole('textbox', { name: 'Je naam (hoeft niet)' })).toBeVisible()
-    const about = within(screen.getByRole('region', { name: 'Over' }))
-    expect(about.getByText('Versie dev')).toBeVisible()
-    expect(about.getByRole('link', { name: 'De code op GitHub' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Hoe werkt het spel?' })).toHaveAttribute(
       'href',
-      'https://github.com/VincentSmedinga/tic-tac-toe-ultra',
+      '/info',
     )
+    // Over moved to the page about the game.
+    expect(screen.queryByRole('region', { name: 'Over' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Versie dev')).not.toBeInTheDocument()
   })
 
   it('keeps the name as it is typed, for the rooms to use', async () => {
@@ -49,14 +50,15 @@ describe('SettingsPage', () => {
   })
 
   it.each([
-    ['en', 'Settings', 'Appearance', 'Language'],
-    ['fy', 'Ynstellingen', 'Uterlik', 'Taal'],
-  ] as const)('is in %s, with no Dutch left', (language, title, looks, languageGroup) => {
+    ['en', 'Settings', 'Appearance', 'Language', 'How does the game work?'],
+    ['fy', 'Ynstellingen', 'Uterlik', 'Taal', 'Hoe wurket it spul?'],
+  ] as const)('is in %s, with no Dutch left', (language, title, looks, languageGroup, info) => {
     setLanguage(language)
     render(<SettingsPage />)
     expect(screen.getByRole('heading', { level: 2, name: title })).toBeVisible()
     expect(screen.getByRole('region', { name: looks })).toBeVisible()
     expect(screen.getByRole('group', { name: languageGroup })).toBeVisible()
+    expect(screen.getByRole('link', { name: info })).toHaveAttribute('href', '/info')
     expect(dutchLeaks(language)).toEqual([])
   })
 })
