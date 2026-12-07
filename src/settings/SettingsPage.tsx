@@ -11,8 +11,8 @@ import './Settings.css'
 
 /**
  * The settings: how the game looks, the language, the name, how to put the game on a home screen,
- * and the way to the page that explains the game (`InfoPage`). Everything is kept per device and applied at once; nothing is sent
- * anywhere.
+ * and the way to the page that explains the game (`InfoPage`). Everything is kept per device and
+ * applied at once; nothing is sent anywhere.
  */
 export function SettingsPage() {
   const t = useText()
