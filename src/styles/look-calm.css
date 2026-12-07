@@ -9,8 +9,9 @@ html[data-look='calm'] {
 }
 
 html[data-look='calm'] .app {
+  --app-width: 36rem;
+
   gap: clamp(1rem, 4vw, 2rem);
-  width: min(100%, 36rem);
 }
 
 html[data-look='calm'] .wordmark {

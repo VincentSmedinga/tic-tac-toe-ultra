@@ -105,6 +105,7 @@ A game where many players play noughts and crosses together on one big field, ea
   Playwright's offline mode stops a navigation before the worker sees it, so the offline page itself was seen once by hand: load the build from a server, stop the server, open another address.
   Chromium says the app is installable (`Page.getInstallabilityErrors` is empty); a Lighthouse run on the deployed pull request can say the same.
 - **Standalone has no address bar and no back button.** Every screen has the menu (the four places, see Navigation below) or, on a phone while a game is on the screen, a way back to the start; a room's code and link can be copied, and "Terug naar het begin" goes to the start (the seat in the room stays, the start screen leads back to it; leaving for good is "Stoppen" after a game, see Leaving a game), so nothing needs the browser's chrome.
+  _Later (2026-12-07, #132):_ every screen has the menu, a game on a phone included, and its Start tab is the way back to the start; the header link is gone. The rest stays.
   Navigation is `history.pushState`, so the swipe back of an iPad or iPhone goes back through the game's own screens.
   A room's connection tries again at once when the page becomes visible or the network returns, and a page that iOS threw out of memory loads again and joins with its token.
   One thing to know: an installed app on iOS has its own storage, apart from Safari's, so it is another browser to the room (another token, name and last room); someone who made a room in Safari and opens the installed app joins it with the code or the link like anyone else.
@@ -236,6 +237,7 @@ Two choices, both applied before the first paint by `public/appearance.js` (so n
   The wallpaper was a fixed layer over the whole screen, so the game got that bar: a plain band over the wallpaper at the top and bottom, and a fade over the logo and the title.
   (A first try covered the status bar with a fixed strip of its own: it was the same kind of element, showed as a band, and did nothing in Safari, where the bar is the system's.) So **nothing of the page is fixed to the screen's edges**: the wallpaper is absolute in the `body`, as high as the page, and scrolls with it, so it runs under the bars like the rest of the content; the layer of the play mode is fixed by design, with a wallpaper of its own. `.app` starts its content a margin _below_ the inset (`calc(1rem + inset)`, not `max`) and has `calc(2.5rem + inset)` under the footer, so the footer isn't pressed against the edge of the device.
   This was found with a screen recording from an iPhone (no simulator was available), and the first check on a phone, in Safari and in the installed app, is that the wallpaper runs under both bars and the logo and the title are whole.
+  _Later (2026-12-07, #132):_ the menu is the one exception, `position: sticky; bottom: 0` (see Navigation, The menu at the bottom of the window), and the band iOS draws behind the bottom toolbar or home bar is accepted in the bar's colour. The rest stays: the wallpaper lies in the page, nothing else sticks to an edge, and the top starts a margin below the inset. `.app` has no room under the page any more: the menu runs to the bottom of the device and keeps the home bar clear itself.
 
 The wallpaper (all the shapes scattered over the page, drawn from the same paths) is a component whose loudness is a token of the look.
 
@@ -245,12 +247,38 @@ Issue #81: with the games played, the statistics, three languages, the full scre
 
 - **Four places: Start, Spellen, Statistieken, Instellingen** (English Home, Games, Stats, Settings; Frisian Begjin, Spultsjes, Statistiken, Ynstellingen). The labels are short so that they fit a quarter of a phone (the longest, "Statistieken" and "Ynstellingen", are 12 letters); the full title stays on the page ("Gespeelde spellen"). A visible label is the accessible name.
 - **On a phone a bar of tabs, from 48 rem a row under the title.** Four equal places you move between all day are what a tab bar is for, it is where a thumb is, and it is the way home in an installed app, which has no back button. A hamburger hides the places (two taps, the top corner is the hardest to reach, and a drawer is the most to build and test); a menu at the top is out of reach one-handed and its labels wrap.
+  _Later (2026-12-07, #132):_ the same bar at the bottom at every width; the row under the title is gone. The reasons for a bar of tabs stay.
 - **The bar is part of the page, at the end of it, and not fixed to the bottom of the screen.** iOS 26 draws a bar of its own behind an element that is fixed or sticky near the edge (see Look and feel, issue #77), and the rule since is that nothing of the page is fixed. On a short screen (the start, with its few cards) the bar is at the bottom of the window; on a long one (the settings, a long list of games) it is at the end of the page and you scroll to it. Making it stick is one CSS line (`position: sticky; bottom: 0` on `.main-nav`) and `MainNav.test.tsx` and `top-edge.test.ts` would change with it; it needs trying on an iPhone, in Safari and in the installed app, first.
+  _Later (2026-12-07, #132):_ replaced: the bar sticks to the bottom of the window, see The menu at the bottom of the window.
 - **A game on a phone has no bar.** The board keeps all its room, and the header gives way to a "‹ Terug naar het begin" link (the title stays for screen readers). A room is not lost by leaving it: the start screen offers the way back. From 48 rem the row stays in a game, there is room.
+  _Later (2026-12-07, #132):_ replaced: a game has the bar too, and the link is gone. What stays: the title is there for screen readers, and the start screen offers the room you are in.
 - **The settings page (`/instellingen`) holds what was in the footer:** Uiterlijk (Thema, Licht of donker, Animaties), Taal, the name ("Wie ben je?"), "De app" (the install hint, only where it applies) and "Over" (what the game is, the version, the fonts, a link to the code). Each is kept per device and applied at once.
 - **There is no footer.** What it held is the menu or the settings page.
 - **The start screen is about one thing.** A big "Nieuwe kamer" makes a room with what the last one was made with (two players, 3 × 3 the first time); the line under it, "2 spelers · 3 × 3, drie op een rij · Aanpassen", opens the number of players and the field picker where they stand. Joining with a code is one row, "Samen op één scherm" and "Tegen de computer" are the next buttons, and the name lives on the settings page, with a line at the end of the start screen ("Je speelt als …", or "Voeg je naam toe") that links there. The room you are still in comes first, as before.
 - **Later:** "Dit apparaat vergeten" on the settings page (it would also lose the list of played games, so it needs a warning).
+
+### The menu at the bottom of the window
+
+Issue #132, decided on 2026-12-07. It replaces three decisions of #81 above, which are marked.
+
+- **The menu is always visible at the bottom, on every device and every screen, games and rooms included; only full-screen mode covers it.**
+  Why: the four places are always one tap away, also in an installed app, which has no back button, and one pattern on every device is simpler to learn and to keep up.
+  It costs height: about 64 px of roughly 630 px on a laptop, and on a small phone in landscape (an iPhone SE, about 330 px visible in Safari) about a sixth when compact; 3 × 3 fits, 5 × 5 just fits, a bigger field scrolls, and full-screen mode gives the board all the room.
+  Alternatives: keep #81 (the bar at the end of the page, none in a game on a phone); a row at the top that sticks on wide screens (more usual on a laptop, but two patterns).
+- **The bar is `position: sticky; bottom: 0`, not `fixed`, and it is the one exception to "nothing of the page is fixed to the screen's edges" (Look and feel, #77).**
+  Why: sticky keeps it part of the page, so it never covers the end of a screen and needs no padding to make room. The band iOS 26 draws behind it is accepted, because at the bottom it carries the bar's colour, as it does for the full-screen layer.
+  While the on-screen keyboard is open on a text field (a touch screen and a focused text field) the bar stops sticking and is at the end of the page, so it neither covers the field nor floats over the page.
+  Alternatives: `fixed` (covers the end of a page unless padded); an app shell with `main` as its own scrolling box (nothing fixed, but Safari's toolbar no longer shrinks, a tap on the status bar no longer scrolls up, and the scroll handling of #76 would have to be redone).
+- **In a game on a phone the header with "‹ Terug naar het begin" goes; the Start tab is the way back.**
+  The header shows nothing and keeps the title for screen readers; that holds for a phone that is turned (a window less than 30 rem high) too.
+  Why: the bar now shows in a game, a second way to the start would only cost the board height, and leaving the header out gives back part of what the bar takes.
+  Alternative: keep the slim header link.
+- **In a window less than 30 rem high the bar is compact, with the icon beside the name** (about 48 px high, every tab at least 44 by 44 px).
+  Why: a phone in landscape needs every pixel of height for the board.
+  Alternative: one size everywhere.
+- **At the bottom edge the bar is a strip as wide as the window, not a floating card**: the page colour, and only a top edge in the style of the look (Getekend a crooked ink line, Speels its thick edge, Rustig a thin line).
+  Why: iOS draws the bar's colour under it to the edge of the screen, and a card with a border and a shadow would float over a band of its own colour.
+  Alternative: keep the card, and accept that band.
 
 ## Leaving a game
 

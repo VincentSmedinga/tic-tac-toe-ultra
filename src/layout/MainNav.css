@@ -1,21 +1,70 @@
 /*
- * The four places. On a phone: a bar of tabs after the screen (`order: 1`, it is right after the
- * header in the page), as wide as the page, each tab an icon over its name. It is part of the page
- * and scrolls with it; on a short screen the screen above it takes the room that is left and the
- * bar is at the bottom of the window. From 48 rem: a row under the title, icon beside name.
+ * The four places, at the bottom of the window on every screen and at every width (issue #132). It
+ * comes right after the header in the page, and `order: 1` puts it after the screen. It is
+ * `position: sticky; bottom: 0`, never `fixed`: it stays part of the page, so at the end of a long
+ * page it sits after the content and covers none of it, and it needs no padding to make room. It is
+ * the one element of the page that sticks to an edge (src/styles/top-edge.test.ts); iOS draws the
+ * band behind its toolbar or home bar in the bar's colour.
+ *
+ * A strip as wide as the window, in the page colour, with only a top edge in the style of the look:
+ * no card and no shadow, since iOS draws that colour on to the edge of the device under it. On a
+ * phone each tab is an icon over its name; from 48 rem, and in a window less than 30 rem high, the
+ * icon is beside the name.
  */
 .main-nav {
+  position: sticky;
+  bottom: 0;
+  /* Over the screen as it scrolls under the bar; under the layer of the play mode (z-index 100). */
+  z-index: 1;
   order: 1;
   box-sizing: border-box;
-  width: 100%;
-  margin-top: 1.5rem;
+  align-self: stretch;
+  /* As wide as the window: out of the room `.app` keeps at its sides. */
+  margin: 1.5rem calc(-1 * max(1rem, env(safe-area-inset-right))) 0
+    calc(-1 * max(1rem, env(safe-area-inset-left)));
+  /* The background runs to the bottom of the device; the tabs stay above the home bar and clear of
+     the corners of a phone that is turned. */
+  padding: 0.25rem max(0.25rem, env(safe-area-inset-right))
+    max(0.25rem, env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left));
+  background: var(--page);
   font-family: var(--font-title);
+}
+
+/* What gets the focus (the keyboard's Tab) is scrolled into view above the bar, not behind it: the
+   browser takes this much of the bottom of the window as covered. A little more than the bar is high. */
+html {
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+/* While the on-screen keyboard is open on a text field, the bar neither covers the field nor floats
+   over the page: it stops sticking and is at the end of the page until the field is left. */
+@media (pointer: coarse) {
+  .app:has(
+      :is(
+        input:not(
+          [type='checkbox'],
+          [type='radio'],
+          [type='range'],
+          [type='button'],
+          [type='submit'],
+          [type='reset'],
+          [type='color'],
+          [type='file'],
+          [type='image']
+        ),
+        textarea
+      ):focus
+    )
+    .main-nav {
+    position: relative;
+  }
 }
 
 .main-nav ul {
   display: flex;
   gap: 0.25rem;
-  margin: 0;
+  max-width: 40rem;
+  margin: 0 auto;
   padding: 0;
   list-style: none;
 }
@@ -60,24 +109,13 @@
   outline-offset: 2px;
 }
 
-/* A game on a phone has no bar: the board has the room, and the header has a way back. */
-@media (max-width: 47.99rem) {
-  .app[data-screen='game'] .main-nav {
-    display: none;
-  }
-}
-
+/* From 48 rem: the icon beside the name, the tabs together in the middle. */
 @media (min-width: 48rem) {
-  .main-nav {
-    order: 0;
-    width: auto;
-    margin: 0 0 1rem;
-  }
-
   .main-nav ul {
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.5rem;
+    max-width: none;
   }
 
   .main-nav li {
@@ -93,13 +131,56 @@
   }
 }
 
-/* How a look marks the place you are in. */
+/* A window less than 30 rem high (a phone that is turned) needs its height for the board: the bar
+   is about 48 px high, the icon beside the name, and every tab still at least 44 by 44 px. */
+@media (max-height: 29.99rem) {
+  .main-nav {
+    padding-top: 0.125rem;
+    padding-bottom: max(0.125rem, env(safe-area-inset-bottom));
+  }
+
+  .main-nav-link {
+    flex-direction: row;
+    gap: 0.375rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.125rem 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .main-nav-link svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  html {
+    scroll-padding-bottom: calc(3.75rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* The top edge of each look, and how it marks the place you are in. */
+
+/* Getekend: a crooked line of ink, drawn over the whole width, with room under it. */
 html[data-look='drawn'] .main-nav {
-  padding: 0.25rem 0.25rem 0;
-  background: var(--page);
-  border: 3px solid var(--ink);
-  border-radius: 14px 30px 16px 28px / 28px 14px 30px 16px;
-  box-shadow: 4px 5px 0 var(--ink);
+  padding-top: 0.5rem;
+}
+
+@media (max-height: 29.99rem) {
+  html[data-look='drawn'] .main-nav {
+    padding-top: 0.25rem;
+  }
+}
+
+html[data-look='drawn'] .main-nav::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: 0;
+  left: 0;
+  height: 7px;
+  background: var(--ink);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 7' preserveAspectRatio='none'%3E%3Cpath d='M-2 4.1C40 2.6 78 3.2 121 4.4S205 5.2 248 3.1 330 2.2 402 3.9' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")
+    0 0 / 100% 100% no-repeat;
 }
 
 html[data-look='drawn'] .main-nav-link[aria-current='page'] span {
@@ -110,12 +191,9 @@ html[data-look='drawn'] .main-nav-link[aria-current='page'] span {
   );
 }
 
+/* Speels: its thick edge. */
 html[data-look='playful'] .main-nav {
-  padding: 0.375rem;
-  background: var(--page);
-  border: 4px solid var(--edge);
-  border-radius: 1.5rem;
-  box-shadow: 0 7px 0 var(--edge);
+  border-top: 4px solid var(--edge);
 }
 
 html[data-look='playful'] .main-nav-link {
@@ -130,9 +208,9 @@ html[data-look='playful'] .main-nav-link[aria-current='page'] {
   outline-offset: -3px;
 }
 
+/* Rustig: a thin line. */
 html[data-look='calm'] .main-nav {
   border-top: 2px solid var(--line);
-  padding-top: 0.5rem;
 }
 
 html[data-look='calm'] .main-nav-link {
@@ -142,11 +220,4 @@ html[data-look='calm'] .main-nav-link {
 html[data-look='calm'] .main-nav-link[aria-current='page'] {
   opacity: 1;
   background: color-mix(in srgb, var(--text) 10%, transparent);
-}
-
-@media (min-width: 48rem) {
-  html[data-look='calm'] .main-nav {
-    border-top: 0;
-    padding-top: 0;
-  }
 }

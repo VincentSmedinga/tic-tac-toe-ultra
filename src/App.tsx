@@ -24,13 +24,13 @@ export function App() {
   useEffect(() => {
     applyLanguage(language)
   }, [language])
-  // On a phone a game has the screen to itself: no row of places, a way back in the header.
+  // On a phone a game has the screen to itself: the header shows nothing (SiteHeader.css).
   const inGame = route.name === 'local' || route.name === 'computer' || route.name === 'room'
   return (
     <div className="app" data-screen={inGame ? 'game' : 'page'}>
       <AppearanceSync />
       <Wallpaper />
-      <SiteHeader inGame={inGame} />
+      <SiteHeader />
       <MainNav route={route} />
       <main>
         {route.name === 'start' && <StartScreen notice={route.notice} />}

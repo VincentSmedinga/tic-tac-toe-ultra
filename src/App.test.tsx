@@ -11,6 +11,8 @@ function openAt(path: string) {
   render(<App />)
 }
 
+const menu = () => within(screen.getByRole('navigation', { name: 'Hoofdmenu' }))
+
 beforeEach(() => {
   window.history.pushState(null, '', '/')
 })
@@ -24,24 +26,31 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Nieuwe kamer' })).toBeVisible()
   })
 
-  it('plays on one screen at /samen, with a way back', async () => {
+  it('plays on one screen at /samen, with the menu as the way back', async () => {
     openAt('/samen')
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(screen.getByRole('group', { name: 'Speelveld' })).toBeVisible()
-    await user.click(screen.getByRole('link', { name: 'Terug naar het begin' }))
+    await user.click(menu().getByRole('link', { name: 'Start' }))
     expect(window.location.pathname).toBe('/')
     expect(await screen.findByRole('button', { name: 'Nieuwe kamer' })).toBeVisible()
   })
 
-  it('shows the way back and no title on a screen with a game, and the places on every other', () => {
-    openAt('/samen')
-    expect(document.querySelector('.app')).toHaveAttribute('data-screen', 'game')
-    expect(screen.getByRole('link', { name: 'Terug naar het begin' })).toHaveAttribute('href', '/')
-    cleanup()
-    openAt('/spellen')
-    expect(document.querySelector('.app')).toHaveAttribute('data-screen', 'page')
-    expect(screen.queryByRole('link', { name: 'Terug naar het begin' })).not.toBeInTheDocument()
+  it('has the menu, right after the title, on a screen with a game as on every other', () => {
+    for (const [path, screenKind] of [
+      ['/samen', 'game'],
+      ['/computer', 'game'],
+      ['/spellen', 'page'],
+    ] as const) {
+      openAt(path)
+      expect(document.querySelector('.app')).toHaveAttribute('data-screen', screenKind)
+      expect(menu().getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/')
+      // The keyboard reaches it first, after the header; the title is there for a screen reader.
+      expect(document.querySelector('header + nav')).toBe(screen.getByRole('navigation'))
+      expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Terug naar het begin' })).not.toBeInTheDocument()
+      cleanup()
+    }
   })
 
   it('goes from the start screen to the game on one screen without loading the page', async () => {
@@ -59,7 +68,7 @@ describe('App', () => {
     expect(document.querySelector('.app')).toHaveAttribute('data-screen', 'game')
     await user.click(await screen.findByRole('button', { name: 'Start' }))
     expect(screen.getByRole('group', { name: 'Speelveld' })).toBeVisible()
-    await user.click(screen.getByRole('link', { name: 'Terug naar het begin' }))
+    await user.click(menu().getByRole('link', { name: 'Start' }))
     expect(await screen.findByRole('button', { name: 'Nieuwe kamer' })).toBeVisible()
   })
 
@@ -80,7 +89,6 @@ describe('App', () => {
     openAt('/')
     const user = userEvent.setup()
     expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
-    const menu = () => within(screen.getByRole('navigation', { name: 'Hoofdmenu' }))
     expect(menu().getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'page')
     await user.click(menu().getByRole('link', { name: 'Spellen' }))
     expect(window.location.pathname).toBe('/spellen')
@@ -200,6 +208,22 @@ describe('the language', () => {
     expect(menu.getByRole('link', { name: 'Stats' })).toBeVisible()
     expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible()
     expect(dutchLeaks('en')).toEqual([])
+  })
+
+  it('has the menu in a game too, in English and Frisian, as the way back to the start', () => {
+    for (const [language, label, home, back] of [
+      ['en', 'Main menu', 'Home', 'Back to the start'],
+      ['fy', 'Haadmenu', 'Begjin', 'Werom nei it begjin'],
+    ] as const) {
+      setLanguage(language)
+      openAt('/samen')
+      const menu = within(screen.getByRole('navigation', { name: label }))
+      expect(menu.getByRole('link', { name: home })).toHaveAttribute('href', '/')
+      expect(menu.queryAllByRole('link', { current: 'page' })).toHaveLength(0)
+      expect(screen.queryByRole('link', { name: back })).not.toBeInTheDocument()
+      expect(dutchLeaks(language)).toEqual([])
+      cleanup()
+    }
   })
 
   it('has the menu in Frisian too', () => {

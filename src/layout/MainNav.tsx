@@ -63,12 +63,11 @@ const PLACES: readonly { place: Place; to: string; label: PlainKey; icon: ReactN
 ]
 
 /**
- * The four places of the game: the start, the games played, the statistics and the settings. On a
- * phone they are a bar of tabs at the end of the page, where a thumb is, and not over it (nothing of
- * the page is fixed to the screen's edges, see docs/architecture/appearance.md); from 48 rem wide
- * they are a row under the title. While a game is on a phone's screen the bar is left out and the
- * header has a way back instead (`SiteHeader`). It comes right after the header in the page, so the
- * keyboard reaches it first, and `order` moves it down on a phone.
+ * The four places of the game: the start, the games played, the statistics and the settings. A bar
+ * at the bottom of the window on every screen and at every width, a game included, that sticks
+ * there as the page scrolls and sits after the content at its end (MainNav.css); only the layer of
+ * the play mode covers it. It comes right after the header in the page, so the keyboard reaches it
+ * first, and `order` moves it to the bottom.
  */
 export function MainNav({ route }: { route: Route }) {
   const t = useText()

@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test'
 import type { Browser, Page } from '@playwright/test'
 
+/** The way back to the start from a game: the first tab of the menu at the bottom (issue #132). */
+async function home(page: Page) {
+  await page
+    .getByRole('navigation', { name: 'Hoofdmenu' })
+    .getByRole('link', { name: 'Start' })
+    .click()
+}
+
 /** A player in a browser of their own: separate storage, so a separate token. */
 async function newPlayer(browser: Browser, name: string): Promise<Page> {
   const context = await browser.newContext({
@@ -164,7 +172,7 @@ test('a player who goes to the start screen finds the way back to the same room 
   await expect(cell(bo, 2, 2)).toHaveAccessibleName('Rij 2, kolom 2: kruis')
 
   // Bo leaves for the start screen: it offers the room, and following it gives the game back.
-  await bo.getByRole('link', { name: 'Terug naar het begin' }).click()
+  await home(bo)
   await expect(bo.getByRole('region', { name: 'Je speelt nog mee' })).toContainText(code)
   await expect(anna.getByText(/Bo is even weg/)).toBeVisible()
   await bo.getByRole('link', { name: `Terug naar kamer ${code}` }).click()
@@ -231,7 +239,7 @@ test('a played game is in the list of both players and opens for anyone with its
     [anna, '1 gewonnen, 0 verloren en 0 gelijk', 'kruis'],
     [bo, '0 gewonnen, 1 verloren en 0 gelijk', 'cirkel'],
   ] as const) {
-    await player.getByRole('link', { name: 'Terug naar het begin' }).click()
+    await home(player)
     await player.getByRole('link', { name: 'Spellen' }).click()
     await expect(player.getByRole('heading', { name: 'Gespeelde spellen' })).toBeVisible()
     await expect(player.locator('main').getByRole('listitem')).toHaveCount(1)
@@ -299,7 +307,7 @@ test('players choose their own shapes, which are kept for the evening and the ne
   await expect(cell(anna, 1, 1)).toHaveAccessibleName('Rij 1, kolom 1: hart')
 
   // A new room of the same browser asks for the same shape: nothing to choose when it is free.
-  await anna.getByRole('link', { name: 'Terug naar het begin' }).click()
+  await home(anna)
   await anna.getByRole('button', { name: 'Nieuwe kamer' }).click()
   await expect(anna.getByText('Anna (ster) – jij')).toBeVisible()
 })
