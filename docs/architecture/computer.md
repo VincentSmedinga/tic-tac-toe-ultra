@@ -18,15 +18,27 @@ The decisions are in [docs/plan.md](../plan.md), Against the computer.
 
 ## Levels: how well it plays
 
-| Level    | Its own win            | A win of somebody else      | Otherwise                                                                                                 |
-| -------- | ---------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `easy`   | takes it 8 times in 10 | blocks it half of the times | half of the time any cell near the marks, else one of the five its character likes best                   |
-| `medium` | takes it               | blocks it                   | one of the three cells its character likes best, mostly the best                                          |
-| `hard`   | takes it               | blocks it                   | solves a small position, finds a win by threats, or looks ahead; with more than two players the best cell |
+| Level    | Its own win            | A win of somebody else      | Otherwise                                                                                                       |
+| -------- | ---------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `easy`   | takes it 8 times in 10 | blocks it half of the times | half of the time any cell near the marks, else one of the five its character likes best                         |
+| `medium` | takes it               | blocks it                   | one of the three cells its character likes best, mostly the best; with more players a strike first              |
+| `hard`   | takes it               | blocks it                   | solves a small position, finds a win by threats, or looks ahead; with more players a strike, else the best cell |
 
 - "A win of somebody else" is that of the first player in turn order who has one.
 - `hard` solves a position of two players with at most 36 cells and 12 empty ones, so it can't be beaten on 3 × 3 (`bot.test.ts` plays every game against it).
 - Otherwise, with two players, it looks for a forced win by threats, searches a few moves ahead (alpha-beta over the best cells) and avoids handing the other a forced win.
+
+## With three players or more
+
+- Every other player blocks a win in one before it comes round again, so a mark that makes one or two winning cells is blocked: with n players a win needs a mark that makes n winning cells at once, a _strike_.
+- Before #135 `medium` and `hard` cut off every line they saw, and every game of three or more of them was a draw (the table below).
+- With three players or more `medium` and `hard` play for a strike (`bot-many.ts`); with two players, and at `easy`, nothing changed.
+- A strike is taken like a win, after taking a win and blocking one.
+- Otherwise a cell is worth its own lines (a line it makes one short of winning only a tenth: it is blocked at once), the cells it makes more promising for a strike later (`potentialOf`: for every empty cell the winning cells a mark there would make), and a strike of somebody else it stops, as much as the character defends.
+- Lines of others that are no strike yet are left alone: the others block them, and cutting them off was what made every game a draw.
+- `hard` plays the best of those cells, `medium` one of its three best, as with two players.
+- The Wildebras still likes a move that threatens to win, but doesn't sit next to the others' marks: that cut off so many lines that games of four were won half as often (docs/plan.md, Against the computer).
+- `bot.test.ts` has a position where a strike is taken, the defender stops one and the attacker builds on its own line, and a test that of ten seeded games of three `medium` bots on 15 × 15 at least one is won.
 
 ## Characters: what it likes to do
 
@@ -63,3 +75,39 @@ Computer against computer on 2026-11-28, each side starting half of the games; w
 - In positions where nobody has to win or block, two characters picked different cells in 32 to 55 % of them at `medium` and 15 to 43 % at `hard`; `attacker` and `wild` are the closest at `hard`.
 - A move of `hard` on 19 × 19 took about 0.1 second, at most 0.4, on an Apple silicon Mac; the slowest was 0.8, solving a 5 × 5. Phones were not measured.
 - Not measured: people playing against it.
+
+### Three players or more (#135)
+
+`node scripts/bot-games.ts` on 2026-12-08 (Node 24.16, Apple M5), 100 games a row with fixed seeds, the seats and characters moving round each game; before is `main` without #135, after is with it.
+"Person" is a `medium balanced` bot standing in for a person, against a `medium balanced` and a `medium defender`; the slowest move is the fastest of three timings of it.
+
+| Field         | Players               | Won before | Won after | Moves after | Wins after                 | Slowest move after |
+| ------------- | --------------------- | ---------- | --------- | ----------- | -------------------------- | ------------------ |
+| 15 × 15, five | 3 medium              | 0 %        | 99 %      | 45          |                            | 0.9 ms             |
+| 15 × 15, five | 3 hard                | 0 %        | 99 %      | 44          |                            | 0.5 ms             |
+| 15 × 15, five | 4 medium              | 0 %        | 38 %      | 160         |                            | 0.8 ms             |
+| 15 × 15, five | 4 hard                | 0 %        | 38 %      | 158         |                            | 0.6 ms             |
+| 19 × 19, five | 3 medium              | 0 %        | 100 %     | 43          |                            | 0.5 ms             |
+| 19 × 19, five | 3 hard                | 0 %        | 100 %     | 41          |                            | 0.8 ms             |
+| 19 × 19, five | 4 medium              | 0 %        | 53 %      | 205         |                            | 1.0 ms             |
+| 19 × 19, five | 4 hard                | 0 %        | 49 %      | 210         |                            | 0.9 ms             |
+| 7 × 7, five   | 3 medium              | 0 %        | 14 %      | 40          |                            | 0.1 ms             |
+| 7 × 7, five   | 3 hard                | 0 %        | 29 %      | 36          |                            | 0.1 ms             |
+| 15 × 15, five | person and 2 medium   | 0 %        | 99 %      | 45          | person 39, medium 60       | 0.5 ms             |
+| 15 × 15, five | hard, medium and easy | 7 %        | 100 %     | 28          | hard 56, medium 44, easy 0 | 0.4 ms             |
+| 15 × 15, five | 3 easy                | 95 %       | 95 %      | 69          |                            | 0.3 ms             |
+| 15 × 15, five | 4 easy                | 36 %       | 36 %      | 151         |                            | 0.5 ms             |
+| 15 × 15, five | 8 easy                | 0 %        | 0 %       | 177         |                            | 0.7 ms             |
+| 19 × 19, five | 8 easy                | 0 %        | 0 %       | 294         |                            | 0.9 ms             |
+| 19 × 19, five | 8 medium              | 0 %        | 0 %       | 334         |                            | 1.4 ms             |
+| 19 × 19, five | 8 hard                | 0 %        | 0 %       | 338         |                            | 2.6 ms             |
+| 19 × 19, nine | 8 easy                | 0 %        | 0 %       | 183         |                            | 1.0 ms             |
+| 19 × 19, nine | 8 medium              | 0 %        | 0 %       | 283         |                            | 1.4 ms             |
+| 19 × 19, nine | 8 hard                | 0 %        | 0 %       | 285         |                            | 1.5 ms             |
+
+- The target of #135 is met: three or four `medium` or `hard` bots win 38–100 % of games on 15 × 15 and 19 × 19 (at least 30 %), three on 7 × 7 14 and 29 % (at least 10 %), the stand-in for a person 39 % (at least 10 %), `hard` wins more than `medium` and `medium` more than `easy`, and no move took more than 2.6 ms with three to eight players on 19 × 19 (at most 5 ms).
+- Three players almost always have a winner, in about 45 moves; four players about half of the time, after 160–210 moves.
+- Eight players never win on these fields, at any level: a strike then needs eight winning cells at once.
+- The limit of players allows twelve on 15 × 15, so a game of five or more bots will mostly be a draw.
+- `easy` is unchanged, and so are games of two players.
+- On a busy computer a single move once took 13.5 ms; the same games alone took at most 1.0 ms.
