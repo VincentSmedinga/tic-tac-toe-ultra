@@ -77,7 +77,8 @@ test('the menu is at the bottom of the window on every screen, and covers none o
   }
 
   // A long page: the menu is at the bottom of the window before scrolling, sticky and not fixed.
-  await page.goto('/instellingen')
+  // Info is long on any phone; Instellingen got too short for this once Info had a page of its own.
+  await page.goto('/info')
   await expect(page.getByRole('contentinfo')).toHaveCount(0)
   await expect(menu).toHaveCSS('position', 'sticky')
   expect(
