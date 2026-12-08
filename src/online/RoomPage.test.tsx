@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from '../i18n/store.ts'
@@ -432,7 +432,9 @@ describe('RoomPage', () => {
     it('has no start button for the others, who are told who they wait for', async () => {
       const { socket } = await connected()
       socket.receive(state([anna, bo], 'O', field, 4))
-      expect(await screen.findByText('Wachten tot Anna het spel start…')).toBeVisible()
+      expect(
+        await screen.findByText('Anna zet de bots erbij. Wachten tot Anna het spel start…'),
+      ).toBeVisible()
       expect(screen.queryByRole('button', { name: /^Start met/ })).not.toBeInTheDocument()
     })
 
@@ -900,6 +902,224 @@ describe.each([
     })
     expect(await screen.findByText(text.gone)).toBeVisible()
     expect(screen.getByText(text.theirMove)).toBeVisible()
+    expect(dutchLeaks(language)).toEqual([])
+  })
+})
+
+describe('bots in a room', () => {
+  const anna = { id: 'X', name: 'Anna', shape: 'cross', connected: true } as const
+  const bo = { id: 'O', name: 'Bo', shape: 'circle', connected: true } as const
+  const bot = (id: string, shape: 'heart' | 'star' | 'square' | 'diamond' = 'heart') =>
+    ({
+      id,
+      ai: { level: 'hard', character: 'attacker' },
+      shape,
+      connected: true,
+    }) as const
+  const field = { width: 7, height: 7, winLength: 5 }
+
+  describe('for the one who made the room', () => {
+    it('puts a bot on the free seat that is chosen, and gives its row the focus', async () => {
+      const { socket } = await connected()
+      socket.receive(state([anna, bo], 'X', field, 4))
+      const here = await screen.findAllByRole('button', { name: 'Bot hier' })
+      expect(here).toHaveLength(2)
+      expect(here[1]).toHaveAccessibleDescription('Plek 4: nog vrij')
+      await userEvent.setup().click(here[1] as HTMLElement)
+      expect(socket.sent.at(-1)).toEqual({ type: 'add-bot', seat: '4' })
+
+      socket.receive(state([anna, bo, bot('4')], 'X', field, 4))
+      const row = await screen.findByRole('button', { name: 'Bot instellen' })
+      expect(row).toHaveFocus()
+      expect(row).toHaveAccessibleDescription('Moeilijk, Aanvaller')
+      expect(screen.getByText('Plek 3: nog vrij')).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Start met 3 spelers' })).toBeEnabled()
+    })
+
+    it('changes a bot in its row, and takes it off again', async () => {
+      const user = userEvent.setup()
+      const { socket } = await connected()
+      socket.receive(state([anna, bo, bot('3')], 'X', field, 4))
+      await user.click(await screen.findByRole('button', { name: 'Bot instellen' }))
+      await user.click(screen.getByRole('button', { name: /^Gemiddeld/ }))
+      expect(socket.sent.at(-1)).toEqual({ type: 'change-bot', seat: '3', level: 'medium' })
+      await user.click(screen.getByRole('button', { name: 'Weghalen' }))
+      expect(socket.sent.at(-1)).toEqual({ type: 'remove-bot', seat: '3' })
+
+      socket.receive(state([anna, bo], 'X', field, 4))
+      const here = await screen.findAllByRole('button', { name: 'Bot hier' })
+      expect(here[0]).toHaveFocus()
+    })
+
+    it('numbers the bots in seat order, and has no "Bot hier" with four of them', async () => {
+      const { socket } = await connected()
+      const bots = [bot('3', 'heart'), bot('4', 'star'), bot('5', 'square'), bot('6', 'diamond')]
+      socket.receive(state([anna, bo, ...bots], 'X', { width: 15, height: 15, winLength: 5 }, 8))
+      expect(await screen.findByRole('button', { name: 'Bot 4 instellen' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Bot 1 instellen' })).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Bot hier' })).not.toBeInTheDocument()
+      expect(screen.getByText('Vier bots is het meeste.')).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Start met 6 spelers' })).toBeEnabled()
+    })
+
+    it('keeps a seat for a second person while there is none', async () => {
+      const { socket } = await connected()
+      socket.receive(state([anna, bot('O')], 'X', field, 3))
+      expect(await screen.findByText('Eén plek blijft vrij voor een tweede speler.')).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Bot hier' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Start met/ })).not.toBeInTheDocument()
+    })
+
+    it('says so when somebody has just taken the seat, until the next thing is asked', async () => {
+      const user = userEvent.setup()
+      const { socket } = await connected()
+      socket.receive(state([anna], 'X', field, 3))
+      await user.click((await screen.findAllByRole('button', { name: 'Bot hier' }))[0] as HTMLElement)
+      socket.receive(state([anna, { ...bo, shape: undefined }], 'X', field, 3))
+      socket.receive({ type: 'error', error: 'seat-taken' })
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Die plek is net bezet. De bot staat er niet bij.',
+      )
+      await user.click(await screen.findByRole('button', { name: 'Bot hier' }))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('lets the shape of a bot be chosen: the room gives the bot another one', async () => {
+      const user = userEvent.setup()
+      const { socket } = await connected()
+      socket.receive(state([{ ...anna, shape: undefined }, bo, bot('3')], 'X', field, 4))
+      const picker = await screen.findByRole('group', { name: 'Kies je vorm' })
+      const heart = within(picker).getByRole('button', { name: 'hart' })
+      expect(heart).toBeEnabled()
+      await user.click(heart)
+      expect(socket.sent.at(-1)).toEqual({ type: 'choose', shape: 'heart' })
+    })
+  })
+
+  describe('for everybody else', () => {
+    it('shows a bot as plain text, and says who adds the bots', async () => {
+      const { socket } = await connected()
+      socket.receive(state([anna, bo, bot('3')], 'O', field, 4))
+      expect(await screen.findByText('Bot, Moeilijk, Aanvaller')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /instellen/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Bot hier' })).not.toBeInTheDocument()
+      expect(
+        screen.getByText('Anna zet de bots erbij. Wachten tot Anna het spel start…'),
+      ).toBeVisible()
+    })
+
+    it('shows only the level on a field of nine cells', async () => {
+      const { socket } = await connected()
+      socket.receive(
+        state([anna, { ...bo, shape: undefined }, bot('3')], 'O', { width: 3, height: 3, winLength: 3 }, 3),
+      )
+      expect(await screen.findByText('Bot, Moeilijk')).toBeInTheDocument()
+    })
+  })
+
+  describe('in the game', () => {
+    it('says the bot is thinking, never says it is away, and names how it plays', async () => {
+      const { socket } = await connected()
+      socket.receive({
+        ...state([anna, bo, { ...bot('3'), connected: false }], 'X', field, 3),
+        moves: [
+          { player: 'cross', x: 3, y: 3 },
+          { player: 'circle', x: 0, y: 0 },
+        ],
+      })
+      expect(await screen.findByText('Bot denkt na…')).toBeVisible()
+      expect(screen.getByText('Bot: Moeilijk, Aanvaller')).toBeVisible()
+      expect(screen.queryByText(/even weg/)).not.toBeInTheDocument()
+    })
+
+    it('ends the room when fewer than two people are left, whatever the bots', async () => {
+      const { socket } = await connected()
+      const won = [
+        { player: 'cross', x: 0, y: 0 },
+        { player: 'circle', x: 0, y: 1 },
+        { player: 'heart', x: 0, y: 2 },
+        { player: 'cross', x: 1, y: 0 },
+        { player: 'circle', x: 1, y: 1 },
+        { player: 'heart', x: 1, y: 2 },
+        { player: 'cross', x: 2, y: 0 },
+        { player: 'circle', x: 2, y: 1 },
+        { player: 'heart', x: 2, y: 2 },
+        { player: 'cross', x: 3, y: 0 },
+        { player: 'circle', x: 3, y: 1 },
+        { player: 'heart', x: 3, y: 2 },
+        { player: 'cross', x: 4, y: 0 },
+      ]
+      socket.receive({
+        ...state([anna, { ...bo, left: true }, bot('3')], 'X', field, 3),
+        moves: won,
+      })
+      expect(await screen.findByText('Je hebt gewonnen!')).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Nog een keer' })).not.toBeInTheDocument()
+    })
+  })
+})
+
+describe.each([
+  {
+    language: 'en',
+    here: 'Bot here',
+    taken: 'That seat was just taken. The bot wasn’t added.',
+    most: 'Four bots is the most.',
+    by: 'Anna is adding the bots. Waiting for Anna to start the game…',
+    plain: 'Bot, Hard, Attacker',
+    thinking: 'Bot is thinking…',
+    setUp: 'Set up Bot',
+  },
+  {
+    language: 'fy',
+    here: 'Bot hjir',
+    taken: 'Dat plak is krekt beset. De bot stiet der net by.',
+    most: 'Fjouwer bots is it measte.',
+    by: 'Anna set de bots derby. Wachtsje oant Anna it spultsje start…',
+    plain: 'Bot, Dreech, Oanfaller',
+    thinking: 'Bot tinkt nei…',
+    setUp: 'Bot ynstelle',
+  },
+] as const)('bots in a room in $language', (text) => {
+  const { language } = text
+  const anna = { id: 'X', name: 'Anna', shape: 'cross', connected: true } as const
+  const bo = { id: 'O', shape: 'circle', connected: true } as const
+  const bot = (id: string, shape: 'heart' | 'star' | 'square' | 'diamond' = 'heart') =>
+    ({ id, ai: { level: 'hard', character: 'attacker' }, shape, connected: true }) as const
+  const field = { width: 15, height: 15, winLength: 5 }
+
+  it('lets the one who made the room put bots on free seats, up to four', async () => {
+    setLanguage(language)
+    const { socket } = await connected()
+    socket.receive(state([anna, bo, bot('3')], 'X', field, 8))
+    expect(await screen.findByRole('button', { name: text.setUp })).toBeVisible()
+    expect(screen.getAllByRole('button', { name: text.here })).toHaveLength(5)
+    socket.receive({ type: 'error', error: 'seat-taken' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(text.taken)
+    expect(dutchLeaks(language)).toEqual([])
+
+    const bots = [bot('3', 'heart'), bot('4', 'star'), bot('5', 'square'), bot('6', 'diamond')]
+    socket.receive(state([anna, bo, ...bots], 'X', field, 8))
+    expect(await screen.findByText(text.most)).toBeVisible()
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('shows everybody else the bots as text, who adds them, and when a bot thinks', async () => {
+    setLanguage(language)
+    const { socket } = await connected()
+    socket.receive(state([anna, bo, bot('3')], 'O', field, 4))
+    expect(await screen.findByText(text.plain)).toBeInTheDocument()
+    expect(screen.getByText(text.by)).toBeVisible()
+    expect(dutchLeaks(language)).toEqual([])
+
+    socket.receive({
+      ...state([anna, bo, bot('3')], 'O', field, 3),
+      moves: [
+        { player: 'cross', x: 7, y: 7 },
+        { player: 'circle', x: 0, y: 0 },
+      ],
+    })
+    expect(await screen.findByText(text.thinking)).toBeVisible()
     expect(dutchLeaks(language)).toEqual([])
   })
 })

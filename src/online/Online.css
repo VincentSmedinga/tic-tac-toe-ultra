@@ -243,6 +243,37 @@
   border-radius: 0.5rem;
 }
 
-.player-free {
+.player-free > :not(button) {
   opacity: 0.65;
+}
+
+.player-text {
+  flex: 1;
+}
+
+/* "Bot hier" at the end of a free seat: small and dashed, as "+ Bot erbij" on the screen against bots. */
+.bot-here {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 2px dashed var(--text);
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.bot-here:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* A bot's row among the seats: as the rows of people, without the lines of the list against bots. */
+.players .bot-row {
+  border-top: 0;
+}
+
+.players .bot-row-button {
+  padding-inline: 0;
 }

@@ -24,6 +24,11 @@ export interface RoomView {
   /** The room as it is now; null until the room has said so. */
   state: StateMessage | null
   problem: RoomProblem | null
+  /**
+   * What the room refused of the last thing this player asked, when the screen says so (a bot on a
+   * seat somebody just took); null again with the next message.
+   */
+  refused: ErrorCode | null
   /** Try again after the connection was lost. */
   retry: () => void
   send: (message: ClientMessage) => void
@@ -59,6 +64,7 @@ interface HookState {
   connection: Connection
   state: StateMessage | null
   problem: RoomProblem | null
+  refused: ErrorCode | null
 }
 
 type HookAction =
@@ -69,6 +75,7 @@ type HookAction =
   | { type: 'closed'; problem?: RoomProblem }
   | { type: 'state'; state: StateMessage }
   | { type: 'problem'; problem: RoomProblem }
+  | { type: 'refused'; refused: ErrorCode | null }
 
 /** How long to wait before the next try after a lost connection: quick at first, then calmer. */
 export const RECONNECT_DELAYS_MS = [500, 1000, 2000, 4000, 8000]
@@ -83,7 +90,10 @@ const FINAL_PROBLEMS: readonly RoomProblem[] = [
   'replaced',
 ]
 
-const START: HookState = { connection: 'connecting', state: null, problem: null }
+/** What the room refuses that the screen tells the player about, without stopping the game. */
+const SAID_ON_SCREEN: readonly ErrorCode[] = ['seat-taken']
+
+const START: HookState = { connection: 'connecting', state: null, problem: null, refused: null }
 
 function reduce(previous: HookState, action: HookAction): HookState {
   switch (action.type) {
@@ -99,6 +109,8 @@ function reduce(previous: HookState, action: HookAction): HookState {
       return { ...previous, state: action.state }
     case 'problem':
       return { ...previous, problem: action.problem }
+    case 'refused':
+      return previous.refused === action.refused ? previous : { ...previous, refused: action.refused }
   }
 }
 
@@ -161,6 +173,8 @@ export function useRoom(
         // The other errors are about a move, which the playing screen shows.
         else if (STOPS_THE_GAME.includes(message.error))
           dispatch({ type: 'problem', problem: message.error })
+        else if (SAID_ON_SCREEN.includes(message.error))
+          dispatch({ type: 'refused', refused: message.error })
       }
       socket.onclose = (event) => {
         if (!session.active) return
@@ -216,6 +230,7 @@ export function useRoom(
 
   const send = useCallback((message: ClientMessage) => {
     const socket = socketRef.current
+    dispatch({ type: 'refused', refused: null })
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
   }, [])
 

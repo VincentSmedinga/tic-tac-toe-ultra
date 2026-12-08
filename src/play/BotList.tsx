@@ -15,6 +15,7 @@ import { hasCharacters } from '../../shared/bots.ts'
 import { botName, CHARACTER_NAMES, LEVEL_NAMES } from './computer.ts'
 import { isClassic } from './field.ts'
 import { ShapePicker } from './ShapePicker.tsx'
+import type { FieldSettings } from '../../shared/room.ts'
 import './BotList.css'
 
 const LEVEL_HINTS: Readonly<Record<BotLevel, PlainKey>> = {
@@ -103,7 +104,12 @@ export function BotList({ value, onChange, noteRef }: BotListProps) {
             key={seat.id}
             seat={seat}
             name={botName(t, index, bots.length)}
-            choice={value}
+            field={value.field}
+            // The shapes of you and the other bots are left out.
+            without={[
+              value.yours,
+              ...bots.filter((bot) => bot.id !== seat.id).map(({ shape }) => shape),
+            ]}
             open={open === seat.id}
             attach={(element) => {
               if (element) rows.current.set(seat.id, element)
@@ -147,38 +153,53 @@ export function BotList({ value, onChange, noteRef }: BotListProps) {
   )
 }
 
+/** How one bot plays, and with which shape. */
+type BotSettings = Pick<BotSeat, 'shape' | 'level' | 'character'>
+
 interface BotRowProps {
-  seat: BotSeat
+  seat: BotSettings
   name: string
-  choice: BotsChoice
+  field: FieldSettings
+  /** The shapes its picker leaves out: those of the others. */
+  without: readonly ShapeId[]
   open: boolean
   attach: (element: HTMLButtonElement | null) => void
   onToggle: () => void
-  onChange: (change: Partial<Pick<BotSeat, 'level' | 'character' | 'shape'>>) => void
+  onChange: (change: Partial<BotSettings>) => void
   /** Missing for the last bot, which can't go. */
   onRemove: (() => void) | undefined
+  /** A list item in a list of bots, or a part of the seats of a room. */
+  as?: 'li' | 'div'
 }
 
-/** One bot: its shape, its name and how it plays, and when open, the choices for it. */
-function BotRow({ seat, name, choice, open, attach, onToggle, onChange, onRemove }: BotRowProps) {
+/**
+ * One bot: its shape, its name and how it plays, and when open, the choices for it. The screen
+ * against bots and the seats of a room both have it.
+ */
+export function BotRow({
+  seat,
+  name,
+  field,
+  without,
+  open,
+  attach,
+  onToggle,
+  onChange,
+  onRemove,
+  as: Row = 'li',
+}: BotRowProps) {
   const t = useText()
   const shapes = useShapeNames()
   const spokenId = useId()
   const panelId = useId()
   const shapeId = useId()
   const [choosingShape, setChoosingShape] = useState(false)
-  const characters = hasCharacters(choice.field)
+  const characters = hasCharacters(field)
   const level = t(LEVEL_NAMES[seat.level])
   const character = t(CHARACTER_NAMES[seat.character])
 
-  // The shapes of you and the other bots are left out.
-  const others: ShapeId[] = [
-    choice.yours,
-    ...choice.bots.filter((bot) => bot.id !== seat.id).map(({ shape }) => shape),
-  ]
-
   return (
-    <li className="bot-row" data-open={open || undefined}>
+    <Row className="bot-row" data-open={open || undefined}>
       <button
         ref={attach}
         type="button"
@@ -214,7 +235,7 @@ function BotRow({ seat, name, choice, open, attach, onToggle, onChange, onRemove
                 name: t(LEVEL_NAMES[id]),
                 // On the classic field the hard level solves every position: say so.
                 hint: t(
-                  id === 'hard' && isClassic(choice.field)
+                  id === 'hard' && isClassic(field)
                     ? 'computer.level.hard.classic'
                     : LEVEL_HINTS[id],
                 ),
@@ -263,7 +284,7 @@ function BotRow({ seat, name, choice, open, attach, onToggle, onChange, onRemove
               <ShapePicker
                 label={t('bots.shape.choose', { name })}
                 value={seat.shape}
-                without={others}
+                without={without}
                 onChange={(shape) => {
                   onChange({ shape })
                 }}
@@ -272,6 +293,6 @@ function BotRow({ seat, name, choice, open, attach, onToggle, onChange, onRemove
           )}
         </div>
       )}
-    </li>
+    </Row>
   )
 }
