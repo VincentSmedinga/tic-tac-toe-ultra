@@ -54,6 +54,7 @@ export const ro: Dictionary = {
   'info.about.body': 'Făcut de familie, pentru familie.',
   'info.about.version': 'Versiunea {version}',
   'info.about.fonts': 'Fonturi: Patrick Hand și Fredoka, sub licența SIL Open Font License.',
+  'info.about.map': 'Harta este făcută cu Natural Earth.',
   'info.about.code': 'Codul pe GitHub',
   'install.button': 'Instalează aplicația',
   'install.ios': 'Atinge Partajează și alege Adaugă pe ecranul principal.',

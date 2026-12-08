@@ -52,6 +52,7 @@ export const nl = {
   'info.about.body': 'Gemaakt door en voor de familie.',
   'info.about.version': 'Versie {version}',
   'info.about.fonts': 'Lettertypen: Patrick Hand en Fredoka, onder de SIL Open Font License.',
+  'info.about.map': 'De kaart is gemaakt met Natural Earth.',
   'info.about.code': 'De code op GitHub',
   'install.button': 'Installeer de app',
   'install.ios': 'Tik op Deel en kies Zet op beginscherm.',
