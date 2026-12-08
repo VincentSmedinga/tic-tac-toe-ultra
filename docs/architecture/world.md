@@ -27,6 +27,7 @@ The decisions are in [docs/plan.md](../plan.md), World.
 - A country's territory is its land plus its sea.
 - The neighbours are computed from the full-detail land, never from the simplified map: simplifying removes small pieces of land and can remove a border.
 - mapshaper is pinned to one version, since another version can draw the map differently; after updating it or d3-delaunay, run `pnpm world-map` and check the tests and the diff.
+- Dependabot ignores mapshaper and d3-delaunay (`.github/dependabot.yml`), so they are only updated by hand, with the script run again.
 - Its tools (mapshaper, d3-delaunay, topojson-client) are dev dependencies; the app gets at most `topojson-client` to draw the map.
 - mapshaper's `msgpackr-extract` is refused its install script in `pnpm-workspace.yaml`; msgpackr works without it.
 - The credit "De kaart is gemaakt met Natural Earth." is on Info, under Over; Natural Earth is public domain and asks for none.
