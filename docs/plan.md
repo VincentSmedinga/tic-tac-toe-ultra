@@ -365,6 +365,17 @@ Issue #52, so that you can play when nobody else is there. The levels were in th
   The first pause is `thinkingPause` (0.6 to 1 second on nine cells, 0.9 to 1.3 elsewhere); `botPause` gives the shorter one when the move before was a bot's.
   Why: with the full pause four bots take up to 5.2 seconds before your turn, now about 3.4; the first pause lets you see your own move answered, and the shorter ones still show each move, since a shape takes 0.8 to 1 second to be written and may finish while the next one starts.
   Alternatives: the full pause for every bot (up to 5.2 seconds); no pause after the first (the moves run together, and the status line can't say each).
+- **Bots that no longer fit a smaller field stay, and Start waits until enough are removed** (2026-12-07, #137).
+  "+ Bot erbij" then says "Op dit veld kunnen hooguit {count} spelers.", and Start puts the focus on that sentence instead of starting.
+  Why: removing bots by itself would lose choices somebody made; a house does the same with people who are ticked (#135).
+  Alternative: remove the last bots.
+- **A field takes at most ⌊playable cells ÷ winLength⌋ players, and never more than twelve** (2026-12-07, #135).
+  Classic 3 × 3 takes three, 5 × 5 with four in a row six, 7 × 7 with five nine, the pyramid and the plus nine, 15 × 15 twelve. The room refuses more (`POST /api/rooms`), the house refuses an invitation of more (the one who invites counted), and the start screens offer no more, with "Op dit veld kunnen hooguit {count} spelers." under the choice.
+  Why: every player can then have as many marks as a win needs, and the numbers are round and easy to explain.
+  Alternatives: no limit (eight players on 3 × 3 are a draw after one move); a stricter limit from measured draws, which would change with every tuning of the bots.
+- **A number of players that no longer fits becomes the field's most; people ticked in a house stay ticked** (2026-12-07, #135).
+  Why: a number is one choice and can be lowered without losing anything; unticking people would lose choices somebody made, so "Nodig uit" says why it sends nothing, as it does when nobody is ticked.
+  Alternative: refuse the smaller field.
 
 ### A bot in a room
 
@@ -378,7 +389,7 @@ Issue #138, which also finishes #52. How it works is in [architecture/server.md]
   Why: an alarm survives the object being evicted, lets the room hibernate between moves, and is its own short invocation.
   Alternative: `setTimeout` (keeps the room awake and is lost on eviction, so it needs a catch-up).
 - **Only the one who made the room adds, changes or removes a bot, on a free seat, before the game; at most four** (2026-12-07, #138; four since 2026-12-08).
-  After the start the seats stay as they are: bots can't be added, changed or removed, and they stay for every rematch. Everybody else sees the bots as text, and who adds them.
+  After the start the seats stay as they are (a bot can still be changed or removed while somebody in a full room chooses a shape): bots can't be added, changed or removed, and they stay for every rematch. Everybody else sees the bots as text, and who adds them.
   Why: one person in charge, so nobody undoes another; four as on one screen (At most four bots in a game, for now).
   Alternatives: anybody in the room; adding a bot after the start, or on the seat of somebody who left (later).
 - **When people leave, bots play their own turns and the game waits at the turn of a person who is away; a rematch needs two people present** (2026-12-07, #138).
@@ -396,17 +407,6 @@ Issue #138, which also finishes #52. How it works is in [architecture/server.md]
 - **CPU is measured in the preview, and no limit on `hard` in a room is added** (2026-12-07, #138).
   Why: a room with a bot always has at least three players, where every move took at most 2.2 ms on an M5; whether the Free plan gives a Durable Object 10 ms or 30 s per invocation is unclear in Cloudflare's documentation, so the measurement decides whether anything is needed. The measurement is in [architecture/server.md](architecture/server.md).
   Alternative: playing `hard` as `medium` in a room.
-- **Bots that no longer fit a smaller field stay, and Start waits until enough are removed** (2026-12-07, #137).
-  "+ Bot erbij" then says "Op dit veld kunnen hooguit {count} spelers.", and Start puts the focus on that sentence instead of starting.
-  Why: removing bots by itself would lose choices somebody made; a house does the same with people who are ticked (#135).
-  Alternative: remove the last bots.
-- **A field takes at most ⌊playable cells ÷ winLength⌋ players, and never more than twelve** (2026-12-07, #135).
-  Classic 3 × 3 takes three, 5 × 5 with four in a row six, 7 × 7 with five nine, the pyramid and the plus nine, 15 × 15 twelve. The room refuses more (`POST /api/rooms`), the house refuses an invitation of more (the one who invites counted), and the start screens offer no more, with "Op dit veld kunnen hooguit {count} spelers." under the choice.
-  Why: every player can then have as many marks as a win needs, and the numbers are round and easy to explain.
-  Alternatives: no limit (eight players on 3 × 3 are a draw after one move); a stricter limit from measured draws, which would change with every tuning of the bots.
-- **A number of players that no longer fits becomes the field's most; people ticked in a house stay ticked** (2026-12-07, #135).
-  Why: a number is one choice and can be lowered without losing anything; unticking people would lose choices somebody made, so "Nodig uit" says why it sends nothing, as it does when nobody is ticked.
-  Alternative: refuse the smaller field.
 
 ## Style guide
 
