@@ -1,0 +1,73 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useGlobals } from 'storybook/preview-api'
+import type { Move } from '../../shared/game/index.ts'
+import type { StoredGame } from '../../shared/protocol.ts'
+import type { RoomApi } from '../online/api.ts'
+import '../play/Game.css'
+import { Screen } from '../styleguide/Screen.tsx'
+import type { GamesApi } from './api.ts'
+import { GamePage } from './GamePage.tsx'
+
+const at = (player: string, x: number, y: number): Move => ({ player, x, y })
+
+/** Anna and Cirkel against two bots on 5 × 5, four in a row; the first bot wins the left column. */
+const WITH_BOTS: StoredGame = {
+  id: 'bots-bots-bots-b',
+  finishedAt: Date.UTC(2026, 11, 6, 15, 42),
+  startedAt: Date.UTC(2026, 11, 6, 15, 38),
+  config: { width: 5, height: 5, winLength: 4, players: ['cross', 'heart', 'circle', 'star'] },
+  moves: [
+    at('cross', 2, 2),
+    at('heart', 0, 0),
+    at('circle', 3, 3),
+    at('star', 4, 4),
+    at('cross', 2, 3),
+    at('heart', 0, 1),
+    at('circle', 3, 2),
+    at('star', 4, 3),
+    at('cross', 2, 1),
+    at('heart', 0, 2),
+    at('circle', 1, 1),
+    at('star', 4, 2),
+    at('cross', 1, 3),
+    at('heart', 0, 3),
+  ],
+  players: [
+    { id: 'cross', name: 'Anna' },
+    { id: 'heart', ai: { level: 'hard', character: 'attacker' } },
+    { id: 'circle' },
+    { id: 'star', ai: { level: 'easy', character: 'wild' } },
+  ],
+  result: { kind: 'won', winner: 'heart' },
+}
+
+const api: GamesApi = {
+  listGames: () => Promise.resolve({ games: [] }),
+  getGame: () => Promise.resolve(WITH_BOTS),
+}
+const rooms: RoomApi = {
+  createRoom: () => Promise.reject(new Error('no rooms in the style guide')),
+  roomExists: () => Promise.resolve(false),
+}
+
+const meta = {
+  title: 'Onderdelen/Gespeeld spel',
+  component: GamePage,
+  parameters: { layout: 'fullscreen' },
+  args: { id: WITH_BOTS.id, api, rooms },
+  // The page reads the language when it is shown (see .storybook/preview.tsx).
+  render: function Render(args) {
+    const [{ language }] = useGlobals()
+    return (
+      <Screen>
+        <GamePage key={String(language)} {...args} />
+      </Screen>
+    )
+  },
+} satisfies Meta<typeof GamePage>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+/** A played game of two people and two bots: who played, each bot with how it played, and the replay. */
+export const WithBots: Story = { name: 'Met twee bots' }

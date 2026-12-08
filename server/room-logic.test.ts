@@ -277,15 +277,20 @@ describe('a finished game', () => {
       config: roomConfig(0, ['cross', 'circle']),
       players: [{ id: 'cross' }, { id: 'circle' }],
       result: { kind: 'won', winner: 'cross' },
-      owners: [TOKEN_X, TOKEN_O],
+      owners: [
+        { token: TOKEN_X, player: 'cross' },
+        { token: TOKEN_O, player: 'circle' },
+      ],
     })
     expect(finished?.moves).toHaveLength(5)
   })
 
-  it('lists the owners in the order of the players, so that the archive knows who was who', () => {
+  it('says which player each owner was, so that the archive knows who was who', () => {
     const finished = finishedGame(playCells(twoPlayers(), xWins))
-    expect(finished?.owners).toHaveLength(finished?.players.length ?? -1)
-    expect(finished?.owners).toEqual([TOKEN_X, TOKEN_O])
+    expect(finished?.owners).toEqual([
+      { token: TOKEN_X, player: 'cross' },
+      { token: TOKEN_O, player: 'circle' },
+    ])
     expect(finished?.players.map(({ id }) => id)).toEqual(['cross', 'circle'])
   })
 
@@ -805,7 +810,7 @@ describe('leaving after a round', () => {
       const game = gameOf(gone)
       expect(game.kind === 'game' && game.game.config.players).toEqual(['cross', 'circle'])
       expect(isOver(gone)).toBe(true)
-      expect(finishedGame(gone)?.owners).toEqual([TOKEN_X, TOKEN_O])
+      expect(finishedGame(gone)?.owners.map(({ token }) => token)).toEqual([TOKEN_X, TOKEN_O])
     }
   })
 
@@ -859,12 +864,11 @@ describe('leaving after a round', () => {
     const finished = finishedGame(ended)
     expect(finished?.players.map(({ id }) => id).sort()).toEqual(['cross', 'star'])
     expect(finished?.owners).toHaveLength(2)
-    expect(finished?.owners).not.toContain(TOKENS[1])
-    // The owners are in the order of the players, as the archive needs.
-    const shapeOfOwner = finished?.owners.map(
-      (token) => ended.seats.find((seat) => seat.token === token)?.shape,
-    )
-    expect(shapeOfOwner).toEqual(finished?.players.map(({ id }) => id))
+    expect(finished?.owners.map(({ token }) => token)).not.toContain(TOKENS[1])
+    // Each owner says the player of its seat, as the archive needs.
+    for (const { token, player } of finished?.owners ?? []) {
+      expect(ended.seats.find((seat) => seat.token === token)?.shape).toBe(player)
+    }
   })
 
   it('lets the others go on and leave in turn, until nobody is left', () => {

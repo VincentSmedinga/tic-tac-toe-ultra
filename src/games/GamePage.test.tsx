@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from '../i18n/store.ts'
@@ -21,6 +21,29 @@ const GAME: StoredGame = {
   ],
   players: [{ id: 'X', name: 'Anna' }, { id: 'O' }],
   result: { kind: 'won', winner: 'X' },
+}
+
+/** Anna and Cirkel with two bots on a field of 5 × 5, where a bot has a character. */
+const WITH_BOTS: StoredGame = {
+  ...GAME,
+  config: { width: 5, height: 5, winLength: 4, players: ['cross', 'heart', 'circle', 'star'] },
+  moves: [{ player: 'cross', x: 2, y: 2 }],
+  players: [
+    { id: 'cross', name: 'Anna' },
+    { id: 'heart', ai: { level: 'hard', character: 'attacker' } },
+    { id: 'circle' },
+    { id: 'star', ai: { level: 'easy', character: 'wild' } },
+  ],
+  result: { kind: 'draw' },
+}
+
+/** The classic game, won by a bot: on nine cells a bot has no character. */
+const BOT_WINS: StoredGame = {
+  ...GAME,
+  players: [
+    { id: 'X', ai: { level: 'medium', character: 'balanced' } },
+    { id: 'O', name: 'Bo' },
+  ],
 }
 
 function apis(game: StoredGame | null = GAME) {
@@ -52,6 +75,39 @@ describe('GamePage', () => {
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Naar het einde' }))
     expect(screen.getByRole('status')).toHaveTextContent('Anna (kruis) heeft gewonnen!')
+  })
+
+  it('names no players above a game without bots', async () => {
+    const { games, rooms } = apis()
+    render(<GamePage id={GAME.id} api={games} rooms={rooms} />)
+    await screen.findByRole('region', { name: 'Spel terugkijken' })
+    expect(screen.queryByRole('list', { name: 'Spelers' })).not.toBeInTheDocument()
+  })
+
+  it('names the players of a game with bots, each bot with its level and character', async () => {
+    const { games, rooms } = apis(WITH_BOTS)
+    render(<GamePage id={WITH_BOTS.id} api={games} rooms={rooms} />)
+    const players = await screen.findByRole('list', { name: 'Spelers' })
+    expect(
+      within(players)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Anna (kruis)',
+      'Bot 1 (hart) · Moeilijk · Aanvaller',
+      'Cirkel',
+      'Bot 2 (ster) · Makkelijk · Wildebras',
+    ])
+  })
+
+  it('gives a bot only its level on nine cells, and its name in the replay', async () => {
+    const { games, rooms } = apis(BOT_WINS)
+    render(<GamePage id={BOT_WINS.id} api={games} rooms={rooms} />)
+    const players = await screen.findByRole('list', { name: 'Spelers' })
+    expect(players).toHaveTextContent('Bot (kruis) · Gemiddeld')
+    expect(players).not.toHaveTextContent('Gewoon')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Naar het einde' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Bot (kruis) heeft gewonnen!')
   })
 
   it('sums the game up, without sending or storing anything about it', async () => {
@@ -151,6 +207,8 @@ describe.each([
     copy: 'Copy link',
     missing: /does not exist/,
     failed: /cannot be fetched/,
+    players: 'Players',
+    bots: ['Bot 1 (heart) · Hard · Attacker', 'Bot 2 (star) · Easy · Daredevil'],
   },
   {
     language: 'fy',
@@ -163,6 +221,8 @@ describe.each([
     copy: 'Kopiearje link',
     missing: /bestiet net/,
     failed: /net op te heljen/,
+    players: 'Spilers',
+    bots: ['Bot 1 (hert) · Dreech · Oanfaller', 'Bot 2 (stjer) · Maklik · Wyldebras'],
   },
 ] as const)('the page of a game in $language', (text) => {
   const { language } = text
@@ -181,6 +241,15 @@ describe.each([
       .setup()
       .click(screen.getByRole('button', { name: language === 'en' ? 'To the end' : 'Nei it ein' }))
     expect(screen.getByRole('status')).toHaveTextContent(text.won)
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('names the players of a game with bots in the language', async () => {
+    setLanguage(language)
+    const { games, rooms } = apis(WITH_BOTS)
+    render(<GamePage id={WITH_BOTS.id} api={games} rooms={rooms} />)
+    const players = await screen.findByRole('list', { name: text.players })
+    for (const bot of text.bots) expect(players).toHaveTextContent(bot)
     expect(dutchLeaks(language)).toEqual([])
   })
 

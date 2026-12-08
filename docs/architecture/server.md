@@ -49,7 +49,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - `leave` is accepted only when the round is over (or the room is damaged); during a round, before the game has started, and while choosing it answers `game-not-over`.
 - A seat that leaves gets `left`: the number of the round it was in. The seat stays (its id, token and shape), so the ids of the other seats don't move and nobody else can sit in it.
 - A seat counts in every round up to and including the one it left in (`playingSeats` in `room-logic.ts`) and in none after it. The round that was just played keeps all its players; the next one is played by the seats that are left.
-- `finishedGame` takes its `players` and `owners` from `playingSeats`, so both skip the seats that left and stay in the same order.
+- `finishedGame` takes its `players` and `owners` from `playingSeats`, so both skip the seats that left.
 - `stateFor` still lists a seat that left, with `left: true`, so the others can say who left; the one who left gets no more state.
 - `join` with the token of a seat that left answers `left` (final). `move`, `choose`, `start`, `rematch` and a second `leave` from such a token answer `not-joined`.
 - `rematch` with fewer than two seats left answers `room-over`.
@@ -74,4 +74,8 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - A game that isn't finished is not kept. Stored games are never deleted.
 - The room notes when the first move of a round was played (`startedAt`, from `Host.now()`); a `StoredGame` carries it next to `finishedAt`.
 - `GET /api/games` finds the games through the hashed token; a page continues after the last game of the one before (`next`), so new games don't make it skip or repeat one.
-- Which player a browser was in a game comes from `player_id` in the `players` table. `save` takes it from the position of the owner among the owners, so keep `Finished.owners` in the order of `players`.
+- Which player a browser was in a game comes from `player_id` in the `players` table.
+- A room hands every owner over with the player it was (`{ token, player }`), and `save` links them by that id, not by position (`archive-store.test.ts`).
+- A plain token in `owners` is how a room queued a game before bots: `save` still takes it as the player at its position, when there are as many owners as players.
+- A bot is a stored player with `ai: { level, character }` (`storedPlayerSchema`) and no name; games from before have none and read as before.
+- A bot has no owner and no token, so nothing about it is in the `players` table; an owner handed over as a bot's player gets no `player_id`.

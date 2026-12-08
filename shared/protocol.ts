@@ -8,7 +8,7 @@ import {
   ROOM_CODE_LENGTH,
   isValidField,
 } from './room.ts'
-import { OUTLINE_IDS } from './game/index.ts'
+import { BOT_CHARACTERS, BOT_LEVELS, OUTLINE_IDS } from './game/index.ts'
 import { HOUSE_CODE_PATTERN } from './house.ts'
 import { SHAPE_IDS } from './shapes.ts'
 
@@ -133,6 +133,17 @@ export const gameIdSchema = z
   .string()
   .regex(new RegExp(`^[A-Za-z0-9_-]{${GAME_ID_LENGTH.toString()}}$`))
 
+/** How a bot plays: the level and character of the engine's computer player. */
+export const botSchema = z.object({ level: z.enum(BOT_LEVELS), character: z.enum(BOT_CHARACTERS) })
+
+/** A player of a kept game: a person (with the name they typed, if any) or a bot. */
+export const storedPlayerSchema = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  ai: botSchema.optional(),
+})
+export type StoredPlayer = z.infer<typeof storedPlayerSchema>
+
 /**
  * A finished game as it is kept: its config plus its moves (the engine replays them), who sat
  * where, when it ended and how. Never holds a token: who played is only known to the server.
@@ -148,8 +159,12 @@ export const storedGameSchema = z.object({
   startedAt: z.number().int().nonnegative().optional(),
   config: configSchema,
   moves: z.array(moveSchema),
-  /** Everyone who sat at the game, by player id, with the name they typed if any. */
-  players: z.array(z.object({ id: z.string(), name: z.string().optional() })),
+  /**
+   * Everyone who sat at the game, by player id, with the name they typed if any. A bot has `ai`
+   * and no name: the app calls it "Bot 2" from the order of the players. Games kept before bots
+   * have none.
+   */
+  players: z.array(storedPlayerSchema),
   result: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('won'), winner: z.string() }),
     z.object({ kind: z.literal('draw') }),

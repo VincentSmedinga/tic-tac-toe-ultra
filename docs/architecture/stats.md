@@ -11,6 +11,9 @@ The decisions are in [docs/plan.md](../plan.md), Decisions, "Statistics (#48)".
 - A heat map draws only the cells that exist, and an outline is named, not measured (`StatsPage.test.tsx`).
 - A draw can end after as few as six moves on 3×3 (it ends when nobody can win any more), so the shortest and average game count it like any other.
 - The answer holds only counts and shapes: never a name, a token or the moves of one game.
+- A game with bots counts in every total: games, won and drawn, weeks, weekdays, hours, durations, moves, the starter and the kinds of game.
+- Everything that names a shape counts only people: a bot's shape, wins and runs are left out of the shapes, the pairs, the fastest win and the longest run (`stats.test.ts`, "statistics of games with bots").
+- A person who loses to a bot has lost: their run of wins stops.
 - The browser may cache it for 30 seconds.
 - `GET /api/stats/mine` counts the games of one browser (`OwnStats`, from `ArchiveStore.ownGames` and `computeOwnStats`); token and caching as in [server.md](server.md).
 - Days, weeks and hours are Dutch time (`Europe/Amsterdam`).

@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { replayGame } from '../shared/game/index.ts'
 import { storedGameSchema } from '../shared/protocol.ts'
+import { computeOwnStats } from '../shared/stats.ts'
 import { ArchiveStore } from './archive-store.ts'
 import type { NewGame, Sql } from './archive-store.ts'
 
@@ -32,7 +33,10 @@ const WON: NewGame = {
   ],
   players: [{ id: 'X', name: 'Anna' }, { id: 'O' }],
   result: { kind: 'won', winner: 'X' },
-  owners: ['hash-x', 'hash-o'],
+  owners: [
+    { token: 'hash-x', player: 'X' },
+    { token: 'hash-o', player: 'O' },
+  ],
 }
 
 describe('the archive store', () => {
@@ -103,7 +107,7 @@ describe('the archive store', () => {
   })
 
   it('writes down who sat at the game, once each, and never in the game itself', () => {
-    store.save({ ...WON, owners: ['hash-x', 'hash-o', 'hash-x'] }, 7)
+    store.save({ ...WON, owners: [...WON.owners, { token: 'hash-x', player: 'O' }] }, 7)
     const owners = database.prepare('SELECT owner FROM players ORDER BY owner').all()
     expect(owners).toEqual([{ owner: 'hash-o' }, { owner: 'hash-x' }])
     const data = database.prepare('SELECT data FROM games').get()
@@ -143,22 +147,109 @@ describe('the archive store', () => {
       result: { kind: 'won', winner: 'circle' },
     }
 
-    it('knows which player each owner was, in the order of the players', () => {
-      store.save({ ...TWO, owners: ['hash-x', 'hash-o'] }, 1)
+    it('knows which player each owner was', () => {
+      store.save(
+        {
+          ...TWO,
+          owners: [
+            { token: 'hash-o', player: 'circle' },
+            { token: 'hash-x', player: 'cross' },
+          ],
+        },
+        1,
+      )
       expect(store.ownGames('hash-x').map(({ player }) => player)).toEqual(['cross'])
       expect(store.ownGames('hash-o').map(({ player }) => player)).toEqual(['circle'])
       expect(store.ownGames('hash-x')[0]?.game.id).toBe(WON.id)
       expect(store.ownGames('hash-nobody')).toEqual([])
     })
 
-    it('does not guess when the owners and the players do not line up', () => {
+    it('takes plain tokens, as a room queued them before bots, in the order of the players', () => {
+      store.save({ ...TWO, owners: ['hash-x', 'hash-o'] }, 1)
+      expect(store.ownGames('hash-x').map(({ player }) => player)).toEqual(['cross'])
+      expect(store.ownGames('hash-o').map(({ player }) => player)).toEqual(['circle'])
+    })
+
+    it('does not guess when plain tokens and the players do not line up', () => {
       store.save({ ...TWO, owners: ['hash-x'] }, 1)
       expect(store.ownGames('hash-x').map(({ player }) => player)).toEqual([null])
     })
 
     it('lists a game once for a browser that sat twice, as the first seat', () => {
-      store.save({ ...TWO, owners: ['hash-x', 'hash-x'] }, 1)
+      store.save(
+        {
+          ...TWO,
+          owners: [
+            { token: 'hash-x', player: 'cross' },
+            { token: 'hash-x', player: 'circle' },
+          ],
+        },
+        1,
+      )
       expect(store.ownGames('hash-x').map(({ player }) => player)).toEqual(['cross'])
+    })
+
+    describe('a game with a bot', () => {
+      const BOT = { level: 'hard', character: 'attacker' } as const
+      /** Anna (cross) and Bram (heart) against a bot (circle), which plays second. */
+      function withBot(id: string, result: NewGame['result']): NewGame {
+        return {
+          ...TWO,
+          id,
+          config: { ...TWO.config, players: ['cross', 'circle', 'heart'] },
+          players: [{ id: 'cross', name: 'Anna' }, { id: 'circle', ai: BOT }, { id: 'heart' }],
+          result,
+          owners: [
+            { token: 'hash-anna', player: 'cross' },
+            { token: 'hash-bram', player: 'heart' },
+          ],
+        }
+      }
+
+      it('reads the bot back as a bot, with its level and character', () => {
+        store.save(withBot('with-bot-with-bo', { kind: 'draw' }), 1)
+        expect(store.get('with-bot-with-bo')?.players[1]).toEqual({ id: 'circle', ai: BOT })
+        expect(store.list('hash-anna', 10).games[0]?.players[1]).toEqual({ id: 'circle', ai: BOT })
+        expect(store.all()[0]?.players[1]).toEqual({ id: 'circle', ai: BOT })
+      })
+
+      it('stores nothing about the bot in the players table', () => {
+        store.save(withBot('with-bot-with-bo', { kind: 'draw' }), 1)
+        const rows = database
+          .prepare('SELECT owner, player_id FROM players ORDER BY owner')
+          .all()
+          .map((row) => ({ ...row }))
+        expect(rows).toEqual([
+          { owner: 'hash-anna', player_id: 'cross' },
+          { owner: 'hash-bram', player_id: 'heart' },
+        ])
+      })
+
+      it('gives every person their result, as GET /api/stats/mine counts it', () => {
+        store.save(withBot('anna-wins-anna-w', { kind: 'won', winner: 'cross' }), 1)
+        store.save(withBot('bram-wins-bram-w', { kind: 'won', winner: 'heart' }), 2)
+        store.save(withBot('bot-wins-bot-win', { kind: 'won', winner: 'circle' }), 3)
+        store.save(withBot('nobody-wins-nobo', { kind: 'draw' }), 4)
+        const counted = { games: 4, unknown: 0, drawn: 1 }
+        expect(computeOwnStats(store.ownGames('hash-anna'))).toMatchObject({
+          ...counted,
+          won: 1,
+          lost: 2,
+          favourite: { shape: 'cross', games: 4 },
+        })
+        expect(computeOwnStats(store.ownGames('hash-bram'))).toMatchObject({
+          ...counted,
+          won: 1,
+          lost: 2,
+          favourite: { shape: 'heart', games: 4 },
+        })
+      })
+
+      it('never makes an owner of a bot', () => {
+        const game = withBot('with-bot-with-bo', { kind: 'draw' })
+        store.save({ ...game, owners: [{ token: 'hash-anna', player: 'circle' }] }, 1)
+        expect(store.ownGames('hash-anna').map(({ player }) => player)).toEqual([null])
+      })
     })
 
     it('gives the games oldest first and skips one that was damaged', () => {

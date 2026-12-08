@@ -10,6 +10,7 @@ import {
 } from '../shared/room.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
+import type { Owner } from './archive-store.ts'
 
 /**
  * The rules of a room, as functions on its state: who may sit, which shape each one has, whose move
@@ -304,10 +305,10 @@ export function isOver(room: RoomState): boolean {
 /** What a room hands over to be kept when a round ends: a game without the id and the time. */
 export type Finished = Omit<StoredGame, 'id' | 'finishedAt'> & {
   /**
-   * The tokens of everyone who sat at the game, in the order of `players`: how the server finds
-   * "your games" again, and which player each of them was.
+   * The token of everyone who sat at the game, with the player they were: how the server finds
+   * "your games" again, and whether they won. A bot has no token and is no owner.
    */
-  owners: string[]
+  owners: Owner[]
 }
 
 /** The finished round of a room as it is kept, or null when the round isn't over. */
@@ -325,7 +326,9 @@ export function finishedGame(room: RoomState): Finished | null {
       shape === undefined ? [] : [{ id: shape, ...(name === undefined ? {} : { name }) }],
     ),
     result: status.kind === 'won' ? { kind: 'won', winner: status.winner } : { kind: 'draw' },
-    owners: playingSeats(room).map((seat) => seat.token),
+    owners: playingSeats(room).flatMap(({ token, shape }) =>
+      shape === undefined ? [] : [{ token, player: shape }],
+    ),
   }
 }
 

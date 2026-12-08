@@ -23,6 +23,21 @@ function summary(n: number, overrides: Partial<GameSummary> = {}): GameSummary {
   }
 }
 
+const HARD = { level: 'hard', character: 'attacker' } as const
+const EASY = { level: 'easy', character: 'wild' } as const
+
+/** Anna and two bots: the heart before her, the star after her, which won. */
+const TWO_BOTS = summary(1, {
+  players: [
+    { id: 'heart', ai: HARD },
+    { id: 'cross', name: 'Anna' },
+    { id: 'star', ai: EASY },
+  ],
+  result: { kind: 'won', winner: 'star' },
+  width: 5,
+  height: 5,
+})
+
 function fakeApi(pages: Page[]): GamesApi & { listGames: ReturnType<typeof vi.fn> } {
   const listGames = vi.fn((_token: string, before?: string) => {
     const index = before === undefined ? 0 : Number(before)
@@ -109,6 +124,35 @@ describe('GamesPage', () => {
     expect(second).toHaveTextContent('Anna (kruis)')
   })
 
+  it('names a bot "Bot", and bots "Bot 1", "Bot 2" in the order of the players', async () => {
+    const oneBot = summary(2, {
+      players: [
+        { id: 'cross', name: 'Anna' },
+        { id: 'circle', ai: HARD },
+      ],
+      result: { kind: 'won', winner: 'circle' },
+    })
+    render(<GamesPage api={fakeApi([{ games: [oneBot, TWO_BOTS] }])} />)
+    const [first, second] = await screen.findAllByRole('link', { name: /2026/ })
+    expect(first).toHaveTextContent('Anna (kruis)')
+    expect(first).toHaveTextContent('Bot (cirkel) heeft gewonnen')
+    expect(second).toHaveTextContent('Bot 1 (hart)')
+    expect(second).toHaveTextContent('Bot 2 (ster) heeft gewonnen')
+  })
+
+  it('never calls a bot by a typed name', async () => {
+    const named = summary(1, {
+      players: [
+        { id: 'cross', name: 'Anna' },
+        { id: 'circle', name: 'Robbie', ai: HARD },
+      ],
+    })
+    render(<GamesPage api={fakeApi([{ games: [named] }])} />)
+    const [link] = await screen.findAllByRole('link', { name: /2026/ })
+    expect(link).toHaveTextContent('Bot (cirkel)')
+    expect(link).not.toHaveTextContent('Robbie')
+  })
+
   it('names the size of a field that is not the classic one', async () => {
     render(<GamesPage api={fakeApi([{ games: [summary(1, { width: 12, height: 10 })] }])} />)
     expect(await screen.findByText(/veld van 12 bij 10/)).toBeVisible()
@@ -178,6 +222,7 @@ describe.each([
     empty: 'You have not played an online game on this device yet.',
     own: 'Your statistics',
     result: 'Anna (cross) won',
+    bots: ['Bot 1 (heart)', 'Bot 2 (star) won'],
     draw: 'A draw',
     field: /field of 5 by 5/,
     failed: 'The games cannot be fetched just now. Please try again in a moment.',
@@ -192,6 +237,7 @@ describe.each([
     empty: 'Do hast op dit apparaat noch gjin spultsje online spile.',
     own: 'Dyn statistiken',
     result: 'Anna (krús) hat wûn',
+    bots: ['Bot 1 (hert)', 'Bot 2 (stjer) hat wûn'],
     draw: 'Lykspul',
     field: /fjild fan 5 by 5/,
     failed: 'De spultsjes binne no net op te heljen. Besykje it sa noch ris.',
@@ -230,6 +276,14 @@ describe.each([
     expect(second).toHaveTextContent(text.draw)
     expect(await screen.findByRole('region', { name: text.own })).toBeVisible()
     expect(screen.getByRole('button', { name: text.more })).toBeVisible()
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('names the bots of a game in the language', async () => {
+    setLanguage(language)
+    render(<GamesPage api={fakeApi([{ games: [TWO_BOTS] }])} />)
+    const [link] = await screen.findAllByRole('link', { name: /2026/ })
+    for (const bot of text.bots) expect(link).toHaveTextContent(bot)
     expect(dutchLeaks(language)).toEqual([])
   })
 

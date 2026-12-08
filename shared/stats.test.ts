@@ -23,6 +23,8 @@ function game(
     height?: number
     winLength?: number
     outline?: 'pyramid'
+    /** The players that are bots. */
+    bots?: readonly string[]
   } = {},
 ): StoredGame {
   const config = {
@@ -46,7 +48,11 @@ function game(
     ...(extra.startedAfter === undefined ? {} : { startedAt: finishedAt - extra.startedAfter }),
     config,
     moves,
-    players: players.map((player) => ({ id: player })),
+    players: players.map((player) =>
+      extra.bots?.includes(player)
+        ? { id: player, ai: { level: 'hard', character: 'wild' } }
+        : { id: player },
+    ),
     result: status.kind === 'won' ? { kind: 'won', winner: status.winner } : { kind: 'draw' },
   }
 }
@@ -356,6 +362,94 @@ describe('statistics', () => {
       wins: 2,
     })
     expect(run(computeStats([win('a', 1), lose('b', 2), win('c', 3)], NOW))?.wins).toBe(1)
+  })
+})
+
+describe('statistics of games with bots', () => {
+  const TOP: Cells = [
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [1, 1],
+    [2, 0],
+  ]
+  const SECOND_WINS: Cells = [
+    [1, 0],
+    [0, 0],
+    [2, 0],
+    [1, 1],
+    [0, 1],
+    [2, 2],
+  ]
+  const FULL_DRAW: Cells = [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [0, 1],
+    [1, 1],
+    [0, 2],
+    [2, 1],
+    [2, 2],
+    [1, 2],
+  ]
+  // The circle and the star are bots. The circle wins twice in a row, and quicker than anybody.
+  const BOT_GAMES = [
+    game('heart-draws', ['heart', 'star'], FULL_DRAW, at(17, 20), { bots: ['star'] }),
+    game('bot-wins', ['cross', 'circle'], SECOND_WINS, at(18, 9), {
+      bots: ['circle'],
+      startedAfter: 5_000,
+    }),
+    game('bot-wins-again', ['cross', 'circle'], SECOND_WINS, at(18, 9, 30), {
+      bots: ['circle'],
+      startedAfter: 5_000,
+    }),
+    game('cross-wins', ['cross', 'heart'], TOP, at(18, 10), { startedAfter: 60_000 }),
+    game('heart-wins', ['heart', 'star'], TOP, at(18, 11), {
+      bots: ['star'],
+      startedAfter: 30_000,
+    }),
+  ]
+  const stats = computeStats(BOT_GAMES, NOW)
+
+  it('are valid for what the schema allows', () => {
+    expect(statsSchema.parse(stats)).toEqual(stats)
+  })
+
+  it('count a game with bots in every total', () => {
+    expect(stats).toMatchObject({ games: 5, won: 4, drawn: 1 })
+    expect(stats.weeks.at(-1)).toMatchObject({ won: 4, drawn: 1 })
+    expect(stats.weekdays.reduce((sum, count) => sum + count, 0)).toBe(5)
+    expect(stats.hours.reduce((sum, count) => sum + count, 0)).toBe(5)
+    expect(stats.duration?.games).toBe(4)
+    expect(stats.moves?.games).toBe(5)
+    expect(stats.starter).toEqual({ won: 2, lost: 2, drawn: 1 })
+    expect(stats.kinds).toHaveLength(1)
+    expect(stats.kinds[0]).toMatchObject({ games: 5, won: 4, drawn: 1 })
+  })
+
+  it("leave a bot's shape, wins and runs out of everything that names a shape", () => {
+    expect(stats.shapes).toEqual([
+      { shape: 'cross', games: 3, won: 1, drawn: 0 },
+      { shape: 'heart', games: 3, won: 1, drawn: 1 },
+    ])
+    expect(stats.fun.favouritePair).toEqual({ shapes: ['cross', 'heart'], games: 1 })
+    expect(stats.fun.fastestWin).toEqual({ shape: 'heart', milliseconds: 30_000, moves: 5 })
+    expect(stats.fun.longestRun).toEqual({ shape: 'cross', wins: 1 })
+  })
+
+  it('count a bot game as lost for the person who played it', () => {
+    const run = (games: StoredGame[]) => computeStats(games, NOW).fun.longestRun
+    const [, botWins, botWinsAgain, crossWins] = BOT_GAMES as [
+      StoredGame,
+      StoredGame,
+      StoredGame,
+      StoredGame,
+    ]
+    // The cross won, lost to the bot, and won again: a run of one, never two.
+    const lostToBot = { ...botWins, finishedAt: at(18, 11) }
+    const later = { ...crossWins, id: 'cross-wins-again', finishedAt: at(18, 12) }
+    expect(run([crossWins, lostToBot, later])).toEqual({ shape: 'cross', wins: 1 })
+    expect(run([botWins, botWinsAgain])).toBeNull()
   })
 })
 
