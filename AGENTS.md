@@ -67,6 +67,7 @@ Node 24 and pnpm 12 (`corepack enable` or a global pnpm).
 - `pnpm storybook`: the style guide on http://localhost:6100, with the three looks and light or dark in the toolbar.
 - `pnpm build-storybook`: build the style guide into `storybook-static/` (CI does, and deploys it; it is not part of the game).
 - `pnpm icons`: make the app icon's files in `public/` again, from the shapes' paths (`scripts/icons.ts`).
+- `pnpm world-map`: make the world's countries, neighbours and map in `shared/world/` again, from the pinned Natural Earth release it downloads (`scripts/world-map.ts`).
 - `node scripts/bot-games.ts`: play games between computers with fixed seeds and print how many were won and drawn, per field, number of players and levels (`--games 20`, `--only 15x15`); the results are in `docs/architecture/computer.md`.
 
 Tests sit next to the code as `*.test.ts(x)`: in `src/` they run in jsdom, in `shared/` and `server/` in Node.
@@ -75,11 +76,12 @@ Tests sit next to the code as `*.test.ts(x)`: in `src/` they run in jsdom, in `s
 
 - `shared/game/`: the game engine and the computer player, pure TypeScript with no browser or Node APIs, for both the app and the server.
 - `shared/`: what the app and the server share: the engine, `protocol.ts` and `house-protocol.ts` (the WebSocket messages, zod), `room.ts`, `house.ts` and `bots.ts`.
+- `shared/world/`: the world mode's countries, neighbours and map, made by `scripts/world-map.ts`.
 - `src/`: the React app: board, shapes, lobby, replay, statistics, settings and info.
 - `server/`: the Worker (`index.ts`) and the rooms, houses and archive (Durable Objects); the server is authoritative.
 - `service-worker/`: the service worker's source and the build step that writes `sw.js`.
 - `e2e/`: the Playwright tests, which need the build and a browser.
-- `scripts/`: tools: the app icon's files (`icons.ts`), with its test, and the games between computers that measure them (`bot-games.ts`).
+- `scripts/`: tools: the app icon's files (`icons.ts`), with its test, the games between computers that measure them (`bot-games.ts`), and the world's map (`world-map.ts`).
 - `.storybook/`: the style guide's set-up; `src/**/*.stories.tsx` and `src/styleguide/` are its pages.
 - `.claude/`: Claude Code's shared settings, the dev servers and the whole commands the Reviewer may run (`reviewer-commands.json`), which count once they are on `main`.
 - `docs/`: the plan and decisions; `docs/architecture/` the facts per area; `docs/reference/` source material such as the drawn shapes.
@@ -89,6 +91,7 @@ Read the file for the area you work in before changing it:
 - [game-engine.md](docs/architecture/game-engine.md): the rules, `shared/`, players as shapes, the analysis of a game.
 - [server.md](docs/architecture/server.md): rooms, routes, messages, tokens, the archive.
 - [house.md](docs/architecture/house.md): the house, where the family meets: its server, messages and screen.
+- [world.md](docs/architecture/world.md): the world mode: the countries, their neighbours and levels, the map and how they are built.
 - [computer.md](docs/architecture/computer.md): the computer player: its levels, its characters and the game against it.
 - [stats.md](docs/architecture/stats.md): the statistics API and the page Statistieken.
 - [app.md](docs/architecture/app.md): screens, the router, scrolling between screens, the footer.
