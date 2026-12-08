@@ -121,11 +121,13 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * Runs for two reasons: a game the archive couldn't keep is tried again, and a room that nobody
-   * has touched for a day, or that everybody has left, is deleted. The room is kept for as long as
-   * a game is waiting for the archive, so that a game is never lost with the room.
+   * Runs for three reasons: a bot whose pause is over plays its move, a game the archive couldn't
+   * keep is tried again, and a room that nobody has touched for a day, or that everybody has left,
+   * is deleted. The room is kept for as long as a game is waiting for the archive, so that a game is
+   * never lost with the room.
    */
   override async alarm(): Promise<void> {
+    this.session().wake()
     await this.queue.flush()
     const standing = {
       queued: this.queue.size(),
@@ -144,13 +146,17 @@ export class Room extends DurableObject<Env> {
     this.schedule()
   }
 
-  /** The next alarm: soon when a game is waiting for the archive, else when the room expires. */
+  /**
+   * The next alarm, the earliest of three: when a bot plays, soon when a game is waiting for the
+   * archive, else when the room expires.
+   */
   private schedule(): void {
-    const at =
+    const later =
       this.queue.size() > 0
         ? Date.now() + RETRY_AFTER_MS
         : (this.ctx.storage.kv.get<number>(TOUCHED_KEY) ?? Date.now()) + EXPIRES_AFTER_MS
-    void this.ctx.storage.setAlarm(at)
+    const botAt = this.ctx.storage.kv.get<RoomState>(ROOM_KEY)?.botAt
+    void this.ctx.storage.setAlarm(botAt === undefined ? later : Math.min(botAt, later))
   }
 
   private async keepGames(): Promise<void> {
@@ -190,6 +196,7 @@ export class Room extends DurableObject<Env> {
         this.touch()
       },
       now: () => Date.now(),
+      random: () => Math.random(),
       remove: () => {
         this.ctx.storage.kv.put(REMOVE_KEY, true)
         void this.ctx.storage.setAlarm(Date.now())

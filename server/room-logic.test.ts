@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { stateMessageSchema } from '../shared/protocol.ts'
-import { OUTLINE_FIELDS, roomConfig } from '../shared/room.ts'
+import { CLASSIC_FIELD as CLASSIC_3, OUTLINE_FIELDS, roomConfig } from '../shared/room.ts'
 import {
+  addBot,
+  botToMove,
+  changeBot,
   choose,
   finishedGame,
   gameOf,
@@ -17,6 +20,8 @@ import {
   fieldOf,
   seatCountOf,
   startGame,
+  playBot,
+  removeBot,
 } from './room-logic.ts'
 import type { Change, RoomState } from './room-logic.ts'
 
@@ -886,5 +891,212 @@ describe('leaving after a round', () => {
     const stored = JSON.parse(JSON.stringify(playCells(twoPlayers(), xWins))) as RoomState
     expect(stored.seats.every((seat) => seat.left === undefined)).toBe(true)
     expect(rematch(stored, TOKEN_X).ok).toBe(true)
+  })
+})
+
+describe('bots in a room', () => {
+  const MAKER = 'm'.repeat(20)
+  const GUEST = 'g'.repeat(20)
+  const THIRD = 't'.repeat(20)
+  const big = { width: 15, height: 15, winLength: 5 }
+
+  /** A room of this many seats on 15 × 15, with its maker in it, who has the cross. */
+  function made(seats: number): RoomState {
+    return room(join(newRoom(big, seats), MAKER, 'Anna', 'cross'))
+  }
+
+  const fixed = () => 0.5
+
+  /** The game to its end: the bots play their own moves, a person the first empty cell. */
+  function playOut(start: RoomState): RoomState {
+    let current = start
+    for (;;) {
+      const game = gameOf(current)
+      if (game.kind !== 'game' || game.game.status.kind !== 'playing') return current
+      const bot = playBot(current, fixed)
+      if (bot) {
+        current = room(bot)
+        continue
+      }
+      const { next } = game.game.status
+      const { width, height } = game.game.config
+      const taken = new Set(game.game.moves.map(({ x, y }) => x + y * width))
+      const free = Array.from({ length: width * height }, (_, index) => index).find(
+        (index) => !taken.has(index),
+      )
+      const seat = current.seats.find((candidate) => candidate.shape === next)
+      const index = free ?? 0
+      current = room(
+        play(current, seat?.token ?? '', { x: index % width, y: Math.floor(index / width) }),
+      )
+    }
+  }
+
+  it('lets only the one who made the room put a bot on a free seat, before the game', () => {
+    const two = room(join(made(4), GUEST, undefined, 'circle'))
+    expect(addBot(two, GUEST, '3')).toEqual({ ok: false, error: 'not-host' })
+    expect(addBot(two, THIRD, '3')).toEqual({ ok: false, error: 'not-joined' })
+    const withBot = room(addBot(two, MAKER, '3'))
+    expect(withBot.seats.map(({ id }) => id)).toEqual(['X', 'O', '3'])
+
+    const started = room(startGame(withBot, MAKER))
+    expect(addBot(started, MAKER, '4')).toEqual({ ok: false, error: 'game-started' })
+    expect(changeBot(started, MAKER, '3', { level: 'hard' })).toEqual({
+      ok: false,
+      error: 'game-started',
+    })
+    expect(removeBot(started, MAKER, '3')).toEqual({ ok: false, error: 'game-started' })
+  })
+
+  it('gives the first bot Gemiddeld and Gewoon, a later one the level and character of the last', () => {
+    const first = room(addBot(made(6), MAKER, 'O'))
+    expect(first.seats[1]).toEqual({
+      id: 'O',
+      ai: { level: 'medium', character: 'balanced' },
+      shape: 'circle',
+    })
+    const changed = room(changeBot(first, MAKER, 'O', { level: 'hard', character: 'wild' }))
+    const second = room(addBot(changed, MAKER, '5'))
+    expect(second.seats.find(({ id }) => id === '5')).toEqual({
+      id: '5',
+      ai: { level: 'hard', character: 'wild' },
+      shape: 'square',
+    })
+  })
+
+  it('puts the bot on the seat that was asked for, and a person on the first free one', () => {
+    const withBot = room(addBot(made(4), MAKER, '3'))
+    const joined = room(join(withBot, GUEST, 'Bo'))
+    expect(joined.seats.map(({ id, token }) => [id, token])).toEqual([
+      ['X', MAKER],
+      ['O', GUEST],
+      ['3', undefined],
+    ])
+    const third = room(join(joined, THIRD, undefined))
+    expect(third.seats.map(({ id }) => id)).toEqual(['X', 'O', '3', '4'])
+  })
+
+  it('refuses a seat that somebody has just taken, and a seat the room does not have', () => {
+    const two = room(join(made(4), GUEST, undefined))
+    expect(addBot(two, MAKER, 'O')).toEqual({ ok: false, error: 'seat-taken' })
+    expect(addBot(two, MAKER, '5')).toEqual({ ok: false, error: 'invalid-message' })
+  })
+
+  it('refuses a fifth bot', () => {
+    let current = room(join(made(8), GUEST, undefined, 'circle'))
+    for (const seat of ['3', '4', '5', '6']) current = room(addBot(current, MAKER, seat))
+    expect(addBot(current, MAKER, '7')).toEqual({ ok: false, error: 'too-many-bots' })
+  })
+
+  it('keeps a seat free for a second person while there is none', () => {
+    const one = room(addBot(made(3), MAKER, 'O'))
+    expect(addBot(one, MAKER, '3')).toEqual({ ok: false, error: 'not-enough-players' })
+    expect(addBot(made(2), MAKER, 'O')).toEqual({ ok: false, error: 'not-enough-players' })
+    // With a second person, the bots may take every seat that is left.
+    const four = room(join(room(addBot(made(4), MAKER, '4')), GUEST, undefined))
+    expect(addBot(four, MAKER, '3').ok).toBe(true)
+  })
+
+  it('changes a bot, but not to the shape somebody else has, and takes it off again', () => {
+    const withBot = room(addBot(made(3), MAKER, '3'))
+    expect(changeBot(withBot, MAKER, '3', { shape: 'cross' })).toEqual({
+      ok: false,
+      error: 'shape-taken',
+    })
+    expect(changeBot(withBot, MAKER, 'O', { level: 'easy' })).toEqual({
+      ok: false,
+      error: 'invalid-message',
+    })
+    const changed = room(changeBot(withBot, MAKER, '3', { shape: 'heart', character: 'defender' }))
+    expect(changed.seats[1]).toEqual({
+      id: '3',
+      ai: { level: 'medium', character: 'defender' },
+      shape: 'heart',
+    })
+    const removed = room(removeBot(changed, MAKER, '3'))
+    expect(removed.seats.map(({ id }) => id)).toEqual(['X'])
+    expect(removeBot(removed, MAKER, '3')).toEqual({ ok: false, error: 'invalid-message' })
+  })
+
+  it('moves the bot to the next free shape when a person chooses its shape', () => {
+    const withBot = room(addBot(made(4), MAKER, '3'))
+    const joined = room(join(withBot, GUEST, undefined))
+    const chosen = room(choose(joined, GUEST, 'circle'))
+    expect(chosen.seats.map(({ shape }) => shape)).toEqual(['cross', 'circle', 'square'])
+    // A shape a person has stays theirs.
+    expect(choose(chosen, MAKER, 'circle')).toEqual({ ok: false, error: 'shape-taken' })
+  })
+
+  it('counts the bots when the game starts, and needs two people besides them', () => {
+    const alone = room(addBot(made(4), MAKER, 'O'))
+    expect(startGame(alone, MAKER)).toEqual({ ok: false, error: 'not-enough-players' })
+    const two = room(join(alone, GUEST, undefined, 'heart'))
+    const started = room(startGame(two, MAKER))
+    const game = gameOf(started)
+    expect(game.kind === 'game' && game.game.config.players).toEqual(['cross', 'circle', 'heart'])
+  })
+
+  it('starts by itself when every seat is a bot or a person who has chosen', () => {
+    const withBot = room(addBot(made(3), MAKER, '3'))
+    const joined = room(join(withBot, GUEST, undefined))
+    expect(gameOf(joined).kind).toBe('choosing')
+    expect(gameOf(room(choose(joined, GUEST, 'heart'))).kind).toBe('game')
+  })
+
+  it("plays the bot's move with the engine, only on its turn, as a move of the game", () => {
+    const withBot = room(addBot(made(3), MAKER, '3'))
+    const playing = room(choose(room(join(withBot, GUEST, undefined)), GUEST, 'heart'))
+    expect(botToMove(playing)).toBeNull()
+    expect(playBot(playing, fixed)).toBeNull()
+    const afterPeople = playCells(playing, [
+      [7, 7],
+      [7, 8],
+    ])
+    expect(botToMove(afterPeople)?.id).toBe('3')
+    const played = room(playBot(afterPeople, fixed) ?? { ok: false, error: 'not-your-turn' })
+    expect(played.moves).toHaveLength(3)
+    expect(played.moves[2]?.player).toBe('circle')
+    expect(botToMove(played)).toBeNull()
+    // A person can't play the bot's turn.
+    expect(play(afterPeople, MAKER, { x: 0, y: 0 })).toEqual({ ok: false, error: 'not-your-turn' })
+  })
+
+  it('shows a bot to everybody with its level and character, never as away and without a token', () => {
+    const withBot = room(addBot(made(3), MAKER, '3'))
+    const state = stateFor(withBot, MAKER, 'BCDF', new Set([MAKER]))
+    expect(stateMessageSchema.parse(state).players).toEqual([
+      { id: 'X', name: 'Anna', shape: 'cross', connected: true },
+      { id: '3', ai: { level: 'medium', character: 'balanced' }, shape: 'circle', connected: true },
+    ])
+  })
+
+  it('keeps a finished game with the bot as a player with ai, and no owner for it', () => {
+    const small = room(join(newRoom(CLASSIC_3, 3), MAKER, undefined, 'cross'))
+    const withBot = room(
+      changeBot(room(addBot(small, MAKER, '3')), MAKER, '3', { character: 'wild' }),
+    )
+    const current = playOut(room(choose(room(join(withBot, GUEST, undefined)), GUEST, 'heart')))
+    const finished = finishedGame(current)
+    // On nine cells a bot plays even-handed, whatever was chosen, and is kept so.
+    expect(finished?.players).toEqual([
+      { id: 'cross' },
+      { id: 'heart' },
+      { id: 'circle', ai: { level: 'medium', character: 'balanced' } },
+    ])
+    expect(finished?.owners).toEqual([
+      { token: MAKER, player: 'cross' },
+      { token: GUEST, player: 'heart' },
+    ])
+  })
+
+  it('needs two people for a rematch: bots do not count', () => {
+    const withBot = room(addBot(made(3), MAKER, '3'))
+    const playing = room(choose(room(join(withBot, GUEST, undefined)), GUEST, 'heart'))
+    expect(presentCount(playing)).toBe(2)
+    const current = playOut(playing)
+    const left = room(leave(current, GUEST))
+    expect(presentCount(left)).toBe(1)
+    expect(rematch(left, MAKER)).toEqual({ ok: false, error: 'room-over' })
+    expect(rematch(current, MAKER).ok).toBe(true)
   })
 })

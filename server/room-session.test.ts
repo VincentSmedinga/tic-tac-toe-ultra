@@ -25,6 +25,8 @@ class FakeHost implements Host {
   removed = 0
   /** The clock of the room: a test sets it, and moves it on. */
   time = 1_000
+  /** What `random` gives: the middle, so that a pause is as long as its middle. */
+  chance = 0.5
   readonly archived: { id: string; game: Finished }[] = []
   readonly reports: RoomReport[] = []
   private ids = 0
@@ -58,6 +60,9 @@ class FakeHost implements Host {
   }
   now() {
     return this.time
+  }
+  random() {
+    return this.chance
   }
   remove() {
     this.removed++
@@ -824,5 +829,180 @@ describe('a room made by a house', () => {
     for (const [id, x, y] of WIN) say(session, id, { type: 'move', x, y })
     say(session, 'a', { type: 'rematch' })
     expect(host.reports).toEqual([])
+  })
+})
+
+describe('bots in a room', () => {
+  const BIG = { width: 15, height: 15, winLength: 5 }
+  // With the chance in the middle: the first bot after a person waits 0.9 + 0.2 seconds on a big
+  // field, a bot after a bot 0.5 + 0.1.
+  const FIRST_PAUSE = 1100
+  const NEXT_PAUSE = 600
+
+  /**
+   * A room of four seats on 15 × 15: "a" (Anna, the cross) made it and put a bot on seat 3 and,
+   * with `two`, on seat 4; "b" (the heart) took seat O. The game is on, and Anna starts.
+   */
+  function withBots(two = true) {
+    const host = new FakeHost()
+    host.room = newRoom(BIG, two ? 4 : 3)
+    const session = new RoomSession(host)
+    host.connect('a')
+    host.connect('b')
+    say(session, 'a', { type: 'join', token: TOKEN_X, name: 'Anna', shape: 'cross' })
+    say(session, 'a', { type: 'add-bot', seat: '3' })
+    if (two) say(session, 'a', { type: 'add-bot', seat: '4' })
+    say(session, 'b', { type: 'join', token: TOKEN_O, shape: 'heart' })
+    return { host, session }
+  }
+
+  const botAt = (host: FakeHost) => host.room?.botAt
+
+  it('adds a bot for the one who made the room, and tells everybody', () => {
+    const { host } = withBots()
+    const state = host.lastState('b')
+    expect(state.players.map(({ id, ai, shape }) => ({ id, ai, shape }))).toEqual([
+      { id: 'X', ai: undefined, shape: 'cross' },
+      { id: 'O', ai: undefined, shape: 'heart' },
+      { id: '3', ai: { level: 'medium', character: 'balanced' }, shape: 'circle' },
+      { id: '4', ai: { level: 'medium', character: 'balanced' }, shape: 'square' },
+    ])
+    expect(state.config?.players).toEqual(['cross', 'heart', 'circle', 'square'])
+  })
+
+  it('tells only the maker when the seat was just taken, and changes nothing', () => {
+    const host = new FakeHost()
+    host.room = newRoom(BIG, 3)
+    const session = new RoomSession(host)
+    host.connect('a')
+    host.connect('b')
+    say(session, 'a', { type: 'join', token: TOKEN_X })
+    say(session, 'b', { type: 'join', token: TOKEN_O })
+    host.sent.length = 0
+    say(session, 'a', { type: 'add-bot', seat: 'O' })
+    expect(host.received('a')).toEqual([{ type: 'error', error: 'seat-taken' }])
+    expect(host.received('b')).toEqual([])
+    say(session, 'b', { type: 'add-bot', seat: '3' })
+    expect(host.received('b')).toEqual([{ type: 'error', error: 'not-host' }])
+  })
+
+  it("plays a bot's move once its pause is over, not before", () => {
+    const { host, session } = withBots(false)
+    say(session, 'a', { type: 'move', x: 7, y: 7 })
+    expect(botAt(host)).toBeUndefined()
+    say(session, 'b', { type: 'move', x: 0, y: 0 })
+    expect(botAt(host)).toBe(host.time + FIRST_PAUSE)
+
+    host.time += FIRST_PAUSE - 1
+    session.wake()
+    expect(host.room?.moves).toHaveLength(2)
+
+    host.time += 1
+    host.sent.length = 0
+    session.wake()
+    expect(host.room?.moves).toHaveLength(3)
+    expect(host.room?.moves[2]?.player).toBe('circle')
+    expect(botAt(host)).toBeUndefined()
+    // Everybody sees it, and it is Anna's turn again.
+    expect(host.lastState('a').moves).toHaveLength(3)
+    expect(host.lastState('b').moves).toHaveLength(3)
+  })
+
+  it('lets two bots in a row each wait: the second one less long', () => {
+    const { host, session } = withBots()
+    say(session, 'a', { type: 'move', x: 7, y: 7 })
+    say(session, 'b', { type: 'move', x: 0, y: 0 })
+    const first = host.time + FIRST_PAUSE
+    expect(botAt(host)).toBe(first)
+    host.time = first
+    session.wake()
+    expect(host.room?.moves.at(-1)?.player).toBe('circle')
+    expect(botAt(host)).toBe(first + NEXT_PAUSE)
+    host.time = first + NEXT_PAUSE
+    session.wake()
+    expect(host.room?.moves.at(-1)?.player).toBe('square')
+    expect(botAt(host)).toBeUndefined()
+  })
+
+  it('plays the move when a room that slept wakes up, with nobody connected', () => {
+    const { host, session } = withBots(false)
+    say(session, 'a', { type: 'move', x: 7, y: 7 })
+    say(session, 'b', { type: 'move', x: 0, y: 0 })
+    host.drop('a')
+    host.drop('b')
+    // A new session on the stored room, as after the Durable Object was evicted, much later.
+    host.time += 60_000
+    new RoomSession(host).wake()
+    expect(host.room?.moves).toHaveLength(3)
+  })
+
+  it('keeps the time of the bot when somebody comes back meanwhile', () => {
+    const { host, session } = withBots(false)
+    say(session, 'a', { type: 'move', x: 7, y: 7 })
+    say(session, 'b', { type: 'move', x: 0, y: 0 })
+    const at = botAt(host)
+    host.time += 500
+    host.connect('c')
+    say(session, 'c', { type: 'join', token: TOKEN_O })
+    expect(botAt(host)).toBe(at)
+  })
+
+  it('waits at the turn of a person who is away, and plays the turns of a bot', () => {
+    const { host, session } = withBots(false)
+    say(session, 'a', { type: 'move', x: 7, y: 7 })
+    host.drop('b')
+    session.closed()
+    // Anna's turn is over, the heart is away: nothing plays for it.
+    expect(botAt(host)).toBeUndefined()
+    host.time += 60_000
+    session.wake()
+    expect(host.room?.moves).toHaveLength(1)
+    const state = host.lastState('a')
+    expect(state.players.find(({ id }) => id === '3')?.connected).toBe(true)
+  })
+
+  it('keeps the game a bot finishes, with the bot as a player', () => {
+    const { host, session } = withBots(false)
+    // Anna and the heart play far apart, so that the bot can't block both; play until it's over.
+    for (let turn = 0; turn < 200 && host.archived.length === 0; turn++) {
+      const room = host.room
+      const next = room?.moves.length ?? 0
+      const player = (room?.moves.length ?? 0) % 3
+      if (player === 2) {
+        host.time = botAt(host) ?? host.time
+        session.wake()
+        continue
+      }
+      // The person's own row, one cell on per turn, then on to an empty cell.
+      const taken = new Set(room?.moves.map(({ x, y }) => `${x.toString()},${y.toString()}`))
+      let cell = { x: 0, y: player * 7 }
+      for (let index = 0; index < 225; index++) {
+        const candidate = { x: (index + next) % 15, y: (player * 7 + Math.floor(index / 15)) % 15 }
+        if (!taken.has(`${candidate.x.toString()},${candidate.y.toString()}`)) {
+          cell = candidate
+          break
+        }
+      }
+      say(session, player === 0 ? 'a' : 'b', { type: 'move', ...cell })
+    }
+    expect(host.archived).toHaveLength(1)
+    const [kept] = host.archived
+    expect(kept?.game.players).toEqual([
+      { id: 'cross', name: 'Anna' },
+      { id: 'heart' },
+      { id: 'circle', ai: { level: 'medium', character: 'balanced' } },
+    ])
+    expect(kept?.game.owners.map(({ player }) => player)).toEqual(['cross', 'heart'])
+  })
+
+  it('gives a bot that starts a rematch its pause', () => {
+    const { host, session } = withBots(false)
+    // A damaged room gets going again with a rematch; in round 1 the heart starts, in round 2 the bot.
+    if (host.room) host.room = { ...host.room, moves: [{ player: 'nobody', x: 0, y: 0 }] }
+    say(session, 'a', { type: 'rematch' })
+    if (host.room) host.room = { ...host.room, moves: [{ player: 'nobody', x: 0, y: 0 }] }
+    say(session, 'a', { type: 'rematch' })
+    expect(host.room?.round).toBe(2)
+    expect(botAt(host)).toBe(host.time + FIRST_PAUSE)
   })
 })

@@ -75,6 +75,22 @@ describe('a message from a player', () => {
     expect(parse({ type: 'rematch' })).toEqual({ type: 'rematch' })
   })
 
+  it('can add, change and take off a bot on a seat the room could have', () => {
+    expect(parse({ type: 'add-bot', seat: '3' })).toEqual({ type: 'add-bot', seat: '3' })
+    expect(parse({ type: 'remove-bot', seat: 'O' })).toEqual({ type: 'remove-bot', seat: 'O' })
+    expect(parse({ type: 'change-bot', seat: '12', level: 'hard', shape: 'star' })).toEqual({
+      type: 'change-bot',
+      seat: '12',
+      level: 'hard',
+      shape: 'star',
+    })
+    expect(parse({ type: 'add-bot', seat: '13' })).toBeNull()
+    expect(parse({ type: 'add-bot', seat: '2' })).toBeNull()
+    expect(parse({ type: 'add-bot' })).toBeNull()
+    expect(parse({ type: 'change-bot', seat: '3', level: 'genius' })).toBeNull()
+    expect(parse({ type: 'change-bot', seat: '3', character: 'sneaky' })).toBeNull()
+  })
+
   it('refuses everything else: unknown types, not JSON, not text, too long', () => {
     expect(parse({ type: 'hello' })).toBeNull()
     expect(parse(['move'])).toBeNull()

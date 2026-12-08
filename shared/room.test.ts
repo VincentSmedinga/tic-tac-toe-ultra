@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FIELD_PRESETS, maxPlayers, OUTLINE_FIELDS, PLAYER_LIMITS } from './room.ts'
+import { FIELD_PRESETS, maxPlayers, OUTLINE_FIELDS, PLAYER_LIMITS, seatId, seatIndex } from './room.ts'
 
 describe('the most players a field takes', () => {
   it('is the number of rows of its winning length that its cells make', () => {
@@ -26,5 +26,13 @@ describe('the most players a field takes', () => {
     for (let side = 3; side <= 19; side += 2) {
       expect(maxPlayers({ width: side, height: 3, winLength: side })).toBeGreaterThanOrEqual(2)
     }
+  })
+})
+
+describe('the seats of a room', () => {
+  it('are found back from their names', () => {
+    for (let index = 0; index < PLAYER_LIMITS.max; index++) expect(seatIndex(seatId(index))).toBe(index)
+    expect(seatIndex('2')).toBeNaN()
+    expect(seatIndex('Y')).toBeNaN()
   })
 })

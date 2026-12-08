@@ -17,6 +17,13 @@ export function seatId(index: number): string {
   return index === 0 ? 'X' : index === 1 ? 'O' : (index + 1).toString()
 }
 
+/** Where a seat is, counted from 0: the other way round from `seatId`; NaN for no seat. */
+export function seatIndex(id: string): number {
+  if (id === 'X') return 0
+  if (id === 'O') return 1
+  return /^\d+$/.test(id) && Number(id) >= 3 ? Number(id) - 1 : Number.NaN
+}
+
 export function isValidPlayerCount(count: number): boolean {
   return Number.isInteger(count) && count >= PLAYER_LIMITS.min && count <= PLAYER_LIMITS.max
 }

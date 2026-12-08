@@ -1,15 +1,23 @@
+import { botPause } from '../shared/bots.ts'
 import { parseClientMessage } from '../shared/protocol.ts'
 import type { ErrorCode, ServerMessage } from '../shared/protocol.ts'
 import {
+  addBot,
+  botToMove,
+  changeBot,
   choose,
+  fieldOf,
   finishedGame,
+  isBot,
   isOver,
   join,
   leave,
   play,
+  playBot,
   playingTokens,
   presentCount,
   rematch,
+  removeBot,
   startGame,
   stateFor,
 } from './room-logic.ts'
@@ -40,6 +48,8 @@ export interface Host {
   touch(): void
   /** The time now, in milliseconds since 1970. */
   now(): number
+  /** A number in [0, 1): the chance in a bot's move and in its pause. */
+  random(): number
   /** A fresh, unguessable id for a game that is about to be kept. */
   newGameId(): string
   /**
@@ -102,7 +112,7 @@ export class RoomSession {
           this.host.close(socket.id, CLOSE_REPLACED, 'replaced')
         }
       }
-      this.commit(change.room)
+      this.commit(change.room, room)
       return
     }
 
@@ -131,32 +141,73 @@ export class RoomSession {
       case 'rematch':
         change = rematch(room, token)
         break
+      case 'add-bot':
+        change = addBot(room, token, message.seat)
+        break
+      case 'change-bot':
+        change = changeBot(room, token, message.seat, message)
+        break
+      case 'remove-bot':
+        change = removeBot(room, token, message.seat)
+        break
     }
     if (!change.ok) {
       this.error(socketId, change.error)
       return
     }
-    // The first move of a round says when the game started, which is what its duration is from.
-    const played =
-      message.type === 'move' && room.moves.length === 0 && change.room.moves.length === 1
-        ? { ...change.room, startedAt: this.host.now() }
-        : change.room
-    // The move that ends a round keeps the game, right then and only once, however many players are
-    // still connected: a player who has left or lost the connection by now doesn't matter.
-    const finished = !isOver(room) ? finishedGame(played) : null
-    if (finished) {
-      const gameId = this.host.newGameId()
-      this.host.archive(gameId, finished)
-      this.commit({ ...played, gameId })
-      if (played.house !== undefined) {
-        const winner = finished.result.kind === 'won' ? finished.result.winner : null
-        this.host.report({ kind: 'over', round: played.round, winner })
-      }
+    if (message.type === 'move') {
+      this.played(room, change.room)
       return
     }
-    this.commit(played)
-    if (message.type === 'rematch' && played.house !== undefined) {
-      this.host.report({ kind: 'started', round: played.round, playing: playingTokens(played) })
+    this.commit(change.room, room)
+    if (message.type === 'rematch' && change.room.house !== undefined) {
+      this.host.report({
+        kind: 'started',
+        round: change.room.round,
+        playing: playingTokens(change.room),
+      })
+    }
+  }
+
+  /**
+   * The room's alarm has gone off: when the pause of the bot whose turn it is is over, the bot
+   * plays, through the same rule as a person. A room that slept meanwhile plays it now.
+   */
+  wake(): void {
+    const room = this.host.load()
+    if (room?.botAt === undefined || room.botAt > this.host.now()) return
+    const change = playBot(room, () => this.host.random())
+    if (change?.ok !== true) {
+      // Not a bot's turn any more: nothing to wait for.
+      const { botAt: _, ...waiting } = room
+      this.commit(waiting, room)
+      return
+    }
+    this.played(room, change.room)
+  }
+
+  /**
+   * A move was played, by a person or a bot. The move that ends a round keeps the game, right then
+   * and only once, however many players are still connected: a player who has left or lost the
+   * connection by now doesn't matter.
+   */
+  private played(before: RoomState, after: RoomState): void {
+    // The first move of a round says when the game started, which is what its duration is from.
+    const played =
+      before.moves.length === 0 && after.moves.length === 1
+        ? { ...after, startedAt: this.host.now() }
+        : after
+    const finished = !isOver(before) ? finishedGame(played) : null
+    if (!finished) {
+      this.commit(played, before)
+      return
+    }
+    const gameId = this.host.newGameId()
+    this.host.archive(gameId, finished)
+    this.commit({ ...played, gameId }, before)
+    if (played.house !== undefined) {
+      const winner = finished.result.kind === 'won' ? finished.result.winner : null
+      this.host.report({ kind: 'over', round: played.round, winner })
     }
   }
 
@@ -171,7 +222,7 @@ export class RoomSession {
       this.error(socketId, change.error)
       return
     }
-    this.commit(change.room)
+    this.commit(change.room, room)
     for (const socket of this.host.sockets()) {
       if (socket.token === token) this.host.close(socket.id, CLOSE_LEFT, 'left')
     }
@@ -184,7 +235,7 @@ export class RoomSession {
     const room = this.host.load()
     // A rematch may have started in the meantime: then the id belongs to a round that is over.
     if (room?.gameId !== gameId || room.archived === true) return
-    this.commit({ ...room, archived: true })
+    this.commit({ ...room, archived: true }, room)
   }
 
   /** A socket went away: whoever is left sees that their opponent is no longer connected. */
@@ -193,10 +244,33 @@ export class RoomSession {
     if (room) this.broadcast(room)
   }
 
-  private commit(room: RoomState): void {
+  /** Saves the room as it is after a change of `before`, and tells everybody. */
+  private commit(after: RoomState, before: RoomState): void {
+    const room = this.withBotTurn(after, before)
     this.host.save(room)
     this.host.touch()
     this.broadcast(room)
+  }
+
+  /**
+   * When it is a bot's turn, when it plays (`botAt`, which the host keeps with its alarm): the first
+   * bot after a person after a pause of 0.6 to 1.3 seconds, a bot after a bot 0.5 to 0.7 seconds,
+   * as on one screen. A change that doesn't change whose turn it is (somebody who comes back, the
+   * archive's answer) keeps the time it had.
+   */
+  private withBotTurn(after: RoomState, before: RoomState): RoomState {
+    const { botAt: _, ...room } = after
+    const bot = botToMove(room)
+    if (!bot) return room
+    const same =
+      before.round === room.round &&
+      before.moves.length === room.moves.length &&
+      botToMove(before)?.id === bot.id
+    if (same && before.botAt !== undefined) return { ...room, botAt: before.botAt }
+    const last = room.moves.at(-1)
+    const afterBot = room.seats.some((seat) => isBot(seat) && seat.shape === last?.player)
+    const pause = botPause(fieldOf(room), afterBot, this.host.random())
+    return { ...room, botAt: this.host.now() + pause }
   }
 
   private broadcast(room: RoomState): void {

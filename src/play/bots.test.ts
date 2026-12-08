@@ -5,13 +5,12 @@ import {
   botRoom,
   changeBot,
   FIRST_CHOICE,
-  MAX_BOTS,
   removeBot,
   takeShape,
   turnOrder,
 } from './bots.ts'
+import { MAX_BOTS } from '../../shared/bots.ts'
 import type { BotsChoice } from './bots.ts'
-import { botPause, thinkingPause } from './computer.ts'
 
 const BIG = { width: 15, height: 15, winLength: 5 }
 const big: BotsChoice = { ...FIRST_CHOICE, field: BIG }
@@ -72,23 +71,5 @@ describe('the bots on one screen', () => {
       fieldMax: 3,
       tooMany: true,
     })
-  })
-})
-
-describe('the pause of a bot', () => {
-  const config = { width: 3, height: 3, winLength: 3, players: ['cross', 'circle'] }
-
-  it('is shorter on nine cells than on a bigger field, and never twice the same', () => {
-    const bigger = { ...config, width: 7, height: 7 }
-    expect(thinkingPause(config, 0)).toBe(600)
-    expect(thinkingPause(config, 1)).toBe(1000)
-    expect(thinkingPause(bigger, 0)).toBe(900)
-    expect(thinkingPause(bigger, 1)).toBe(1300)
-  })
-
-  it('is that of before for the first bot after you, and 0.5 to 0.7 seconds after a bot', () => {
-    expect(botPause(config, false, 0.5)).toBe(thinkingPause(config, 0.5))
-    expect(botPause(config, true, 0)).toBe(500)
-    expect(botPause(config, true, 1)).toBe(700)
   })
 })
