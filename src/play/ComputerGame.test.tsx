@@ -5,7 +5,7 @@ import type { Cell } from '../../shared/game/index.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import { ComputerGame } from './ComputerGame.tsx'
-import { botPause } from './computer.ts'
+import { botPause } from '../../shared/bots.ts'
 import type { Thinker } from './think.ts'
 import { thinkOffThread } from './think.ts'
 

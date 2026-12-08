@@ -11,8 +11,9 @@ import { Board } from '../play/Board.tsx'
 import { fieldLabel } from '../play/field.ts'
 import { usePlayMode } from '../play/playMode.ts'
 import { PlayModeButton } from '../play/PlayModeButton.tsx'
-import { usePlayerNames, shapeOf } from '../play/players.ts'
-import type { PlayerNames } from '../play/players.ts'
+import { opponentLabel } from '../play/computer.ts'
+import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
+import type { KeptPlayer, PlayerNames } from '../play/players.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import type { StartedState } from './started.ts'
@@ -30,9 +31,29 @@ interface OnlineGameProps {
   connected?: boolean
 }
 
-/** The name a player goes by: the one they typed, or their shape ("Kruis"). `shape` is the player of the game. */
-function displayName(state: StateMessage, { nameOf }: PlayerNames, shape: string): string {
-  return state.players.find((player) => player.shape === shape)?.name ?? nameOf(shape)
+/**
+ * The name a player goes by: the one they typed, "Bot 2" for a bot, or their shape ("Kruis").
+ * `shape` is the player of the game.
+ */
+function displayName(t: Text, state: StateMessage, { nameOf }: PlayerNames, shape: string): string {
+  return roomNames(t, state).get(shape) ?? nameOf(shape)
+}
+
+/** The players of the room by shape, with their typed names and bots, as a kept game has them. */
+function roomPlayers(state: StateMessage): KeptPlayer[] {
+  return state.players.flatMap(({ shape, name, ai }) =>
+    shape === undefined ? [] : [{ id: shape, name, ai }],
+  )
+}
+
+/** What the players of the room are called besides their shape: "Anna", "Bot 2", in seat order. */
+function roomNames(t: Text, state: StateMessage): Map<string, string> {
+  return keptNames(t, roomPlayers(state))
+}
+
+/** Whether this shape is a bot's. */
+function isBotShape(state: StateMessage, shape: string): boolean {
+  return state.players.some((player) => player.shape === shape && player.ai !== undefined)
 }
 
 /** The shape of the player who reads this. */
@@ -47,13 +68,14 @@ function statusText(t: Text, names: PlayerNames, state: StateMessage, game: Game
   if (status.kind === 'won') {
     return status.winner === myShapeOf(state)
       ? t('status.youWon')
-      : t('status.won', { name: displayName(state, names, status.winner) })
+      : t('status.won', { name: displayName(t, state, names, status.winner) })
   }
   const starts = game.moveCount === 0
   if (status.next === myShapeOf(state)) return t(starts ? 'status.youStart' : 'status.yourTurn')
-  return t(starts ? 'status.starts' : 'status.turn', {
-    name: displayName(state, names, status.next),
-  })
+  const name = displayName(t, state, names, status.next)
+  // A bot's turn is the room thinking for it, as on the screen against bots.
+  if (isBotShape(state, status.next)) return t('computer.thinking', { name })
+  return t(starts ? 'status.starts' : 'status.turn', { name })
 }
 
 /** The game of a room: both players, whose turn it is, the board, and a rematch at the end. */
@@ -101,9 +123,7 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
         <Replay
           config={state.config}
           moves={state.moves}
-          players={state.players.flatMap(({ shape, name }) =>
-            shape === undefined ? [] : [{ id: shape, name }],
-          )}
+          players={roomPlayers(state)}
           startAtSummary={replay?.summary === true}
           onClose={() => {
             setReplay(null)
@@ -113,12 +133,29 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
     )
   }
   const myTurn = game.status.kind === 'playing' && game.status.next === myShapeOf(state)
+  // A bot is never away: the room plays it.
   const away = state.players.filter(
-    (player) => player.id !== state.you && !player.connected && player.left !== true,
+    (player) =>
+      player.id !== state.you &&
+      !player.connected &&
+      player.left !== true &&
+      player.ai === undefined,
   )
   const gone = state.players.filter((player) => player.left === true)
-  // Fewer than two left: nobody to play with, so the room is over (the server refuses a rematch).
-  const roomOver = state.players.filter((player) => player.left !== true).length < 2
+  // Fewer than two people left: nobody to play with, so the room is over (the server refuses a
+  // rematch); bots don't count.
+  const roomOver =
+    state.players.filter((player) => player.left !== true && player.ai === undefined).length < 2
+  const botLabels = state.players.flatMap(({ shape, ai }) =>
+    shape === undefined || ai === undefined || !state.config.players.includes(shape)
+      ? []
+      : [
+          {
+            shape,
+            label: opponentLabel(t, displayName(t, state, names, shape), ai, state.field),
+          },
+        ],
+  )
   const leaving = leavingRound === state.round
 
   const toPlay = game.status.kind === 'playing' ? game.status.next : undefined
@@ -147,8 +184,8 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
                 <ShapeIcon shape={player.shape} size={28} decorative />
                 <span>
                   {player.id === state.you
-                    ? t('player.youShort', { name: displayName(state, names, player.shape) })
-                    : displayName(state, names, player.shape)}
+                    ? t('player.youShort', { name: displayName(t, state, names, player.shape) })
+                    : displayName(t, state, names, player.shape)}
                 </span>
               </div>
             ),
@@ -158,7 +195,7 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
         {away.length > 0 && (
           <p className="message" role="status">
             {t('online.away', {
-              names: list(away.map((player) => displayName(state, names, player.shape ?? ''))),
+              names: list(away.map((player) => displayName(t, state, names, player.shape ?? ''))),
               count: away.length,
             })}
           </p>
@@ -167,7 +204,7 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
         {gone.length > 0 && (
           <p className="message" role="status">
             {t('online.left', {
-              names: list(gone.map((player) => displayName(state, names, player.shape ?? ''))),
+              names: list(gone.map((player) => displayName(t, state, names, player.shape ?? ''))),
               count: gone.length,
             })}
           </p>
@@ -185,6 +222,11 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
         </p>
 
         <p className="field-label">{fieldLabel(t, state.field)}</p>
+        {botLabels.map(({ shape, label }) => (
+          <p key={shape} className="field-label">
+            {label}
+          </p>
+        ))}
         <PlayModeButton on={modeOn} toggle={toggleMode} attachTrigger={attachTrigger} />
       </div>
 

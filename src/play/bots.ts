@@ -1,14 +1,8 @@
+import { firstFreeShape, MAX_BOTS } from '../../shared/bots.ts'
 import type { BotCharacter, BotLevel } from '../../shared/game/index.ts'
 import { CLASSIC_FIELD, maxPlayers } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
-import { SHAPES } from '../shapes/shapes.ts'
 import type { ShapeId } from '../shapes/shapes.ts'
-
-/**
- * The most bots on one screen. More would mostly draw: five bots or more rarely win, even on the
- * biggest field (docs/plan.md, Against the computer; docs/architecture/computer.md).
- */
-export const MAX_BOTS = 4
 
 /** One bot in the list of "Tegen een bot": its shape and how it plays. */
 export interface BotSeat {
@@ -37,20 +31,13 @@ export const FIRST_CHOICE: BotsChoice = {
   bots: [{ id: 1, shape: 'circle', level: 'medium', character: 'balanced' }],
 }
 
-/** The first shape in the order of `SHAPES` that nobody has. */
-function firstFree(taken: ReadonlySet<ShapeId>): ShapeId {
-  const free = SHAPES.find(({ id }) => !taken.has(id))
-  if (free === undefined) throw new RangeError('there is no free shape')
-  return free.id
-}
-
 /** A bot more at the end, folded: as strong and of the same character as the last one, with a free shape. */
 export function addBot(choice: BotsChoice): BotsChoice {
   const last = choice.bots.at(-1) ?? FIRST_CHOICE.bots[0]
   if (last === undefined) return choice
   const taken = new Set([choice.yours, ...choice.bots.map(({ shape }) => shape)])
   const id = Math.max(0, ...choice.bots.map((bot) => bot.id)) + 1
-  const added = { id, shape: firstFree(taken), level: last.level, character: last.character }
+  const added = { id, shape: firstFreeShape(taken), level: last.level, character: last.character }
   return { ...choice, bots: [...choice.bots, added] }
 }
 
@@ -79,7 +66,7 @@ export function takeShape(choice: BotsChoice, yours: ShapeId): BotsChoice {
     ...choice,
     yours,
     bots: choice.bots.map((bot) =>
-      bot.shape === yours ? { ...bot, shape: firstFree(taken) } : bot,
+      bot.shape === yours ? { ...bot, shape: firstFreeShape(taken) } : bot,
     ),
   }
 }

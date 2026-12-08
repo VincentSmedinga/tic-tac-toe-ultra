@@ -67,6 +67,7 @@ A game where many players play noughts and crosses together on one big field, ea
   From then on nobody new can sit down (`game-started`); the people who play stay for the rematches, with the seats that were left over staying empty.
   The one exception is a room made from a house, whose owner can invite a guest to sit down for the next round (see House).
   The turn order is the order of the seats, and every round the starting player moves one seat on.
+  _Later (2026-12-08, #138):_ the one who made the room can put a bot on a free seat before the game, and a person then takes the first seat that is free (see Against the computer, A bot in a room). The game starts by itself when every seat is a bot or a person who has chosen, and starting needs two people besides the bots. The rest stays.
   **A field takes no more players than it has rows of its winning length** (2026-12-07, #135): `maxPlayers` in `shared/room.ts`, see Against the computer.
   **When somebody doesn't come back the game waits for them**, as it does with two; a way to go on without them is for later.
   **The name is "Boter, Kaas en Eieren Ultra"** from here on, with capitals, as one title: "Ultra" is part of the name and not a label next to it, since it is what the game is once it can be played with many people on a bigger field.
@@ -323,6 +324,7 @@ Issue #88. Before it, a room could not be left: closing the page or going to the
 Issue #52, so that you can play when nobody else is there. The levels were in the issue; the characters are an idea from the family, added on 2026-11-28. How it plays and what it was measured against is in [architecture/computer.md](architecture/computer.md).
 
 - **First on one screen, in the app.** The computer thinks on the device, in a Web Worker, so it works without the server being asked anything. It is a pure function of the engine, so that the room server can use the same one later; a computer in a room is the next step. Not chosen: letting the browser of the room's owner send its moves, which stops when that browser closes.
+  _Later (2026-12-07, #138):_ a bot in a room thinks on the server, below. On one screen it still thinks on the device.
 - **One player against one computer.** Several computers belong to bigger games and rooms, later.
   _Later (2026-12-07, #134):_ replaced by one to seven bots in a game, below. What stays: the first step was one computer on one screen.
 - **Three levels:** Makkelijk, Gemiddeld and Moeilijk. Makkelijk takes and blocks a win only part of the time, so that a young child can beat it. Moeilijk can't be beaten on 3 × 3, and the choice says so.
@@ -374,6 +376,38 @@ Issue #52, so that you can play when nobody else is there. The levels were in th
 - **A number of players that no longer fits becomes the field's most; people ticked in a house stay ticked** (2026-12-07, #135).
   Why: a number is one choice and can be lowered without losing anything; unticking people would lose choices somebody made, so "Nodig uit" says why it sends nothing, as it does when nobody is ticked.
   Alternative: refuse the smaller field.
+
+### A bot in a room
+
+Issue #138, which also finishes #52. How it works is in [architecture/server.md](architecture/server.md), Bots in a room.
+
+- **A bot in a room thinks on the server, in the room, and moves through `play`** (2026-12-07, #138).
+  Why: the server is authoritative, its moves can only be legal, and it goes on when any browser closes; it is the second option of #52, which #52 chose to reach once the function was ready.
+  Alternative: the maker's browser sending the moves (stops when that browser closes).
+- **The pause is kept with the room's alarm, not a timer** (2026-12-07, #138).
+  The room's one alarm is set to the earliest of the bot's move, the archive's retry and the room's expiry; the pauses are those of one screen (`botPause` in `shared/bots.ts`).
+  Why: an alarm survives the object being evicted, lets the room hibernate between moves, and is its own short invocation.
+  Alternative: `setTimeout` (keeps the room awake and is lost on eviction, so it needs a catch-up).
+- **Only the one who made the room adds, changes or removes a bot, on a free seat, before the game; at most four** (2026-12-07, #138; four since 2026-12-08).
+  After the start the seats stay as they are: bots can't be added, changed or removed, and they stay for every rematch. Everybody else sees the bots as text, and who adds them.
+  _Later (2026-12-08, #138):_ "before the game" is until the game itself has started, so the maker can still change or take off a bot while somebody in a full room chooses a shape; the lobby still offers it then, and refusing it would have stopped the maker's page.
+  Why: one person in charge, so nobody undoes another; four as on one screen (At most four bots in a game, for now).
+  Alternatives: anybody in the room; adding a bot after the start, or on the seat of somebody who left (later).
+- **When people leave, bots play their own turns and the game waits at the turn of a person who is away; a rematch needs two people present** (2026-12-07, #138).
+  Why: it keeps the rule of today that the game waits for somebody who doesn't come back, and a room never goes on with bots alone.
+  Alternative: bots taking over an away person's turns (a way to go on without somebody is for later).
+- **A bot goes on the seat that was tapped, and a person on the first seat that is free** (2026-12-08, #138).
+  Why: every free seat has "Bot hier", so the bot should land where it was asked for; the seats keep their names and the turn order is the order of the seats, as before.
+  Alternative: a bot always on the next free seat, wherever "Bot hier" was tapped (the bot would appear on another row than the one tapped).
+- **A seat stays free for a second person while there is none** (2026-12-08, #138).
+  The maker alone can't fill the last seat that a second person needs: "Bot hier" goes, and "Eén plek blijft vrij voor een tweede speler." says why; with two people the bots may take every seat that is left.
+  Why: starting needs two people, so a room filled by its maker and bots could never start, and nobody could come in to change that; in a room of two seats there is no bot at all.
+  Alternative: allow it and let the maker take a bot off again (a room that waits for nobody, with nothing on the screen to say why).
+- **A person may choose a bot's shape: the bot takes the first free one** (2026-12-07, #138).
+  Why: people choose, bots get what is left, as on one screen; joining with the shape of last time doesn't take a bot's, so nothing moves without somebody choosing it.
+- **CPU is measured in the preview, and no limit on `hard` in a room is added** (2026-12-07, #138).
+  Why: a room with a bot always has at least three players, where every move took at most 2.2 ms on an M5; whether the Free plan gives a Durable Object 10 ms or 30 s per invocation is unclear in Cloudflare's documentation, so the measurement decides whether anything is needed. The measurement is still to come in #138 and goes in [architecture/server.md](architecture/server.md).
+  Alternative: playing `hard` as `medium` in a room.
 
 ## Style guide
 

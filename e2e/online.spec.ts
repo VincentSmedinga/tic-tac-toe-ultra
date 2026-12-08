@@ -396,7 +396,9 @@ test('three people play in a room of four seats, started by the one who made it'
 
   // The game does not start by itself while a seat is free; only the one who made the room can start it.
   await expect(anna.getByRole('button', { name: 'Start met 3 spelers' })).toBeEnabled()
-  await expect(bo.getByText('Wachten tot Anna het spel start…')).toBeVisible()
+  await expect(
+    bo.getByText('Anna zet de bots erbij. Wachten tot Anna het spel start…'),
+  ).toBeVisible()
   await expect(bo.getByRole('button', { name: /^Start met/ })).toHaveCount(0)
   await anna.getByRole('button', { name: 'Start met 3 spelers' }).click()
 

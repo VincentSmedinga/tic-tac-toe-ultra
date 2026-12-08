@@ -1,12 +1,14 @@
-import { applyMove, replayGame } from '../shared/game/index.ts'
-import type { Cell, GameState, Move } from '../shared/game/index.ts'
-import type { ErrorCode, StateMessage, StoredGame } from '../shared/protocol.ts'
+import { FIRST_BOT, firstFreeShape, MAX_BOTS, playedAs } from '../shared/bots.ts'
+import { applyMove, chooseMove, replayGame } from '../shared/game/index.ts'
+import type { Bot, Cell, GameState, Move, Random } from '../shared/game/index.ts'
+import type { ErrorCode, StateMessage, StoredGame, StoredPlayer } from '../shared/protocol.ts'
 import {
   CLASSIC_FIELD,
   DEFAULT_PLAYERS,
   PLAYER_LIMITS,
   roomConfig,
   seatId,
+  seatIndex,
 } from '../shared/room.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
@@ -18,10 +20,14 @@ import type { Owner } from './archive-store.ts'
  * tested without Cloudflare. What a room keeps is only this state: the game is rebuilt from the moves with the engine in shared/game/.
  */
 
-export interface Seat {
+/** A seat with a person on it. */
+export interface PersonSeat {
   /** Who this player's browser is; never sent to the other player. */
   token: string
-  /** The seat (`X`, `O`, `3`, …), in the order of joining; the player of the game is the shape. */
+  /**
+   * The seat (`X`, `O`, `3`, …): a person takes the first one that is free; the player of the game
+   * is the shape.
+   */
   id: string
   name?: string
   /** The shape this player chose; the game starts when every seat has one. */
@@ -31,7 +37,24 @@ export interface Seat {
    * one. The seat stays (its id, its token and its shape), so the other seats keep their ids.
    */
   left?: number
+  ai?: undefined
 }
+
+/**
+ * A seat the one who made the room gave to a bot, before the game: it has a shape from the start,
+ * no token (nobody's browser) and no name, and it never leaves. The room plays its moves.
+ */
+export interface BotSeat {
+  id: string
+  ai: Bot
+  shape: ShapeId
+  token?: undefined
+  name?: undefined
+  left?: undefined
+}
+
+/** The seats of a room are kept in seat order; a seat that isn't in the list is free. */
+export type Seat = PersonSeat | BotSeat
 
 export interface RoomState {
   /** How big the field is and how many in a row win; a room stored before this is classic. */
@@ -51,6 +74,11 @@ export interface RoomState {
   archived?: boolean
   /** The code of the house this room was made from, if it was: the room tells it about its rounds. */
   house?: string
+  /**
+   * When the bot whose turn it is plays, in milliseconds since 1970: set by the session when the
+   * turn comes to a bot, and kept with the room's alarm, so that the room may sleep meanwhile.
+   */
+  botAt?: number
 }
 
 export type Change = { ok: true; room: RoomState } | { ok: false; error: ErrorCode }
@@ -101,7 +129,20 @@ export function newHouseRoom(
 
 /** The tokens of the people who play the round the room is in. */
 export function playingTokens(room: RoomState): string[] {
-  return playingSeats(room).map((seat) => seat.token)
+  return playingSeats(room).flatMap((seat) => (isBot(seat) ? [] : [seat.token]))
+}
+
+export function isBot(seat: Seat): seat is BotSeat {
+  return seat.ai !== undefined
+}
+
+/** The people of the room, those who left included: every seat that isn't a bot. */
+function peopleOf(room: RoomState): PersonSeat[] {
+  return room.seats.filter((seat): seat is PersonSeat => !isBot(seat))
+}
+
+function botsOf(room: RoomState): BotSeat[] {
+  return room.seats.filter(isBot)
 }
 
 /** How many seats the room has. */
@@ -110,11 +151,12 @@ export function seatCountOf(room: RoomState): number {
 }
 
 /**
- * Whether the game is on its way: every seat has a person, or the one who made the room has said
- * to start with the people who are there (at least two). From then on nobody else can sit down.
+ * Whether the game is on its way: every seat has a person or a bot, or the one who made the room
+ * has said to start with those who are there; either way with at least two people, since a room
+ * never plays with bots alone. From then on nobody else can sit down.
  */
 function isOn(room: RoomState): boolean {
-  if (room.seats.length < PLAYER_LIMITS.min) return false
+  if (peopleOf(room).length < PLAYER_LIMITS.min) return false
   return room.started === true || room.seats.length >= seatCountOf(room)
 }
 
@@ -124,13 +166,13 @@ function isPresent(seat: Seat): boolean {
 }
 
 /** The seat of this token, unless it has been left: somebody who left is no longer in the room. */
-function seatOf(room: RoomState, token: string): Seat | undefined {
-  return room.seats.find((seat) => seat.token === token && isPresent(seat))
+function seatOf(room: RoomState, token: string): PersonSeat | undefined {
+  return peopleOf(room).find((seat) => seat.token === token && isPresent(seat))
 }
 
-/** How many people are still in the evening. */
+/** How many people are still in the evening; bots don't count. */
 export function presentCount(room: RoomState): number {
-  return room.seats.filter(isPresent).length
+  return peopleOf(room).filter(isPresent).length
 }
 
 /** The seats that play the round the room is in: those still there, and those who left after it. */
@@ -185,25 +227,38 @@ export function join(
   name: string | undefined,
   shape?: ShapeId,
 ): Change {
-  const known = room.seats.find((seat) => seat.token === token)
+  const known = peopleOf(room).find((seat) => seat.token === token)
   if (known?.left !== undefined) return fail('left')
   if (known) {
     const seats = room.seats.map((seat) =>
-      seat === known ? withShape(withName(seat, name), room, shape) : seat,
+      seat === known ? withShape(withName(known, name), room, shape) : seat,
     )
     return ok({ ...room, seats })
   }
   if (room.started === true) return fail('game-started')
-  if (room.seats.length >= seatCountOf(room)) return fail('room-full')
-  const seat = withShape(withName({ token, id: seatId(room.seats.length) }, name), room, shape)
-  return ok({ ...room, seats: [...room.seats, seat] })
+  const free = freeSeats(room)[0]
+  if (free === undefined) return fail('room-full')
+  const seat = withShape(withName({ token, id: free }, name), room, shape)
+  return ok({ ...room, seats: inSeatOrder([...room.seats, seat]) })
 }
 
-function withName(seat: Seat, name: string | undefined): Seat {
+/** The seats nobody has, first to last. */
+function freeSeats(room: RoomState): string[] {
+  const taken = new Set(room.seats.map(({ id }) => id))
+  return Array.from({ length: seatCountOf(room) }, (_, index) => seatId(index)).filter(
+    (id) => !taken.has(id),
+  )
+}
+
+function inSeatOrder(seats: Seat[]): Seat[] {
+  return seats.toSorted((a, b) => seatIndex(a.id) - seatIndex(b.id))
+}
+
+function withName(seat: PersonSeat, name: string | undefined): PersonSeat {
   return name === undefined ? seat : { ...seat, name }
 }
 
-function withShape(seat: Seat, room: RoomState, shape: ShapeId | undefined): Seat {
+function withShape(seat: PersonSeat, room: RoomState, shape: ShapeId | undefined): PersonSeat {
   if (shape === undefined || seat.shape !== undefined || takenByOther(room, seat.token, shape))
     return seat
   return { ...seat, shape }
@@ -211,40 +266,146 @@ function withShape(seat: Seat, room: RoomState, shape: ShapeId | undefined): Sea
 
 /**
  * Chooses a shape, or another one, for as long as the game hasn't started: it starts when every
- * seat has one, and from then on the shapes are the players of the evening.
+ * seat has one, and from then on the shapes are the players of the evening. A bot that had the
+ * shape gives way to the first shape that nobody has.
  */
 export function choose(room: RoomState, token: string, shape: ShapeId): Change {
   const seat = seatOf(room, token)
   if (!seat) return fail('not-joined')
   const current = gameOf(room)
   if (current.kind === 'game' || current.kind === 'damaged') return fail('shape-locked')
-  if (takenByOther(room, token, shape)) return fail('shape-taken')
-  return ok({
-    ...room,
-    seats: room.seats.map((candidate) =>
-      candidate === seat ? { ...candidate, shape } : candidate,
-    ),
-  })
+  const holder = room.seats.find((other) => other !== seat && other.shape === shape)
+  if (holder && !isBot(holder)) return fail('shape-taken')
+  const seats = room.seats.map((candidate) =>
+    candidate === seat ? { ...candidate, shape } : candidate,
+  )
+  if (!holder) return ok({ ...room, seats })
+  const taken = new Set(seats.flatMap((other) => (other.shape === undefined ? [] : [other.shape])))
+  const moved = { ...holder, shape: firstFreeShape(taken) }
+  return ok({ ...room, seats: seats.map((other) => (other === holder ? moved : other)) })
 }
 
 /**
- * Starts the game with the people who are there, when the room has more seats than people: only for
- * the one who made it (the first seat), with at least two people who all have a shape. A room whose
- * seats are all taken starts by itself, as soon as everybody has chosen.
+ * Starts the game with the people and bots who are there, when the room has more seats than that:
+ * only for the one who made it (the first seat), with at least two people who all have a shape. A
+ * room whose seats are all taken starts by itself, as soon as everybody has chosen.
  */
 export function startGame(room: RoomState, token: string): Change {
-  if (!seatOf(room, token)) return fail('not-joined')
-  if (room.seats[0]?.token !== token) return fail('not-host')
+  const refused = hostOnly(room, token)
+  if (refused) return fail(refused)
   if (isOn(room)) return fail('game-started')
-  if (room.seats.length < PLAYER_LIMITS.min) return fail('not-enough-players')
+  if (peopleOf(room).length < PLAYER_LIMITS.min) return fail('not-enough-players')
   if (room.seats.some((seat) => seat.shape === undefined)) return fail('shape-needed')
   return ok({ ...room, started: true })
+}
+
+/** Why this token may not set up the room, or null when it may: only the one who made it (the first seat). */
+function hostOnly(room: RoomState, token: string): ErrorCode | null {
+  if (!seatOf(room, token)) return 'not-joined'
+  if (room.seats[0]?.token !== token) return 'not-host'
+  return null
+}
+
+/**
+ * Whether the game itself has started, so the bots are as they are: until then, while somebody in a
+ * full room still chooses a shape, the one who made the room may still change or remove a bot.
+ */
+function hasStarted(room: RoomState): boolean {
+  const { kind } = gameOf(room)
+  return kind === 'game' || kind === 'damaged'
+}
+
+/**
+ * Puts a bot on a free seat, for the one who made the room, before the game: with the level and
+ * character of the last bot in seat order (Gemiddeld and Gewoon for the first one) and the first
+ * shape nobody has. At most `MAX_BOTS` bots, and a seat stays for a second person while there isn't
+ * one, since a room never plays with bots alone. A seat that somebody has just taken is
+ * `seat-taken`.
+ */
+export function addBot(room: RoomState, token: string, seat: string): Change {
+  const refused = hostOnly(room, token)
+  if (refused) return fail(refused)
+  const index = seatIndex(seat)
+  if (!(index < seatCountOf(room))) return fail('invalid-message')
+  // Before whether the game is on: somebody who has just taken the last seat has started it too.
+  if (room.seats.some(({ id }) => id === seat)) return fail('seat-taken')
+  if (isOn(room)) return fail('game-started')
+  const bots = botsOf(room)
+  if (bots.length >= MAX_BOTS) return fail('too-many-bots')
+  // The people who are there, and the seats that would still be free for more.
+  const free = seatCountOf(room) - room.seats.length - 1
+  if (peopleOf(room).length + free < PLAYER_LIMITS.min) return fail('not-enough-players')
+  const taken = new Set(room.seats.flatMap(({ shape }) => (shape === undefined ? [] : [shape])))
+  const added: BotSeat = {
+    id: seat,
+    ai: { ...(bots.at(-1)?.ai ?? FIRST_BOT) },
+    shape: firstFreeShape(taken),
+  }
+  return ok({ ...room, seats: inSeatOrder([...room.seats, added]) })
+}
+
+/**
+ * Another level, character or shape for the bot on this seat, for the one who made the room, before
+ * the game. A shape somebody else has is `shape-taken`.
+ */
+export function changeBot(
+  room: RoomState,
+  token: string,
+  seat: string,
+  change: {
+    level?: Bot['level'] | undefined
+    character?: Bot['character'] | undefined
+    shape?: ShapeId | undefined
+  },
+): Change {
+  const refused = hostOnly(room, token)
+  if (refused) return fail(refused)
+  if (hasStarted(room)) return fail('game-started')
+  const bot = botsOf(room).find(({ id }) => id === seat)
+  if (!bot) return fail('invalid-message')
+  const { level = bot.ai.level, character = bot.ai.character, shape = bot.shape } = change
+  if (room.seats.some((other) => other !== bot && other.shape === shape)) return fail('shape-taken')
+  const changed: BotSeat = { id: bot.id, ai: { level, character }, shape }
+  return ok({ ...room, seats: room.seats.map((other) => (other === bot ? changed : other)) })
+}
+
+/** Takes the bot off this seat, which is free again: for the one who made the room, before the game. */
+export function removeBot(room: RoomState, token: string, seat: string): Change {
+  const refused = hostOnly(room, token)
+  if (refused) return fail(refused)
+  if (hasStarted(room)) return fail('game-started')
+  if (!botsOf(room).some(({ id }) => id === seat)) return fail('invalid-message')
+  return ok({ ...room, seats: room.seats.filter(({ id }) => id !== seat) })
 }
 
 /** A move of the player with this token; only the engine decides whether it is allowed. */
 export function play(room: RoomState, token: string, cell: Cell): Change {
   const seat = seatOf(room, token)
   if (!seat) return fail('not-joined')
+  return playAt(room, seat, cell)
+}
+
+/** The bot whose turn it is, or null when it is a person's turn or there is no game going on. */
+export function botToMove(room: RoomState): BotSeat | null {
+  const current = gameOf(room)
+  if (current.kind !== 'game' || current.game.status.kind !== 'playing') return null
+  const { next } = current.game.status
+  return botsOf(room).find(({ shape }) => shape === next) ?? null
+}
+
+/**
+ * The move of the bot whose turn it is, chosen by the engine with these random numbers and played
+ * through the same rule as a person's; null when it isn't a bot's turn.
+ */
+export function playBot(room: RoomState, random: Random): Change | null {
+  const current = gameOf(room)
+  const bot = botToMove(room)
+  if (!bot || current.kind !== 'game') return null
+  const cell = chooseMove(current.game, bot.shape, playedAs(bot.ai, fieldOf(room)), random)
+  return cell ? playAt(room, bot, cell) : null
+}
+
+function playAt(room: RoomState, seat: Seat, cell: Cell): Change {
   const current = gameOf(room)
   if (current.kind === 'waiting') return fail('waiting-for-opponent')
   if (current.kind === 'choosing' || seat.shape === undefined) return fail('shape-needed')
@@ -321,13 +482,16 @@ export function finishedGame(room: RoomState): Finished | null {
     config: { ...config, players: [...config.players] },
     moves: [...moves],
     ...(room.startedAt === undefined ? {} : { startedAt: room.startedAt }),
-    // The players of a game are its shapes, in seat order: those who play this round.
-    players: playingSeats(room).flatMap(({ shape, name }) =>
-      shape === undefined ? [] : [{ id: shape, ...(name === undefined ? {} : { name }) }],
-    ),
+    // The players of a game are its shapes, in seat order: those who play this round. A bot is
+    // kept as it played: even-handed on a field without characters.
+    players: playingSeats(room).flatMap((seat): StoredPlayer[] => {
+      if (seat.shape === undefined) return []
+      if (isBot(seat)) return [{ id: seat.shape, ai: { ...playedAs(seat.ai, fieldOf(room)) } }]
+      return [{ id: seat.shape, ...(seat.name === undefined ? {} : { name: seat.name }) }]
+    }),
     result: status.kind === 'won' ? { kind: 'won', winner: status.winner } : { kind: 'draw' },
-    owners: playingSeats(room).flatMap(({ token, shape }) =>
-      shape === undefined ? [] : [{ token, player: shape }],
+    owners: playingSeats(room).flatMap((seat) =>
+      seat.shape === undefined || isBot(seat) ? [] : [{ token: seat.token, player: seat.shape }],
     ),
   }
 }
@@ -353,13 +517,18 @@ export function stateFor(
     field: { ...fieldOf(room) },
     seats: seatCountOf(room),
     round: room.round,
-    players: room.seats.map(({ token: seatToken, id, name, shape, left }) => ({
-      id,
-      ...(name === undefined ? {} : { name }),
-      ...(shape === undefined ? {} : { shape }),
-      connected: connected.has(seatToken),
-      ...(left === undefined ? {} : { left: true }),
-    })),
+    players: room.seats.map((other) =>
+      // A bot is never away: the room itself plays it.
+      isBot(other)
+        ? { id: other.id, ai: { ...other.ai }, shape: other.shape, connected: true }
+        : {
+            id: other.id,
+            ...(other.name === undefined ? {} : { name: other.name }),
+            ...(other.shape === undefined ? {} : { shape: other.shape }),
+            connected: connected.has(other.token),
+            ...(other.left === undefined ? {} : { left: true }),
+          },
+    ),
     ...(config ? { config: { ...config, players: [...config.players] } } : {}),
     moves: current.kind === 'game' ? [...current.game.moves] : [],
     // Telling the id before the archive has the game would send people to a link that isn't there yet.
@@ -379,7 +548,8 @@ export function upgradeRoom(room: RoomState): RoomState {
   const legacyShapes: Record<string, ShapeId> = { X: 'cross', O: 'circle' }
   return {
     ...room,
-    seats: room.seats.map((seat) => ({ ...seat, shape: seat.shape ?? legacyShapes[seat.id] })),
+    // Rooms from then had no bots.
+    seats: peopleOf(room).map((seat) => ({ ...seat, shape: seat.shape ?? legacyShapes[seat.id] })),
     moves: room.moves.map((move) => ({
       ...move,
       player: legacyShapes[move.player] ?? move.player,

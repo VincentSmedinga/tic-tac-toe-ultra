@@ -16,6 +16,9 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - Info is reached from the start screen and the settings page, not from the menu, and belongs to the settings place (`place.ts`).
 - Every sentence on Info says what the game does: a change to the rules, the fields, the computer, the house, what is kept, full screen or the looks changes its text in `src/i18n/` too.
 - `RoomPage.tsx` is the lobby (code, who is there, free seats, the start button of the first seat, the shape picker) until `isStarted` in `started.ts` says every seat has a shape.
+- In the lobby the first seat has "Bot hier" on a free seat and opens a bot's row (`BotRow`) to change it; everybody else reads a bot as text, "Bot 1, Moeilijk, Aanvaller", and "{name} zet de bots erbij." (`RoomPage.test.tsx`).
+- `useRoom` keeps what the room refused of the last message when the screen says so (`refused`: a seat that was just taken), until the next message.
+- `game-started` stops the page only for somebody who isn't in the room yet; for somebody who is, it is a change to a bot that came just too late, and the game on the screen goes on (`RoomPage.test.tsx`).
 - `OnlineGame.tsx` is the board of a room. It only follows the server's `state` and sends a move or a rematch.
 - `useRoom.ts` is one player's connection to a room: first asking whether it exists, then the WebSocket, joining with the token.
 - A lost connection is tried again by itself, after 0.5 s growing to 8 s, and at once when the phone wakes up or the network is back; never when the room is gone or full.

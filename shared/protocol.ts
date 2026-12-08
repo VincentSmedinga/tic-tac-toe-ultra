@@ -35,6 +35,12 @@ const nameSchema = z
 
 export const shapeSchema = z.enum(SHAPE_IDS)
 
+/** How a bot plays: the level and character of the engine's computer player. */
+export const botSchema = z.object({ level: z.enum(BOT_LEVELS), character: z.enum(BOT_CHARACTERS) })
+
+/** A seat of a room, `X`, `O`, `3` … `12` (`seatId` in shared/room.ts). */
+export const seatIdSchema = z.string().regex(/^(?:X|O|[3-9]|1[0-2])$/)
+
 /**
  * The name of a field that is not a rectangle. A name this version doesn't know makes the whole
  * message or game unreadable, which is better than reading it as a rectangle.
@@ -85,6 +91,21 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('rematch') }),
   /** Leaves the evening for good: only once the round is over. */
   z.object({ type: z.literal('leave') }),
+  /**
+   * Puts a bot on a free seat, before the game starts: only for the one who made the room. The
+   * room gives it the level and character of the last bot and the first free shape.
+   */
+  z.object({ type: z.literal('add-bot'), seat: seatIdSchema }),
+  /** Another level, character or shape for the bot on this seat, before the game starts. */
+  z.object({
+    type: z.literal('change-bot'),
+    seat: seatIdSchema,
+    level: botSchema.shape.level.optional(),
+    character: botSchema.shape.character.optional(),
+    shape: shapeSchema.optional(),
+  }),
+  /** Takes the bot off this seat, before the game starts. */
+  z.object({ type: z.literal('remove-bot'), seat: seatIdSchema }),
 ])
 export type ClientMessage = z.infer<typeof clientMessageSchema>
 
@@ -103,6 +124,10 @@ export const errorCodeSchema = z.enum([
   'game-started',
   'not-host',
   'not-enough-players',
+  /** A bot was asked for on a seat that somebody has just taken. */
+  'seat-taken',
+  /** A room holds at most `MAX_BOTS` bots. */
+  'too-many-bots',
   'game-over',
   'game-not-over',
   'not-your-turn',
@@ -132,9 +157,6 @@ export const GAME_ID_LENGTH = 16
 export const gameIdSchema = z
   .string()
   .regex(new RegExp(`^[A-Za-z0-9_-]{${GAME_ID_LENGTH.toString()}}$`))
-
-/** How a bot plays: the level and character of the engine's computer player. */
-export const botSchema = z.object({ level: z.enum(BOT_LEVELS), character: z.enum(BOT_CHARACTERS) })
 
 /** A player of a kept game: a person (with the name they typed, if any) or a bot. */
 export const storedPlayerSchema = z.object({
@@ -326,11 +348,16 @@ export const stateMessageSchema = z.object({
   seats: z.number().int().min(PLAYER_LIMITS.min).max(PLAYER_LIMITS.max),
   /** Which round of the evening this is; the starting player alternates with it. */
   round: z.number().int().min(0),
-  /** Who has a seat, in seat order, and whether they are connected right now. */
+  /**
+   * Who has a seat, in seat order, and whether they are connected right now. A seat that isn't
+   * taken is not in the list: the seats missing from `X`, `O`, `3` … up to `seats` are free.
+   */
   players: z.array(
     z.object({
       /** The seat, `X` or `O`: not the shape. */
       id: z.string(),
+      /** This seat is a bot, which plays like this: it has a shape, no name, and is always there. */
+      ai: botSchema.optional(),
       name: z.string().optional(),
       /** The shape this player has chosen, if they have. */
       shape: shapeSchema.optional(),
