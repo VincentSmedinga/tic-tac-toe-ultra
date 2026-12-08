@@ -327,6 +327,9 @@ function Players({
   // The seat whose bot row, or whose "Bot hier", gets the focus once the room has said it is there:
   // after "Bot hier" the new bot, after "Weghalen" the seat that is free again.
   const focusNext = useRef<{ seat: string; to: 'bot' | 'free' } | null>(null)
+  // The seat "Bot hier" was tapped on, in the state it was tapped in: a second tap before the room
+  // answers would ask for a bot on the seat the first one is getting, and say it is taken.
+  const asked = useRef<{ seat: string; state: StateMessage } | null>(null)
   const focusIfNext = (seat: string, to: 'bot' | 'free') => (element: HTMLButtonElement | null) => {
     if (element && focusNext.current?.seat === seat && focusNext.current.to === to) {
       focusNext.current = null
@@ -357,6 +360,8 @@ function Players({
                   className="bot-here"
                   aria-describedby={textId}
                   onClick={() => {
+                    if (asked.current?.seat === id && asked.current.state === state) return
+                    asked.current = { seat: id, state }
                     focusNext.current = { seat: id, to: 'bot' }
                     send({ type: 'add-bot', seat: id })
                   }}

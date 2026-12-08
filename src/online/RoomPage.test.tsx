@@ -925,8 +925,10 @@ describe('bots in a room', () => {
       const here = await screen.findAllByRole('button', { name: 'Bot hier' })
       expect(here).toHaveLength(2)
       const last = screen.getByRole('button', { name: 'Bot hier', description: 'Plek 4: nog vrij' })
-      await userEvent.setup().click(last)
-      expect(socket.sent.at(-1)).toEqual({ type: 'add-bot', seat: '4' })
+      const before = socket.sent.length
+      await userEvent.setup().dblClick(last)
+      // A second tap before the room answers asks for nothing more.
+      expect(socket.sent.slice(before)).toEqual([{ type: 'add-bot', seat: '4' }])
 
       socket.receive(state([anna, bo, bot('4')], 'X', field, 4))
       const row = await screen.findByRole('button', { name: 'Bot instellen' })
