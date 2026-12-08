@@ -178,9 +178,9 @@ export class RoomSession {
     if (room?.botAt === undefined || room.botAt > this.host.now()) return
     const change = playBot(room, () => this.host.random())
     if (change?.ok !== true) {
-      // Not a bot's turn any more: nothing to wait for.
-      const { botAt: _, ...waiting } = room
-      this.commit(waiting, room)
+      // Not a bot's turn any more: nothing to wait for. (Should the engine refuse the bot's move,
+      // it tries again after a new pause, instead of at once and for ever.)
+      this.commit(room, { ...room, botAt: undefined })
       return
     }
     this.played(room, change.room)
@@ -259,7 +259,8 @@ export class RoomSession {
    * archive's answer) keeps the time it had.
    */
   private withBotTurn(after: RoomState, before: RoomState): RoomState {
-    const { botAt: _, ...room } = after
+    const room: RoomState = { ...after }
+    delete room.botAt
     const bot = botToMove(room)
     if (!bot) return room
     const same =

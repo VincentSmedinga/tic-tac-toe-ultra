@@ -924,8 +924,8 @@ describe('bots in a room', () => {
       socket.receive(state([anna, bo], 'X', field, 4))
       const here = await screen.findAllByRole('button', { name: 'Bot hier' })
       expect(here).toHaveLength(2)
-      expect(here[1]).toHaveAccessibleDescription('Plek 4: nog vrij')
-      await userEvent.setup().click(here[1] as HTMLElement)
+      const last = screen.getByRole('button', { name: 'Bot hier', description: 'Plek 4: nog vrij' })
+      await userEvent.setup().click(last)
       expect(socket.sent.at(-1)).toEqual({ type: 'add-bot', seat: '4' })
 
       socket.receive(state([anna, bo, bot('4')], 'X', field, 4))
@@ -975,7 +975,7 @@ describe('bots in a room', () => {
       const { socket } = await connected()
       socket.receive(state([anna], 'X', field, 3))
       await user.click(
-        (await screen.findAllByRole('button', { name: 'Bot hier' }))[0] as HTMLElement,
+        await screen.findByRole('button', { name: 'Bot hier', description: 'Plek 2: nog vrij' }),
       )
       socket.receive(state([anna, { ...bo, shape: undefined }], 'X', field, 3))
       socket.receive({ type: 'error', error: 'seat-taken' })
