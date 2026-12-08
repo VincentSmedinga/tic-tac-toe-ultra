@@ -4,7 +4,6 @@ import { CLASSIC_FIELD, maxPlayers } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import type { ShapeId } from '../shapes/shapes.ts'
 
-
 /** One bot in the list of "Tegen een bot": its shape and how it plays. */
 export interface BotSeat {
   /** Stays the same while the bot is in the list, whatever is added or removed around it. */
@@ -31,7 +30,6 @@ export const FIRST_CHOICE: BotsChoice = {
   yours: 'cross',
   bots: [{ id: 1, shape: 'circle', level: 'medium', character: 'balanced' }],
 }
-
 
 /** A bot more at the end, folded: as strong and of the same character as the last one, with a free shape. */
 export function addBot(choice: BotsChoice): BotsChoice {

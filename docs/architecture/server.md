@@ -8,7 +8,8 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - A room is a Durable Object (`server/room.ts`, SQLite storage, WebSocket Hibernation API).
 - It only connects Cloudflare to code that can be tested without it.
 - `room-logic.ts` holds the rules as functions on a `RoomState` of `{ round, seats, moves }`: the field and number of seats, who sits where, who may start, choosing a shape, whose move, rematch.
-- A seat is `{ token, id, name?, shape? }`; the ids are `X`, `O`, `3`, `4`, … in the order of joining.
+- A seat is a person, `{ token, id, name?, shape?, left? }`, or a bot, `{ id, ai, shape }` with no token; the seats are kept in seat order, and a seat that isn't in the list is free.
+- The ids are `X`, `O`, `3`, `4`, …; a person takes the first one that is free, a bot the one the maker asked for (`seatId`, `seatIndex` in `shared/room.ts`).
 - The game is never stored in the room: it is rebuilt from the moves with the engine, with `roomConfig(round, shapes)`.
 - `upgradeRoom` reads a room stored before shapes could be chosen.
 - `room-session.ts` decides what happens when a socket says something or goes away, through a `Host` interface that the Durable Object implements and the tests fake.
@@ -38,9 +39,10 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - Every message is validated with the schemas in `shared/protocol.ts`.
 - The limits of a field are checked on what is asked for (`fieldSchema`, `roomSettingsSchema`), not on what the app reads: a `state` of a room or a house is taken with any field a game could be played on (`toldFieldSchema`, `protocol.test.ts` and `house-protocol.test.ts`), so an app left open can read a room made after the limits changed.
 - A client says `join` (optionally with the shape it had last time), `choose` (a shape, until the game starts), `start` (only the first seat, to begin with fewer people than seats), `move` or `rematch`.
+- The first seat may also say `add-bot`, `change-bot` and `remove-bot` with a seat, before the game, see Bots in a room.
 - A client may also say `leave`, once the round is over, see Leaving below.
 - A server message is a full `state` snapshot or an `error` (only to the sender).
-- The `state` says who sits where with which shape and how many `seats` the room has.
+- The `state` says who sits where with which shape and how many `seats` the room has; a bot's seat has `ai` and is always `connected`.
 - Once every seat has a shape, the `state` also carries the config plus the moves, which the receiver replays.
 - `gameId` in the `state` says where the game of a finished round is kept, and only once the archive has it.
 
@@ -57,6 +59,21 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - When nobody is left, the session calls `Host.remove()`: the Durable Object records it and sets its alarm for now, and the alarm deletes the room as soon as no game waits for the archive and no socket is open (`mayGo` in `room-expiry.ts`).
 - Leaving never touches the archive: the game was kept when the round ended and stays in the games of everybody who played it.
 - Tests: `room-logic.test.ts` (leaving after a round), `room-session.test.ts` (leaving the evening), `room-expiry.test.ts` and `e2e/online.spec.ts`.
+
+## Bots in a room
+
+- The one who made the room (the first seat) puts a bot on a free seat with `add-bot`, before the game: the level and character of the last bot in seat order (`medium` and `balanced` for the first) and the first free shape in the order of `SHAPE_IDS` (`addBot` in `room-logic.ts`).
+- Anybody else gets `not-host`; after the start `game-started`; a seat somebody has just taken `seat-taken`, which the app shows as an alert; a fifth bot `too-many-bots` (`MAX_BOTS`).
+- While the maker is the only person, a bot may not take the last seat a second person needs (`not-enough-players`): a room plays with at least two people.
+- `change-bot` changes the level, character or shape (`shape-taken` when somebody else has it); `remove-bot` frees the seat.
+- A person who chooses a bot's shape gets it, and the bot takes the first free shape; joining with a shape a bot has doesn't take it.
+- Starting (`start`, or every seat a bot or a person who has chosen) needs two people; "Start met {count} spelers" counts the bots.
+- A rematch needs two people present (`presentCount` leaves bots out), and `stateFor` and the app never show a bot as away.
+- When it is a bot's turn the session sets `botAt` in the room: now plus `botPause` (the first bot after a person 0.6 to 1.3 seconds, a bot after a bot 0.5 to 0.7). A change that doesn't change whose turn it is keeps it.
+- The room's one alarm is set to the earliest of `botAt`, the archive's retry and the room's expiry; when it goes off, `RoomSession.wake` plays the move through `play`'s rule (`playBot`), with `Math.random` from the server. A room that slept plays it when it wakes.
+- A bot on a field of nine cells or fewer plays `balanced` (`playedAs`), and is stored so.
+- A finished game holds each bot as a player with `ai` and no owner.
+- Tests: `room-logic.test.ts` (bots in a room) and `room-session.test.ts` (with a fake clock: the pause, two bots in a row, a room that wakes up); end to end `e2e/room-bots.spec.ts`.
 
 ## Tokens and privacy
 

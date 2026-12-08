@@ -328,7 +328,11 @@ export function addBot(room: RoomState, token: string, seat: string): Change {
   const free = seatCountOf(room) - room.seats.length - 1
   if (peopleOf(room).length + free < PLAYER_LIMITS.min) return fail('not-enough-players')
   const taken = new Set(room.seats.flatMap(({ shape }) => (shape === undefined ? [] : [shape])))
-  const added: BotSeat = { id: seat, ai: { ...(bots.at(-1)?.ai ?? FIRST_BOT) }, shape: firstFreeShape(taken) }
+  const added: BotSeat = {
+    id: seat,
+    ai: { ...(bots.at(-1)?.ai ?? FIRST_BOT) },
+    shape: firstFreeShape(taken),
+  }
   return ok({ ...room, seats: inSeatOrder([...room.seats, added]) })
 }
 
@@ -340,7 +344,11 @@ export function changeBot(
   room: RoomState,
   token: string,
   seat: string,
-  change: { level?: Bot['level'] | undefined; character?: Bot['character'] | undefined; shape?: ShapeId | undefined },
+  change: {
+    level?: Bot['level'] | undefined
+    character?: Bot['character'] | undefined
+    shape?: ShapeId | undefined
+  },
 ): Change {
   const refused = hostOnly(room, token)
   if (refused) return fail(refused)

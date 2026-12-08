@@ -110,7 +110,9 @@ function reduce(previous: HookState, action: HookAction): HookState {
     case 'problem':
       return { ...previous, problem: action.problem }
     case 'refused':
-      return previous.refused === action.refused ? previous : { ...previous, refused: action.refused }
+      return previous.refused === action.refused
+        ? previous
+        : { ...previous, refused: action.refused }
   }
 }
 

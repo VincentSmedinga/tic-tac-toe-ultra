@@ -9,9 +9,11 @@ The decisions are in [docs/plan.md](../plan.md), Against the computer.
 - It is pure like the rest of the engine, only returns a move `applyMove` accepts, and asks the engine who wins (`completesLine`, through `tactics.ts`, which the analysis of a game uses too).
 - It takes its chance from the generator it is given: the same position and numbers give the same move.
 - It spends a fixed number of positions, never a time, so a slow device plays the same game as a fast one.
-- It runs in the app, in a Web Worker (`src/play/think.ts`, `bot.worker.ts`), with the page itself as the fallback; the room server doesn't use it yet.
+- On one screen it runs in the app, in a Web Worker (`src/play/think.ts`, `bot.worker.ts`), with the page itself as the fallback.
+- In a room it runs on the server, in the room's Durable Object, see [server.md](server.md), Bots in a room.
+- What both know about bots is in `shared/bots.ts`: `MAX_BOTS`, the first free shape, the even-handed bot on a small field (`playedAs`) and the pauses.
 - `src/play/ComputerGame.tsx` is the screen "Tegen een bot" at `/bot` (`/computer` before); the game itself is `LocalPlay.tsx`, the same as on `/samen`.
-- `useComputerMove.ts` asks the bot whose turn it is for a move, one bot at a time, and plays it after a pause (`botPause`): the first bot after you waits `thinkingPause` (0.6 to 1 second on nine cells, 0.9 to 1.3 elsewhere), a bot after a bot 0.5 to 0.7 seconds (`ComputerGame.test.tsx` with fake timers).
+- `useComputerMove.ts` asks the bot whose turn it is for a move, one bot at a time, and plays it after a pause (`botPause` in `shared/bots.ts`, which a room uses too): the first bot after you waits `thinkingPause` (0.6 to 1 second on nine cells, 0.9 to 1.3 elsewhere), a bot after a bot 0.5 to 0.7 seconds (`ComputerGame.test.tsx` with fake timers).
 - While it is a bot's turn the board is not interactive.
 - The status line names the bot ("Bot 2 denkt na…", "Bot 2 heeft gewonnen!") and says where it played, for who can't see the board.
 - Nothing of a game against bots is saved: it is not in the played games or the statistics.
@@ -19,7 +21,7 @@ The decisions are in [docs/plan.md](../plan.md), Against the computer.
 ## The screen against bots
 
 - From top to bottom: the field, "Wie speelt er mee?" (`BotList.tsx`), "Wie begint?", "Kies je vorm" and Start.
-- The list has you, then one row per bot; a row is a button that unfolds to "Hoe sterk", "Karakter", "Speelt met: … · Aanpassen" and "Weghalen", one row at a time, as a person's row in the house does.
+- The list has you, then one row per bot; a row (`BotRow`, which a room's seats use too) is a button that unfolds to "Hoe sterk", "Karakter", "Speelt met: … · Aanpassen" and "Weghalen", one row at a time, as a person's row in the house does.
 - The choices are pure functions in `bots.ts` (`addBot`, `removeBot`, `takeShape`, `botRoom`, `turnOrder`), tested in `bots.test.ts`.
 - There is one bot at the start, `medium` and `balanced`, and never fewer; with one bot there is no "Weghalen".
 - A new bot copies the level and character of the last one, comes folded, and gets the first shape in the order of `SHAPES` that nobody has; the focus goes to its row and a polite status says "Bot 3 erbij: Gemiddeld, Gewoon".

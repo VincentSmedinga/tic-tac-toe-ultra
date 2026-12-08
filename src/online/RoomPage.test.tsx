@@ -974,7 +974,9 @@ describe('bots in a room', () => {
       const user = userEvent.setup()
       const { socket } = await connected()
       socket.receive(state([anna], 'X', field, 3))
-      await user.click((await screen.findAllByRole('button', { name: 'Bot hier' }))[0] as HTMLElement)
+      await user.click(
+        (await screen.findAllByRole('button', { name: 'Bot hier' }))[0] as HTMLElement,
+      )
       socket.receive(state([anna, { ...bo, shape: undefined }], 'X', field, 3))
       socket.receive({ type: 'error', error: 'seat-taken' })
       expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -1011,7 +1013,12 @@ describe('bots in a room', () => {
     it('shows only the level on a field of nine cells', async () => {
       const { socket } = await connected()
       socket.receive(
-        state([anna, { ...bo, shape: undefined }, bot('3')], 'O', { width: 3, height: 3, winLength: 3 }, 3),
+        state(
+          [anna, { ...bo, shape: undefined }, bot('3')],
+          'O',
+          { width: 3, height: 3, winLength: 3 },
+          3,
+        ),
       )
       expect(await screen.findByText('Bot, Moeilijk')).toBeInTheDocument()
     })

@@ -76,7 +76,10 @@ test('two people and a bot the maker put on a seat play a room game to its end, 
   await expect(bo.locator('.game-status')).toContainText(ENDED)
 
   // The game is kept with the bot as a player of its own, without a name or an owner.
-  await anna.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Spellen' }).click()
+  await anna
+    .getByRole('navigation', { name: 'Hoofdmenu' })
+    .getByRole('link', { name: 'Spellen' })
+    .click()
   await anna.locator('main').getByRole('listitem').getByRole('link').click()
   await expect(anna).toHaveURL(/\/spel\/[A-Za-z0-9_-]{16}$/)
   const id = /\/spel\/([A-Za-z0-9_-]{16})$/.exec(anna.url())?.[1] ?? ''

@@ -74,7 +74,7 @@ Tests sit next to the code as `*.test.ts(x)`: in `src/` they run in jsdom, in `s
 ## Structure
 
 - `shared/game/`: the game engine and the computer player, pure TypeScript with no browser or Node APIs, for both the app and the server.
-- `shared/`: what the app and the server share: the engine, `protocol.ts` and `house-protocol.ts` (the WebSocket messages, zod), `room.ts` and `house.ts`.
+- `shared/`: what the app and the server share: the engine, `protocol.ts` and `house-protocol.ts` (the WebSocket messages, zod), `room.ts`, `house.ts` and `bots.ts`.
 - `src/`: the React app: board, shapes, lobby, replay, statistics, settings and info.
 - `server/`: the Worker (`index.ts`) and the rooms, houses and archive (Durable Objects); the server is authoritative.
 - `service-worker/`: the service worker's source and the build step that writes `sw.js`.
