@@ -159,6 +159,55 @@ export const OpenRow: Story = {
   },
 }
 
+/** Opa, Oma, Bas and Cor are free, and Anna can invite them. */
+const many: HouseState = {
+  ...family,
+  members: [
+    { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
+    { id: 'b', name: 'Opa', shape: 'fort', status: 'free' },
+    { id: 'e', name: 'Oma', shape: 'moon', status: 'free' },
+    { id: 'd', name: 'Bas', shape: 'bolt', status: 'free' },
+    { id: 'f', name: 'Cor', shape: 'star', status: 'free' },
+  ],
+}
+
+/** Clicks the buttons of the form one after the other, the page drawn again after each. */
+async function clickAll(canvas: HTMLElement, ...selectors: string[]): Promise<void> {
+  for (const selector of selectors) {
+    canvas.querySelector<HTMLElement>(selector)?.click()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+}
+
+const presets = '.house-invite .field-presets button'
+const box = (n: number) => `.house-invite-person:nth-of-type(${n.toString()}) input`
+
+/** Classic 3 × 3 takes three players: with two ticked, the others can't be ticked. */
+export const InviteFull: Story = {
+  name: 'Uitnodigen: het veld is vol',
+  render: () => <HouseView state={many} send={nothing} />,
+  play: async ({ canvasElement }) => {
+    await clickAll(canvasElement, `${presets}:nth-child(1)`, box(1), box(2))
+  },
+}
+
+/** Three ticked on a bigger field, then classic chosen: they stay ticked, and "Nodig uit" says why not. */
+export const InviteTooMany: Story = {
+  name: 'Uitnodigen: te veel voor het veld',
+  render: () => <HouseView state={many} send={nothing} />,
+  play: async ({ canvasElement }) => {
+    await clickAll(
+      canvasElement,
+      `${presets}:nth-child(2)`,
+      box(1),
+      box(2),
+      box(3),
+      `${presets}:nth-child(1)`,
+      '.house-invite button[type="submit"]',
+    )
+  },
+}
+
 /** Somebody took you out of the house: only the way back to the start. */
 export const Removed: Story = {
   name: 'Uit het huis gehaald',

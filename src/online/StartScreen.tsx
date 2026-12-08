@@ -6,7 +6,7 @@ import { roomCodeSchema } from '../../shared/protocol.ts'
 import {
   CLASSIC_FIELD,
   DEFAULT_PLAYERS,
-  PLAYER_LIMITS,
+  maxPlayers,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
 } from '../../shared/room.ts'
@@ -15,6 +15,7 @@ import { Rich } from '../i18n/Rich.tsx'
 import { useText } from '../i18n/store.ts'
 import type { PlainKey } from '../i18n/types.ts'
 import { FieldPicker } from '../play/FieldPicker.tsx'
+import { PlayerCount } from '../play/PlayerCount.tsx'
 import { fieldLabel, isClassic } from '../play/field.ts'
 import type { HouseApi } from '../house/api.ts'
 import { houseApi as browserHouseApi } from '../house/api.ts'
@@ -123,8 +124,11 @@ export function StartScreen({
   }, [houseApi])
 
   function setField(next: FieldSettings) {
+    // A number of players the new field doesn't take becomes the most it does.
+    const fits = Math.min(players, maxPlayers(next))
     setFieldState(next)
-    setRoomChoice({ players, field: next })
+    setPlayersState(fits)
+    setRoomChoice({ players: fits, field: next })
   }
 
   function setPlayers(next: number) {
@@ -242,26 +246,12 @@ export function StartScreen({
         </button>
         {adjusting && (
           <div id="create-options" className="create-options">
-            <div className="player-count-row">
-              <label htmlFor="player-count">{t('play.playerCount')}</label>
-              <select
-                id="player-count"
-                className="player-count"
-                value={players}
-                onChange={(event) => {
-                  setPlayers(Number(event.target.value))
-                }}
-              >
-                {Array.from(
-                  { length: PLAYER_LIMITS.max - PLAYER_LIMITS.min + 1 },
-                  (_, index) => PLAYER_LIMITS.min + index,
-                ).map((count) => (
-                  <option key={count} value={count}>
-                    {count}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <PlayerCount
+              id="player-count"
+              value={players}
+              max={maxPlayers(field)}
+              onChange={setPlayers}
+            />
             {players > 2 && isClassic(field) && (
               <p className="field-tip">{t('start.create.biggerIsNicer')}</p>
             )}

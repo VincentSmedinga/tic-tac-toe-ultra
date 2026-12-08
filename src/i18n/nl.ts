@@ -32,7 +32,7 @@ export const nl = {
     'Om de beurt zet je je vorm in een leeg vak. Wie als eerste genoeg vormen op een rij heeft, wint: naast elkaar, onder elkaar of schuin. Hoeveel dat er zijn, staat bij het veld. Kan niemand meer winnen, dan is het gelijkspel, ook als het veld nog niet vol is.',
   'info.fields.title': 'Grotere velden en meer spelers',
   'info.fields.body':
-    'Er kunnen twee tot twaalf spelers meedoen. Iedereen kiest een van de zesendertig vormen. Het klassieke veld is 3\u00a0×\u00a03, met drie op een rij. Grotere velden zijn 7\u00a0×\u00a07 en 15\u00a0×\u00a015, een piramide en een plus, met vijf op een rij. Op een eigen veld tot 19\u00a0×\u00a019 kies je zelf hoeveel er op een rij moeten, van drie tot negen. Voor een nieuwe kamer kies je het veld en het aantal spelers bij Aanpassen op de start. Op één scherm, tegen de computer en in een huis kies je het veld voordat het spel begint.',
+    'Er kunnen twee tot twaalf spelers meedoen. Een kleiner veld neemt er minder: 3\u00a0×\u00a03 hooguit drie, 7\u00a0×\u00a07 hooguit negen. Iedereen kiest een van de zesendertig vormen. Het klassieke veld is 3\u00a0×\u00a03, met drie op een rij. Grotere velden zijn 7\u00a0×\u00a07 en 15\u00a0×\u00a015, een piramide en een plus, met vijf op een rij. Op een eigen veld tot 19\u00a0×\u00a019 kies je zelf hoeveel er op een rij moeten, van drie tot negen. Voor een nieuwe kamer kies je het veld en het aantal spelers bij Aanpassen op de start. Op één scherm, tegen de computer en in een huis kies je het veld voordat het spel begint.',
   'info.together.title': 'Samen spelen',
   'info.together.body':
     'Op één scherm speel je om de beurt op hetzelfde apparaat. In een kamer speelt iedereen op een eigen apparaat: je maakt een kamer en geeft de code of de link aan de anderen. In een huis zie je wie van de familie er is. Je nodigt ze uit voor een spel, en wie ja zegt, speelt mee in een kamer. Een kamer of een huis maak je op de start.',
@@ -137,6 +137,7 @@ export const nl = {
 
   'play.chooseShapes': 'Vormen kiezen',
   'play.playerCount': 'Aantal spelers',
+  'play.fieldMaxPlayers': 'Op dit veld kunnen hooguit {count} spelers.',
   'play.playerChooses': 'Speler {number} kiest een vorm',
   'play.takenBy': 'speler {number}',
   'play.start': 'Start',

@@ -223,20 +223,48 @@ describe('StartScreen', () => {
       render(<StartScreen api={api} />)
       await openOptions(user)
       expect(screen.getByLabelText('Aantal spelers')).toHaveValue('2')
+      await user.click(screen.getByRole('button', { name: /^Groter/ }))
       await user.selectOptions(screen.getByLabelText('Aantal spelers'), '5')
       await user.click(screen.getByRole('button', { name: 'Nieuwe kamer' }))
       expect(api.createRoom).toHaveBeenCalledWith({
-        width: 3,
-        height: 3,
-        winLength: 3,
+        width: 7,
+        height: 7,
+        winLength: 5,
         players: 5,
       })
     })
 
-    it('offers two to twelve players', async () => {
+    it('offers two to three players on the classic field, and says that is the most', async () => {
       render(<StartScreen api={fakeApi()} />)
       await openOptions(userEvent.setup())
+      const count = screen.getByLabelText('Aantal spelers')
+      expect([...count.querySelectorAll('option')].map((option) => option.value)).toEqual([
+        '2',
+        '3',
+      ])
+      expect(count).toHaveAccessibleDescription('Op dit veld kunnen hooguit 3 spelers.')
+    })
+
+    it('makes the number of players the most a smaller field takes', async () => {
+      const api = fakeApi()
+      const user = userEvent.setup()
+      render(<StartScreen api={api} />)
+      await openOptions(user)
+      await user.click(screen.getByRole('button', { name: /^Groter/ }))
+      await user.selectOptions(screen.getByLabelText('Aantal spelers'), '7')
+      await user.click(screen.getByRole('button', { name: /^Klassiek/ }))
+      expect(screen.getByLabelText('Aantal spelers')).toHaveValue('3')
+      await user.click(screen.getByRole('button', { name: 'Nieuwe kamer' }))
+      expect(api.createRoom).toHaveBeenCalledWith({ width: 3, height: 3, winLength: 3, players: 3 })
+    })
+
+    it('offers two to twelve players on a big field, and says nothing of a limit', async () => {
+      const user = userEvent.setup()
+      render(<StartScreen api={fakeApi()} />)
+      await openOptions(user)
+      await user.click(screen.getByRole('button', { name: /^Groot/ }))
       const options = [...screen.getByLabelText('Aantal spelers').querySelectorAll('option')]
+      expect(screen.queryByText(/hooguit/)).not.toBeInTheDocument()
       expect(options.map((option) => option.value)).toEqual([
         '2',
         '3',
@@ -257,7 +285,7 @@ describe('StartScreen', () => {
       const user = userEvent.setup()
       await openOptions(user)
       expect(screen.queryByText(/groter veld leuker/)).not.toBeInTheDocument()
-      await user.selectOptions(screen.getByLabelText('Aantal spelers'), '4')
+      await user.selectOptions(screen.getByLabelText('Aantal spelers'), '3')
       expect(screen.getByText('Met meer dan twee spelers is een groter veld leuker.')).toBeVisible()
       await user.click(screen.getByRole('button', { name: /Groter/ }))
       expect(screen.queryByText(/groter veld leuker/)).not.toBeInTheDocument()
@@ -451,6 +479,8 @@ describe.each([
     resume: 'Back to room BCDF',
     house: 'Make a house',
     kinds: 'A room has a code of four letters without vowels, a house a code of six digits.',
+    count: 'Number of players',
+    limit: 'This field takes at most 3 players.',
   },
   {
     language: 'fy',
@@ -464,10 +494,12 @@ describe.each([
     house: 'Meitsje in hûs',
     kinds:
       'In keamer hat in koade fan fjouwer letters sûnder klinkers, in hûs in koade fan seis sifers.',
+    count: 'Oantal spilers',
+    limit: 'Op dit fjild kinne op syn meast 3 spilers.',
   },
 ] as const)(
   'the start screen in $language',
-  ({ language, heading, create, join, local, info, code, resume, house, kinds }) => {
+  ({ language, heading, create, join, local, info, code, resume, house, kinds, count, limit }) => {
     it('says everything in the language, also what went wrong and the way back to a room', async () => {
       setLanguage(language)
       setLastRoom('BCDF')
@@ -480,6 +512,14 @@ describe.each([
       expect(screen.getByRole('link', { name: local })).toBeVisible()
       expect(screen.getByRole('link', { name: info })).toHaveAttribute('href', '/info')
       expect(screen.getByRole('alert')).toHaveTextContent(code)
+      expect(dutchLeaks(language)).toEqual([])
+    })
+
+    it('says how many players the field takes, in the language', async () => {
+      setLanguage(language)
+      render(<StartScreen api={fakeApi()} />)
+      await openOptions(userEvent.setup())
+      expect(screen.getByLabelText(count)).toHaveAccessibleDescription(limit)
       expect(dutchLeaks(language)).toEqual([])
     })
 

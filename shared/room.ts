@@ -1,4 +1,4 @@
-import { OUTLINES } from './game/index.ts'
+import { cellCount, OUTLINES } from './game/index.ts'
 import type { GameConfig, OutlineId, PlayerId } from './game/index.ts'
 
 /**
@@ -35,6 +35,16 @@ export interface FieldSettings {
  * The sides are odd (3, 5, … 19), so a field has a middle; the row is any whole number from 3 to 9.
  */
 export const FIELD_LIMITS = { minSide: 3, maxSide: 19, minWin: 3, maxWin: 9 } as const
+
+/**
+ * The most players a field takes: as many as there are rows of `winLength` in its cells, so that
+ * each of them could have the marks a win needs, and never more than twelve. Classic 3 × 3 takes
+ * three, 5 × 5 with four in a row six, 7 × 7 with five nine, 15 × 15 twelve; an outline counts the
+ * cells it has. A room, a house and the start screens all keep to it.
+ */
+export function maxPlayers(field: FieldSettings): number {
+  return Math.min(PLAYER_LIMITS.max, Math.floor(cellCount(field) / field.winLength))
+}
 
 /** Classic tic-tac-toe, which a room is when nobody asks for anything else. */
 export const CLASSIC_FIELD: FieldSettings = { width: 3, height: 3, winLength: 3 }

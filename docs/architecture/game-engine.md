@@ -31,6 +31,8 @@ The product decisions are in [docs/plan.md](../plan.md), Decisions and Architect
 - The player of a game is the shape: the player id, the `player` of a move and the players of a stored game are shape ids (`cross`, `heart`, …).
 - `shared/shapes.ts` has the shape ids (thirty-six; new ones go at the end); `src/shapes/shapes.ts` has the drawings and what each comes from, the dictionaries the names.
 - The number of players is limited by the room (`PLAYER_LIMITS`), not by the number of shapes.
+- A field takes at most `maxPlayers(field)` players (`shared/room.ts`): ⌊cells ÷ winLength⌋, the cells of an outline as it has them, and never more than twelve (`shared/room.test.ts`).
+- `roomSettingsSchema` (`protocol.ts`) and the house's `invite` message (`house-protocol.ts`) refuse more players than the field takes, so the room and the house never see such a game.
 - The players `X` and `O` only occur in games and rooms stored before shapes could be chosen. They are read as the cross and the circle (`src/play/players.ts`, `upgradeRoom` in `server/room-logic.ts`).
 - `shared/room.ts` has the limits of a field and `isValidField`, which the room, the protocol and the field picker (`src/play/FieldPicker.tsx`) share.
 - `shared/protocol.ts` has every message and API shape as zod schemas, see [server.md](server.md).

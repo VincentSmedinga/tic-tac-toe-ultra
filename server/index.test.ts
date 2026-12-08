@@ -158,6 +158,22 @@ describe('making a room with a field of its own', () => {
     expect(rooms.size).toBe(0)
   })
 
+  it('refuses a room for more people than its field takes', async () => {
+    const { env, rooms } = fakeEnv()
+    for (const body of [
+      { width: 3, height: 3, winLength: 3, players: 4 },
+      { width: 7, height: 7, winLength: 5, players: 10 },
+      { width: 9, height: 9, winLength: 5, outline: 'plus', players: 10 },
+    ]) {
+      const response = await post(JSON.stringify(body), env)
+      expect(response.status, JSON.stringify(body)).toBe(400)
+      expect(await response.json()).toEqual({ error: 'bad-field' })
+    }
+    expect(rooms.size).toBe(0)
+    const fits = await post(JSON.stringify({ width: 3, height: 3, winLength: 3, players: 3 }), env)
+    expect(fits.status).toBe(201)
+  })
+
   it('makes the room with the field that was asked for', async () => {
     const { env, fields } = fakeEnv()
     const response = await post(JSON.stringify({ width: 7, height: 9, winLength: 5 }), env)

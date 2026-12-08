@@ -222,6 +222,63 @@ describe('inviting in the house', () => {
     })
   })
 
+  it('ticks no more people than the field takes, the one who invites counted', async () => {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(
+      house([
+        free('a', 'Anna', 'heart'),
+        free('b', 'Bas', 'star'),
+        free('c', 'Cor', 'moon'),
+        free('d', 'Dirk', 'bolt'),
+      ]),
+    )
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    await user.click(form.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(form.getByRole('checkbox', { name: 'Cor' }))
+    // Classic 3 × 3 takes three players.
+    expect(form.getByRole('checkbox', { name: 'Dirk' })).toBeDisabled()
+    await user.click(form.getByRole('button', { name: /^Groter/ }))
+    expect(form.getByRole('checkbox', { name: 'Dirk' })).toBeEnabled()
+  })
+
+  it('keeps the people ticked on a smaller field, and says why it sends nothing', async () => {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(
+      house([
+        free('a', 'Anna', 'heart'),
+        free('b', 'Bas', 'star'),
+        free('c', 'Cor', 'moon'),
+        free('d', 'Dirk', 'bolt'),
+      ]),
+    )
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    await user.click(form.getByRole('button', { name: /^Groter/ }))
+    for (const name of ['Bas', 'Cor', 'Dirk']) {
+      await user.click(form.getByRole('checkbox', { name }))
+    }
+    await user.click(form.getByRole('button', { name: /^Klassiek/ }))
+    for (const name of ['Bas', 'Cor', 'Dirk']) {
+      expect(form.getByRole('checkbox', { name })).toBeChecked()
+    }
+    const sent = socket.sent.length
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Op dit veld kunnen hooguit 3 spelers.')
+    expect(socket.sent).toHaveLength(sent)
+
+    await user.click(form.getByRole('checkbox', { name: 'Dirk' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toEqual({
+      type: 'invite',
+      people: ['b', 'c'],
+      field: { width: 3, height: 3, winLength: 3 },
+    })
+  })
+
   it('invites to a game on a field with an outline, and says which it is', async () => {
     const { sockets } = setup()
     const user = await enter()
@@ -551,6 +608,8 @@ describe('the people you can do something with', () => {
     )
     const { user } = await inHouse([anna, ...others])
     const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    // A big field takes twelve: the one who invites and eleven others.
+    await user.click(form.getByRole('button', { name: /^Groot/ }))
     const boxes = form.getAllByRole('checkbox')
     for (const box of boxes.slice(0, 11)) await user.click(box)
     await user.click(row('P11'))
@@ -681,6 +740,10 @@ describe.each([
     remove: 'Remove from the house',
     removed: 'You have been removed from the house.',
     back: 'Back to the start',
+    inviteButton: 'Invite',
+    bigger: /^Bigger/,
+    classic: /^Classic/,
+    limit: 'This field takes at most 3 players.',
   },
   {
     language: 'fy',
@@ -698,6 +761,10 @@ describe.each([
     remove: 'Út it hûs helje',
     removed: 'Do bist út it hûs helle.',
     back: 'Werom nei it begjin',
+    inviteButton: 'Noegje út',
+    bigger: /^Grutter/,
+    classic: /^Klassyk/,
+    limit: 'Op dit fjild kinne op syn meast 3 spilers.',
   },
 ] as const)(
   'the house in $language',
@@ -717,6 +784,10 @@ describe.each([
     remove,
     removed,
     back,
+    inviteButton,
+    bigger,
+    classic,
+    limit,
   }) => {
     afterEach(() => {
       vi.useRealTimers()
@@ -770,6 +841,30 @@ describe.each([
       )
       const list = within(screen.getByRole('region', { name: people }))
       expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual(rows)
+      expect(dutchLeaks(language)).toEqual([])
+    })
+
+    it('says how many players the field takes, in the language', async () => {
+      setLanguage(language)
+      setName('Anna')
+      const { sockets } = setup()
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: button }))
+      const socket = await connected(sockets)
+      socket.receive(
+        house([
+          { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
+          { id: 'b', name: 'Bas', shape: 'star', status: 'free' },
+          { id: 'c', name: 'Cor', shape: 'moon', status: 'free' },
+          { id: 'd', name: 'Dirk', shape: 'bolt', status: 'free' },
+        ]),
+      )
+      const form = within(screen.getByRole('form', { name: invite }))
+      await user.click(form.getByRole('button', { name: bigger }))
+      for (const box of form.getAllByRole('checkbox')) await user.click(box)
+      await user.click(form.getByRole('button', { name: classic }))
+      await user.click(form.getByRole('button', { name: inviteButton }))
+      expect(screen.getByRole('alert')).toHaveTextContent(limit)
       expect(dutchLeaks(language)).toEqual([])
     })
 

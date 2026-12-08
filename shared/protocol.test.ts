@@ -246,13 +246,23 @@ describe('the field of a room', () => {
 })
 
 describe('what a room is made with', () => {
-  const field = { width: 7, height: 7, winLength: 5 }
+  const field = { width: 15, height: 15, winLength: 5 }
 
   it('is the field, and how many people may play', () => {
     expect(roomSettingsSchema.safeParse(field).success).toBe(true)
     for (const players of [2, 3, 7, 12]) {
       expect(roomSettingsSchema.safeParse({ ...field, players }).success, `${players}`).toBe(true)
     }
+  })
+
+  it('is refused with more people than the field takes', () => {
+    const smaller = { width: 7, height: 7, winLength: 5 }
+    expect(roomSettingsSchema.safeParse({ ...smaller, players: 9 }).success).toBe(true)
+    expect(roomSettingsSchema.safeParse({ ...smaller, players: 10 }).success).toBe(false)
+    const classic = { width: 3, height: 3, winLength: 3 }
+    expect(roomSettingsSchema.safeParse(classic).success).toBe(true)
+    expect(roomSettingsSchema.safeParse({ ...classic, players: 3 }).success).toBe(true)
+    expect(roomSettingsSchema.safeParse({ ...classic, players: 4 }).success).toBe(false)
   })
 
   it('is refused with fewer than two or more than twelve people, or half a person', () => {

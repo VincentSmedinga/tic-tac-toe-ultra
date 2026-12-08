@@ -58,8 +58,20 @@ describe('a message from a person in a house', () => {
     expect(parse({ type: 'invite', people: ['b', 'b'], field })).toBeNull()
     expect(parse({ type: 'invite', people: ['b'], field: { ...field, width: 4 } })).toBeNull()
     const twelve = Array.from({ length: 12 }, (_, index) => `p${index.toString()}`)
-    expect(parse({ type: 'invite', people: twelve, field })).toBeNull()
-    expect(parse({ type: 'invite', people: twelve.slice(1), field })).not.toBeNull()
+    const big = { width: 15, height: 15, winLength: 5 }
+    expect(parse({ type: 'invite', people: twelve, field: big })).toBeNull()
+    expect(parse({ type: 'invite', people: twelve.slice(1), field: big })).not.toBeNull()
+  })
+
+  it('invites no more people than the field takes, the one who invites counted', () => {
+    const people = (count: number) =>
+      Array.from({ length: count }, (_, index) => `p${index.toString()}`)
+    const classic = { width: 3, height: 3, winLength: 3 }
+    expect(parse({ type: 'invite', people: people(2), field: classic })).not.toBeNull()
+    expect(parse({ type: 'invite', people: people(3), field: classic })).toBeNull()
+    const field = { width: 7, height: 7, winLength: 5 }
+    expect(parse({ type: 'invite', people: people(8), field })).not.toBeNull()
+    expect(parse({ type: 'invite', people: people(9), field })).toBeNull()
   })
 
   it('answers yes or no', () => {

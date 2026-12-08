@@ -6,7 +6,7 @@
 
 import { houseCodeSchema } from '../../shared/house-protocol.ts'
 import { MAX_NAME_LENGTH, roomCodeSchema, shapeSchema, tokenSchema } from '../../shared/protocol.ts'
-import { isValidField, isValidPlayerCount } from '../../shared/room.ts'
+import { isValidField, isValidPlayerCount, maxPlayers } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import type { ShapeId } from '../../shared/shapes.ts'
 
@@ -200,7 +200,9 @@ export function getRoomChoice(): RoomChoice | null {
     const { players, field } = JSON.parse(raw) as { players: number; field: FieldSettings }
     const { width, height, winLength, outline } = field
     const checked = { width, height, winLength, ...(outline === undefined ? {} : { outline }) }
-    return isValidPlayerCount(players) && isValidField(checked) ? { players, field: checked } : null
+    if (!isValidPlayerCount(players) || !isValidField(checked)) return null
+    // A choice from before fields had a limit may be for more players than its field takes.
+    return { players: Math.min(players, maxPlayers(checked)), field: checked }
   } catch {
     return null
   }
