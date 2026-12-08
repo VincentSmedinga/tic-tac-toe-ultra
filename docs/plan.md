@@ -602,6 +602,10 @@ Issue #153, part of #151. How they work is in [architecture/world.md](architectu
 - **A player who is defending in a battle can't attack until it is over (`busy`)** (2026-12-08, #153).
   Why: a player is in one battle at a time, so their countries change hands only through that battle, and a last life never takes away a country that is being played for.
   Alternative: letting them attack, and a country changing owner in the middle of its battle.
+- **A player who no longer owns a country is out, the same as a player without lives** (2026-12-08, #153).
+  It happens to a player who loses their last country while defending, which costs no life; their lives stay as they are, and the world is over once nobody is in.
+  Why: a player without a country borders nothing and could never attack again, and a shared world whose last player in was left like that would never end.
+  Alternative: giving such a player a country back, which would need new rules.
 - **The days of a world are calendar days in the Netherlands, from the day it began to the day it ended: 0 on the same day** (2026-12-08, #153).
   Why: as Statistieken counts days; a world begun on Monday evening and won on Tuesday morning took a day, not none.
   Alternatives: whole periods of 24 hours; counting the first day too (1 on the same day).

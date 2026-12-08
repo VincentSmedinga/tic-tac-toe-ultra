@@ -13,7 +13,8 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A world's field is one the engine plays with more than 36 cells (`isWorldField`), 7 × 7 with five in a row by default; `createWorld` refuses a smaller one with `field`.
 - A world has one to eight players, each with an id and a shape of their own, and no two begin in the same country (`players`, `country`).
 - At the start every country is its own bot country, except where the players begin, and every player has three lives (`START_LIVES`).
-- An owner is a player or a bot country; a player without lives is out and owns nothing.
+- An owner is a player or a bot country.
+- A player is out without lives or without a country, which a player can lose while defending (`isIn`); their lives stay as they are.
 - `checkAttack` answers who defends, or one code: `world-over`, `out`, `own`, `not-neighbour`, `busy` or `locked`, checked in that order.
 - `not-neighbour`: the country borders none of the attacker's, over land or over sea.
 - `busy`: somebody else's battle is going on for the country, or with the player who owns it, or with the attacker as its defender.

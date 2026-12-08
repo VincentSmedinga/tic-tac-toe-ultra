@@ -4,6 +4,7 @@ import {
   createWorld,
   defenderOf,
   finishBattle,
+  isIn,
   startBattle,
   START_LIVES,
   worldDays,
@@ -330,6 +331,26 @@ describe('the last life', () => {
   })
 })
 
+describe('a player who loses their last country while defending', () => {
+  it('is out, and keeps their lives', () => {
+    const near = battle(
+      battle(world([ann, bob]), 'ann', 'BBB', 'attacker'),
+      'ann',
+      'CCC',
+      'attacker',
+    )
+    const bobPlayer = near.players.find((player) => player.id === 'bob')
+    if (bobPlayer === undefined) throw new Error('no Bob')
+    expect(isIn(near, bobPlayer)).toBe(true)
+
+    const bobLost = battle(near, 'ann', 'EEE', 'attacker')
+    expect(lives(bobLost, 'bob')).toBe(3)
+    expect(isIn(bobLost, bobPlayer)).toBe(false)
+    expect(refusal(bobLost, 'bob', 'CCC')).toBe('out')
+    expect(bobLost.endedAt).toBeNull()
+  })
+})
+
 describe('who defends', () => {
   it('is a country held by a grown bot country, played with its level and character', () => {
     const ownsTwo = battle(world(), 'ann', 'BBB', 'attacker')
@@ -387,6 +408,18 @@ describe('the end of a world', () => {
     expect(lives(annOut, 'ann')).toBe(0)
     expect(annOut.endedAt).toBeNull()
     expect(checkAttack(annOut, map, 'bob', 'CCC', everybody)).toMatchObject({ ok: true })
+  })
+
+  it('is over when the last player in is out, after another lost every country defending', () => {
+    // Ann takes BBB and CCC, then Bob's only country EEE: Bob keeps his lives but is out.
+    const steps = ['BBB', 'CCC', 'EEE'].reduce(
+      (current, country) => battle(current, 'ann', country, 'attacker'),
+      world([ann, bob]),
+    )
+    expect(steps.endedAt).toBeNull()
+    const annOut = [1, 2, 3].reduce((current) => battle(current, 'ann', 'FFF', 'defender'), steps)
+    expect(annOut.winner).toBeNull()
+    expect(annOut.endedAt).toBe(START + 2000)
   })
 })
 

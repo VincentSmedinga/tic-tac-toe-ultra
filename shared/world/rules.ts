@@ -49,7 +49,7 @@ export interface WorldPlayer {
   readonly name: string
   /** The country the player began in. */
   readonly country: CountryCode
-  /** A player without lives is out: they can look, but not attack. */
+  /** A player without lives is out (`isIn`). */
   readonly lives: number
 }
 
@@ -123,15 +123,21 @@ export interface NewPlayer {
 export type WorldError = 'field' | 'players' | 'country'
 
 /**
- * Why a player can't attack a country: the world is won or over, the player is out (or isn't in
- * this world), they own it already, it borders none of theirs, a battle is going on for it or with
+ * Why a player can't attack a country: the world is won or over, the player is out (without lives
+ * or countries, or not in this world), they own it already, it borders none of theirs, a battle is going on for it or with
  * whoever owns it or with the attacker as defender (`busy`), or its owner isn't there (`locked`).
  */
 export type AttackError = 'world-over' | 'out' | 'own' | 'not-neighbour' | 'busy' | 'locked'
 
-/** The players who are in: they have lives left. */
-export function isIn(player: WorldPlayer): boolean {
-  return player.lives > 0
+/**
+ * Whether a player is in: they have lives left and own a country. A player who is out can look,
+ * but not attack: without lives, or without a country, which a player loses while defending.
+ */
+export function isIn(world: Pick<World, 'owners'>, player: WorldPlayer): boolean {
+  return (
+    player.lives > 0 &&
+    Object.values(world.owners).some((owner) => owner.kind === 'player' && owner.id === player.id)
+  )
 }
 
 /** Whether a field is one a world is played on: one the engine plays, with more than 36 cells. */
@@ -227,7 +233,7 @@ export function checkAttack(
   | { readonly ok: false; readonly error: AttackError } {
   if (world.endedAt !== null) return { ok: false, error: 'world-over' }
   const player = world.players.find(({ id }) => id === attacker)
-  if (player === undefined || !isIn(player)) return { ok: false, error: 'out' }
+  if (player === undefined || !isIn(world, player)) return { ok: false, error: 'out' }
   const owner = world.owners[country]
   if (owner?.kind === 'player' && owner.id === attacker) return { ok: false, error: 'own' }
   const borders = Object.entries(world.owners).some(
@@ -285,8 +291,9 @@ export function startBattle(
  * Ends the battle the attacker is fighting for a country, with its result and the id of the
  * stored game. The attacker who wins gets the country; the attacker who loses loses a life and no
  * country, and with the last one all their countries go to whoever defended and they are out. A
- * draw changes nothing, and a defender never loses a life. Then the world is won when one player
- * owns every country, and over when every player is out.
+ * draw changes nothing, and a defender never loses a life, though a player who loses their last
+ * country while defending is out. Then the world is won when one player owns every country, and
+ * over when every player is out.
  */
 export function finishBattle(
   world: World,
@@ -317,7 +324,7 @@ export function finishBattle(
     players = players.map((player) =>
       player.id === attacker ? { ...player, lives: player.lives - 1 } : player,
     )
-    if (players.some((player) => player.id === attacker && !isIn(player))) {
+    if (players.some((player) => player.id === attacker && player.lives <= 0)) {
       owners = Object.fromEntries(
         Object.entries(owners).map(([code, owner]) => [
           code,
@@ -329,7 +336,7 @@ export function finishBattle(
 
   const battle: Battle = { country, attacker, defender: fight.defender, result, gameId, at: now }
   const winner = soleOwner(owners)
-  const over = winner !== null || !players.some(isIn)
+  const over = winner !== null || !players.some((player) => isIn({ owners }, player))
   return {
     ok: true,
     world: {
