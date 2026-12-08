@@ -24,7 +24,7 @@ describe('InfoPage', () => {
       'Zo speel je',
       'Grotere velden en meer spelers',
       'Samen spelen',
-      'Tegen de computer',
+      'Tegen een bot',
       'Gespeelde spellen en statistieken',
       'Volledig scherm',
       'Uiterlijk en taal',
@@ -39,7 +39,7 @@ describe('InfoPage', () => {
     expect(link('Grotere velden en meer spelers', 'Naar de start')).toHaveAttribute('href', '/')
     expect(link('Samen spelen', 'Samen op één scherm')).toHaveAttribute('href', '/samen')
     expect(link('Samen spelen', 'Naar de start')).toHaveAttribute('href', '/')
-    expect(link('Tegen de computer', 'Tegen de computer')).toHaveAttribute('href', '/computer')
+    expect(link('Tegen een bot', 'Tegen een bot')).toHaveAttribute('href', '/bot')
     expect(link('Gespeelde spellen en statistieken', 'Gespeelde spellen')).toHaveAttribute(
       'href',
       '/spellen',
@@ -55,8 +55,8 @@ describe('InfoPage', () => {
     render(<InfoPage />)
     await userEvent
       .setup()
-      .click(section('Tegen de computer').getByRole('link', { name: 'Tegen de computer' }))
-    expect(window.location.pathname).toBe('/computer')
+      .click(section('Tegen een bot').getByRole('link', { name: 'Tegen een bot' }))
+    expect(window.location.pathname).toBe('/bot')
   })
 
   it('has what the settings page had as Over: the family, the version, the fonts and the code', () => {
@@ -72,8 +72,8 @@ describe('InfoPage', () => {
   })
 
   it.each([
-    ['en', 'Info', 'How to play', 'Against the computer', 'Settings', 'About'],
-    ['fy', 'Ynfo', 'Sa spilest it', 'Tsjin de kompjûter', 'Ynstellingen', 'Oer'],
+    ['en', 'Info', 'How to play', 'Against a bot', 'Settings', 'About'],
+    ['fy', 'Ynfo', 'Sa spilest it', 'Tsjin in bot', 'Ynstellingen', 'Oer'],
   ] as const)(
     'is in %s, with no Dutch left',
     (language, title, play, computer, settings, about) => {
@@ -83,7 +83,7 @@ describe('InfoPage', () => {
       expect(screen.getByRole('region', { name: play })).toBeVisible()
       expect(section(computer).getByRole('link', { name: computer })).toHaveAttribute(
         'href',
-        '/computer',
+        '/bot',
       )
       expect(screen.getByRole('link', { name: settings })).toHaveAttribute('href', '/instellingen')
       expect(screen.getByRole('region', { name: about })).toBeVisible()

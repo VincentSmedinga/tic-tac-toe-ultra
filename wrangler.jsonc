@@ -33,6 +33,7 @@
       "/api/*",
       "/",
       "/samen",
+      "/bot",
       "/computer",
       "/spellen",
       "/statistieken",

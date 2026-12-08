@@ -308,7 +308,7 @@ export function StartScreen({
       <Link to="/samen" className="button">
         {t('start.local.title')}
       </Link>
-      <Link to="/computer" className="button">
+      <Link to="/bot" className="button">
         {t('computer.title')}
       </Link>
 

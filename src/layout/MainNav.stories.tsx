@@ -37,7 +37,7 @@ type Story = StoryObj<typeof meta>
 /** A whole screen as the game shows it: the header, the menu and the screen in `main`. */
 function Page({ route, children }: { route: Route; children: ReactNode }) {
   const [{ language }] = useGlobals()
-  const inGame = route.name === 'local' || route.name === 'computer' || route.name === 'room'
+  const inGame = route.name === 'local' || route.name === 'bot' || route.name === 'room'
   return (
     <div key={String(language)} className="app" data-screen={inGame ? 'game' : 'page'}>
       <SiteHeader />

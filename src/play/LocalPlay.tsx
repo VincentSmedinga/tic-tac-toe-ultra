@@ -12,7 +12,7 @@ import type { ShapeId } from '../shapes/shapes.ts'
 import { navigate } from '../online/route.ts'
 import { useScrollToTop } from '../online/scroll.ts'
 import { Board } from './Board.tsx'
-import type { Opponent } from './computer.ts'
+import type { Bots } from './computer.ts'
 import { fieldLabel } from './field.ts'
 import { usePlayMode } from './playMode.ts'
 import { PlayModeButton } from './PlayModeButton.tsx'
@@ -69,31 +69,40 @@ function describe(
   }
 }
 
-/** What the status line says in a game against the computer: you are "you", it is "the computer". */
+/**
+ * What the status line says in a game against bots: you are "you", a bot is called by its name
+ * ("Bot 2 denkt na…"), and after a bot's move it says where it played, for who can't see the board.
+ */
 function describeAgainst(
   t: Text,
-  computer: ShapeId,
+  bots: Bots,
   game: GameState,
 ): { player: string | null; text: string; moved: string | null } {
   const { status } = game
+  const nameOf = (player: string) => bots.players.find(({ shape }) => shape === player)?.name
   const last = game.moves.at(-1)
-  // For who can't see the board: where the computer played, said with what comes next.
+  const mover = last && nameOf(last.player)
   const moved =
-    last?.player === computer ? t('computer.moved', { row: last.y + 1, column: last.x + 1 }) : null
+    last && mover !== undefined
+      ? t('computer.moved', { name: mover, row: last.y + 1, column: last.x + 1 })
+      : null
   switch (status.kind) {
-    case 'won':
+    case 'won': {
+      const winner = nameOf(status.winner)
       return {
         player: status.winner,
-        text: t(status.winner === computer ? 'computer.won' : 'status.youWon'),
+        text: winner === undefined ? t('status.youWon') : t('computer.won', { name: winner }),
         moved,
       }
+    }
     case 'draw':
       return { player: null, text: t('status.draw'), moved }
     case 'playing': {
+      const thinking = nameOf(status.next)
       const text =
-        status.next === computer
-          ? t('computer.thinking')
-          : t(game.moveCount === 0 ? 'status.youStart' : 'status.yourTurn')
+        thinking === undefined
+          ? t(game.moveCount === 0 ? 'status.youStart' : 'status.yourTurn')
+          : t('computer.thinking', { name: thinking })
       return { player: status.next, text, moved }
     }
   }
@@ -103,16 +112,16 @@ interface LocalPlayProps {
   /** The players of the first round, in turn order. */
   shapes: Shapes
   field: FieldSettings
-  /** Set when one of the shapes is played by the computer. */
-  opponent?: Opponent
+  /** Set when the other shapes are played by bots. */
+  bots?: Bots
   onChooseAgain: () => void
 }
 
 /**
  * A game on this screen alone, from the first move to the next round: between people who share the
- * screen, or against the computer. The engine runs here; nothing is sent or kept anywhere.
+ * screen, or against bots. The engine runs here; nothing is sent or kept anywhere.
  */
-export function LocalPlay({ shapes, field, opponent, onChooseAgain }: LocalPlayProps) {
+export function LocalPlay({ shapes, field, bots, onChooseAgain }: LocalPlayProps) {
   const [{ game }, dispatch] = useReducer(reducer, undefined, () => newGame(0, shapes, field))
   // The replay, from its start or from its summary ("Bekijk samenvatting").
   const [replaying, setReplaying] = useState<false | 'replay' | 'summary'>(false)
@@ -120,17 +129,19 @@ export function LocalPlay({ shapes, field, opponent, onChooseAgain }: LocalPlayP
   useScrollToTop(replaying ? 'replay' : 'board')
   const t = useText()
   const names = usePlayerNames()
-  const { player, text, moved } = opponent
-    ? describeAgainst(t, opponent.shape, game)
+  const { player, text, moved } = bots
+    ? describeAgainst(t, bots, game)
     : { ...describe(t, names, game), moved: null }
-  const computerTurn = game.status.kind === 'playing' && game.status.next === opponent?.shape
-  useComputerMove(game, opponent, (cell) => {
+  const { status } = game
+  const botTurn =
+    status.kind === 'playing' && bots?.players.some(({ shape }) => shape === status.next) === true
+  useComputerMove(game, bots, (cell) => {
     dispatch({ type: 'play', cell })
   })
   /** What a player is called in the row of the full screen mode. */
   const rowName = (shape: ShapeId) => {
-    if (!opponent) return names.nameOf(shape)
-    return t(shape === opponent.shape ? 'computer.name' : 'computer.you')
+    if (!bots) return names.nameOf(shape)
+    return bots.players.find((bot) => bot.shape === shape)?.name ?? t('computer.you')
   }
   const {
     on: modeOn,
@@ -180,12 +191,16 @@ export function LocalPlay({ shapes, field, opponent, onChooseAgain }: LocalPlayP
           </span>
         </p>
         <p className="field-label">{fieldLabel(t, field)}</p>
-        {opponent && <p className="field-label">{opponent.label}</p>}
+        {bots?.players.map(({ shape, label }) => (
+          <p key={shape} className="field-label">
+            {label}
+          </p>
+        ))}
         <PlayModeButton on={modeOn} toggle={toggleMode} attachTrigger={attachTrigger} />
       </div>
       <Board
         game={game}
-        interactive={!computerTurn}
+        interactive={!botTurn}
         onPlay={(cell) => {
           dispatch({ type: 'play', cell })
         }}
@@ -202,7 +217,7 @@ export function LocalPlay({ shapes, field, opponent, onChooseAgain }: LocalPlayP
             {t('play.rematch')}
           </button>
           <button type="button" className="rematch rematch-quiet" onClick={onChooseAgain}>
-            {t(opponent ? 'computer.change' : 'play.otherShapes')}
+            {t(bots ? 'computer.change' : 'play.otherShapes')}
           </button>
           <button
             type="button"

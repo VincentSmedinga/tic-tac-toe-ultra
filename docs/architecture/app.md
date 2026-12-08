@@ -5,10 +5,11 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 
 ## Screens and the router
 
-- `src/online/route.ts` and `Link.tsx` are a minimal router on `history.pushState`: `/` the start screen, `/samen` the game on one screen, `/computer` a game against the computer (see [computer.md](computer.md)), `/kamer/<code>` a room, `/huis/<code>` a house (see [house.md](house.md)), `/spellen`, `/spel/<id>`, `/statistieken`, `/instellingen`, `/info`.
+- `src/online/route.ts` and `Link.tsx` are a minimal router on `history.pushState`: `/` the start screen, `/samen` the game on one screen, `/bot` a game against one to four bots (see [computer.md](computer.md)), with `/computer` as its old address, `/kamer/<code>` a room, `/huis/<code>` a house (see [house.md](house.md)), `/spellen`, `/spel/<id>`, `/statistieken`, `/instellingen`, `/info`.
 - The addresses stay Dutch in every language.
 - A new address goes in the router, in `PAGE_PATHS` and in `run_worker_first`, see [pwa.md](pwa.md).
-- `StartScreen.tsx` is about one thing: "Nieuwe kamer", a room made with what the last one was made with (`getRoomChoice` in `identity.ts`, a classic room for two the first time). A line "2 spelers · 3 × 3, drie op een rij · Aanpassen" opens the number of players and the field picker. Joining with a code is one row, "Samen op één scherm" and "Tegen de computer" buttons, a line says whose name is used and links to the settings, and the last line links to Info.
+- An old address stays in all three and in `OLD_PATHS` (`route.ts`), which puts the address of today in its place without a new history entry (`App.test.tsx`).
+- `StartScreen.tsx` is about one thing: "Nieuwe kamer", a room made with what the last one was made with (`getRoomChoice` in `identity.ts`, a classic room for two the first time). A line "2 spelers · 3 × 3, drie op een rij · Aanpassen" opens the number of players and the field picker. Joining with a code is one row, "Samen op één scherm" and "Tegen een bot" buttons, a line says whose name is used and links to the settings, and the last line links to Info.
 - "Aantal spelers" on the start screen and on `/samen` is `PlayerCount.tsx`: from two up to what the field takes (`maxPlayers`), with "Op dit veld kunnen hooguit {count} spelers." under it when that is fewer than twelve.
 - A field that takes fewer players than are chosen makes the number its most (`Game.test.tsx`, `StartScreen.test.tsx`).
 - `src/info/InfoPage.tsx` (`/info`) explains the game: a section per subject with links to where it is done, and Over (the version, the fonts, the code).
@@ -47,7 +48,7 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - On a phone each tab is an icon over its name; from 48 rem the icon is beside the name and the tabs are in the middle; in a window less than 30 rem high it is compact (icon beside name, about 48 px, tabs of 44 by 44 px at least).
 - `html` has a `scroll-padding-bottom` a little higher than the bar, so a control that gets the focus is scrolled above it and never behind it (`e2e/appearance.spec.ts`).
 - On a touch screen with a text field focused (the on-screen keyboard) it stops sticking, so it neither covers the field nor floats over the page.
-- `.app` has `data-screen="game"` on `/samen`, on `/computer` and in a room. Then, on a phone (below 48 rem, or less than 30 rem high), the header shows nothing and keeps the title for screen readers; the Start tab is the way back.
+- `.app` has `data-screen="game"` on `/samen`, on `/bot` and in a room. Then, on a phone (below 48 rem, or less than 30 rem high), the header shows nothing and keeps the title for screen readers; the Start tab is the way back.
 - The layer of the play mode covers it, and makes it `inert` with the rest of the page (see [play-mode.md](play-mode.md)).
 - `.app` is as wide as the window; `main` is at most `--app-width` (a look may change it) less the margins.
 - A new screen goes in the menu only if it is one of the places you move between all day; anything else is reached from a screen.

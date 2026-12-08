@@ -255,3 +255,8 @@
   font-size: 0.9375rem;
   font-weight: 600;
 }
+
+/* Against bots the screen takes the whole column, so that an open bot has room for two choices. */
+.choose-bots {
+  width: 100%;
+}

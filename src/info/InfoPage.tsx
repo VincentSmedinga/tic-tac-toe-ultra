@@ -42,7 +42,7 @@ const SUBJECTS: readonly Subject[] = [
     id: 'computer',
     title: 'info.computer.title',
     body: 'info.computer.body',
-    links: [{ to: '/computer', label: 'computer.title' }],
+    links: [{ to: '/bot', label: 'computer.title' }],
   },
   {
     id: 'games',

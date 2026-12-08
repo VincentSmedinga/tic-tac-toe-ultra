@@ -4,12 +4,12 @@ import { houseCodeSchema } from '../../shared/house-protocol.ts'
 import { roomCodeSchema } from '../../shared/protocol.ts'
 import { pushEntry } from './scroll.ts'
 
-/** Where in the app we are: the start screen, the game on one screen or against the computer, a room, a house, played games, the statistics, the settings, or the page that explains the game. */
+/** Where in the app we are: the start screen, the game on one screen or against bots, a room, a house, played games, the statistics, the settings, or the page that explains the game. */
 export type Route =
   | { name: 'start'; notice?: 'bad-code' | 'bad-house-code' }
   | { name: 'local' }
-  /** One player against the computer, on this screen. */
-  | { name: 'computer' }
+  /** One player against one to four bots, on this screen; `/computer` was its address before. */
+  | { name: 'bot' }
   | { name: 'room'; code: string }
   /** A house, where the family meets: see docs/architecture/house.md. */
   | { name: 'house'; code: string }
@@ -25,7 +25,7 @@ export type Route =
 export function parseRoute(pathname: string): Route {
   const parts = pathname.split('/').filter(Boolean)
   if (parts.length === 1 && parts[0] === 'samen') return { name: 'local' }
-  if (parts.length === 1 && parts[0] === 'computer') return { name: 'computer' }
+  if (parts.length === 1 && (parts[0] === 'bot' || parts[0] === 'computer')) return { name: 'bot' }
   if (parts.length === 1 && parts[0] === 'spellen') return { name: 'games' }
   if (parts.length === 1 && parts[0] === 'statistieken') return { name: 'stats' }
   if (parts.length === 1 && parts[0] === 'instellingen') return { name: 'settings' }
@@ -56,6 +56,17 @@ export function housePath(code: string): string {
 
 export function gamePath(id: string): string {
   return `/spel/${encodeURIComponent(id)}`
+}
+
+/** The address the page had before, for a link or an installed shortcut that still has it. */
+const OLD_PATHS: Readonly<Record<string, string>> = { '/computer': '/bot', '/computer/': '/bot' }
+
+/** Puts the address of today in the browser for an old one, without a new history entry. */
+export function replaceOldPath(): void {
+  const path = OLD_PATHS[window.location.pathname]
+  if (path === undefined) return
+  const { search, hash } = window.location
+  window.history.replaceState(window.history.state, '', `${path}${search}${hash}`)
 }
 
 const listeners = new Set<() => void>()

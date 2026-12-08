@@ -13,7 +13,7 @@ import { ComputerGame } from './play/ComputerGame.tsx'
 import { Game } from './play/Game.tsx'
 import { HousePage } from './house/HousePage.tsx'
 import { RoomPage } from './online/RoomPage.tsx'
-import { useRoute } from './online/route.ts'
+import { replaceOldPath, useRoute } from './online/route.ts'
 import { StartScreen } from './online/StartScreen.tsx'
 import { Wallpaper } from './appearance/Wallpaper.tsx'
 
@@ -25,8 +25,12 @@ export function App() {
   useEffect(() => {
     applyLanguage(language)
   }, [language])
+  // An old address shows its page under the address of today (`/computer` is `/bot`).
+  useEffect(() => {
+    replaceOldPath()
+  }, [route.name])
   // On a phone a game has the screen to itself: the header shows nothing (SiteHeader.css).
-  const inGame = route.name === 'local' || route.name === 'computer' || route.name === 'room'
+  const inGame = route.name === 'local' || route.name === 'bot' || route.name === 'room'
   return (
     <div className="app" data-screen={inGame ? 'game' : 'page'}>
       <AppearanceSync />
@@ -36,7 +40,7 @@ export function App() {
       <main>
         {route.name === 'start' && <StartScreen notice={route.notice} />}
         {route.name === 'local' && <Game />}
-        {route.name === 'computer' && <ComputerGame />}
+        {route.name === 'bot' && <ComputerGame />}
         {route.name === 'room' && <RoomPage key={route.code} code={route.code} />}
         {route.name === 'house' && <HousePage key={route.code} code={route.code} />}
         {route.name === 'games' && <GamesPage />}

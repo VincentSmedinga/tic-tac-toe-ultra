@@ -39,6 +39,7 @@ describe('App', () => {
   it('has the menu, right after the title, on a screen with a game as on every other', () => {
     for (const [path, screenKind] of [
       ['/samen', 'game'],
+      ['/bot', 'game'],
       ['/computer', 'game'],
       ['/spellen', 'page'],
     ] as const) {
@@ -60,16 +61,25 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Start' })).toBeVisible()
   })
 
-  it('goes from the start screen to a game against the computer, with a way back', async () => {
+  it('goes from the start screen to a game against bots, with a way back', async () => {
     openAt('/')
     const user = userEvent.setup()
-    await user.click(screen.getByRole('link', { name: 'Tegen de computer' }))
-    expect(window.location.pathname).toBe('/computer')
+    await user.click(screen.getByRole('link', { name: 'Tegen een bot' }))
+    expect(window.location.pathname).toBe('/bot')
     expect(document.querySelector('.app')).toHaveAttribute('data-screen', 'game')
     await user.click(await screen.findByRole('button', { name: 'Start' }))
     expect(screen.getByRole('group', { name: 'Speelveld' })).toBeVisible()
     await user.click(menu().getByRole('link', { name: 'Start' }))
     expect(await screen.findByRole('button', { name: 'Nieuwe kamer' })).toBeVisible()
+  })
+
+  it('shows the game against bots at /bot for the old address /computer, without a new entry', () => {
+    const before = window.history.length
+    openAt('/computer?x=1')
+    expect(window.location.pathname).toBe('/bot')
+    expect(window.location.search).toBe('?x=1')
+    expect(window.history.length).toBe(before + 1)
+    expect(screen.getByRole('region', { name: 'Tegen een bot' })).toBeVisible()
   })
 
   it('says so on the start screen when the address of a room is no code', () => {
