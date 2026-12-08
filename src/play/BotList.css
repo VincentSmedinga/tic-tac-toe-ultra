@@ -23,6 +23,12 @@
   border-top: 2px solid var(--line);
 }
 
+/* The open row stands apart from the others by a light tint of the text colour. */
+.bot-row[data-open] {
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
 .bot-row-button {
   border: 0;
   border-radius: var(--radius);
