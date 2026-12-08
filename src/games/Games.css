@@ -56,6 +56,13 @@
   font-weight: 600;
 }
 
+.game-page-players {
+  justify-content: center;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
 .game-player,
 .game-result {
   display: inline-flex;

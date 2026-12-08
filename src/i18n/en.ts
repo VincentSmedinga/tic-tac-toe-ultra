@@ -114,6 +114,8 @@ export const en: Dictionary = {
   'shape.anchor': 'anchor',
   'shape.eye': 'eye',
   'player.withShape': '{name} ({shape})',
+  'player.bot': 'Bot',
+  'player.botNumbered': 'Bot {number}',
   'player.anonymous': 'New player',
   'player.you': 'you',
   'player.youShort': '{name} (you)',
@@ -422,6 +424,9 @@ export const en: Dictionary = {
   'gamePage.title': 'Game of {date}',
   'gamePage.again': 'Play again',
   'gamePage.share': 'Show this game to someone else with this link:',
+  'gamePage.players': 'Players',
+  'gamePage.bot': '{name} · {level} · {character}',
+  'gamePage.botLevel': '{name} · {level}',
 
   'stats.title': 'Statistics',
   'stats.loading': 'Fetching the statistics…',

@@ -33,6 +33,17 @@ A game where many players play noughts and crosses together on one big field, ea
   Anything about how long a game took leaves out games without `startedAt`; the players X and O of old games are read as the cross and the circle.
   The time of every move is **not** kept (so no thinking time per player, nor a fastest or slowest move); the rooms that were made and the rounds each had **are**: a room has an id of its own (`room-id` in its storage, since the code is used again once a room is gone), notes itself in the archive when it is made (`rooms` table: id, time, seats; a failed note only loses one count, the room still works), and every game it hands over carries that id in a `room_id` column next to the game and never in it, so a room's rounds are its games.
   Rooms and games from before this have no id and are not counted as rooms.
+  **Later (2026-12-07, #136):** owners are linked to their player by id, not by position, see "Bots in stored games and statistics" below; what is said about rows from before stays valid.
+  **Bots in stored games and statistics (#136).** Decided with Vincent on 2026-12-07, before any room has a bot (#138).
+  - **A bot is a stored player with `ai: { level, character }` and no name.**
+    Why: the server only sends codes and the app has the words, so the app makes "Bot", or "Bot 1", "Bot 2" … in the order of the players, in the reader's language; level and character are what the statistics and the replay need to tell games apart (#52).
+    Alternatives: a stored name "Computer" (one language, and a typed name is never translated); a separate list of bots next to the players.
+  - **Owners are linked to players by id, not by position.** A room hands each owner over with the player it was; a bot has no owner, so nothing about it is in the `players` table.
+    Why: a bot is a player without an owner, so the lists no longer line up, and an id is right whatever the seats are.
+    Alternative: storing an empty owner for a bot (a row in `players` that belongs to nobody).
+  - **The statistics count games with bots in the totals, and leave bots out of everything that names a shape** (the shapes, the pairs, the fastest win, the longest run).
+    Why: a game with bots is a real game the family played, but a shape's numbers are about the people who play it, and a bot's wins under a shape would be credited to whoever plays that shape another time.
+    Alternatives: leaving games with bots out altogether (they are real games); counting bots apart (a new part of the page Statistieken, which nobody designed).
 - **TypeScript, React and Vite on Cloudflare.** The same set-up as [Blokhut](https://github.com/VincentSmedinga/blokhut): pnpm, Node 24, Vitest, Playwright, Storybook, Cloudflare, Conventional Commits, pull requests only. Realtime through Durable Objects.
 - **One Cloudflare Worker for the site and the rooms.** A Durable Object can't live in a Pages project, so the app is a Worker with static assets (`wrangler.jsonc`, `@cloudflare/vite-plugin`) and the rooms are Durable Objects in the same Worker; `pnpm dev` runs all of it in one Vite server.
   A pull request's preview is a Worker of its own (`tic-tac-toe-ultra-pr-<number>`, with its own rooms), deleted when the pull request closes, because Workers with Durable Objects get no version-URL previews.

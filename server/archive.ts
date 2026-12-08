@@ -23,10 +23,16 @@ export class Archive extends DurableObject<Env> {
 
   /**
    * Keeps a finished game, as it ended at `finishedAt` (not when it got here: a save can be tried
-   * again later); `owners` are the tokens of its players, which are stored as hashes.
+   * again later); the tokens of its `owners` are stored as hashes.
    */
   async save(game: NewGame, finishedAt: number): Promise<void> {
-    const owners = await Promise.all(game.owners.map(hashToken))
+    const owners = await Promise.all(
+      game.owners.map(async (owner) =>
+        typeof owner === 'string'
+          ? hashToken(owner)
+          : { ...owner, token: await hashToken(owner.token) },
+      ),
+    )
     this.store.save({ ...game, owners }, finishedAt)
   }
 
