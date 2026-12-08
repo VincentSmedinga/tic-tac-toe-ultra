@@ -588,6 +588,24 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
   This is the one way to sit down in a room whose game has started (see the seats under Decisions).
 - **Not now:** a chat and sending emoji; a ban, a "leave the house" button, and removing somebody who isn't free.
 
+## The rules of a world
+
+Issue #153, part of #151. How they work is in [architecture/world.md](architecture/world.md), Rules.
+
+- **A country held by a bot country is defended by that bot country, with its level and character** (2026-12-08, #153).
+  A country France has taken plays as France, at France's level.
+  Why: the bot country grows as one opponent, and a big country that takes small ones makes them harder to win back.
+  Alternatives: the country's own level with the holder's character; the country's own level and character whoever holds it.
+- **One battle going on per attacker: a new attack takes the place of one the attacker never finished** (2026-12-08, #153).
+  Why: a battle against a bot that is never finished changes nothing (#151), and a battle left behind would otherwise keep its country busy for ever.
+  Alternatives: refusing a new attack until a time-out ends the old one; several battles at once.
+- **A player who is defending in a battle can't attack until it is over (`busy`)** (2026-12-08, #153).
+  Why: a player is in one battle at a time, so their countries change hands only through that battle, and a last life never takes away a country that is being played for.
+  Alternative: letting them attack, and a country changing owner in the middle of its battle.
+- **The days of a world are calendar days in the Netherlands, from the day it began to the day it ended: 0 on the same day** (2026-12-08, #153).
+  Why: as Statistieken counts days; a world begun on Monday evening and won on Tuesday morning took a day, not none.
+  Alternatives: whole periods of 24 hours; counting the first day too (1 on the same day).
+
 ## Milestones
 
 - **0 · Foundation:** project, CI, deploy.

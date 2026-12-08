@@ -74,7 +74,7 @@ Tests sit next to the code as `*.test.ts(x)`: in `src/` they run in jsdom, in `s
 ## Structure
 
 - `shared/game/`: the game engine and the computer player, pure TypeScript with no browser or Node APIs, for both the app and the server.
-- `shared/`: what the app and the server share: the engine, `protocol.ts` and `house-protocol.ts` (the WebSocket messages, zod), `room.ts`, `house.ts` and `bots.ts`.
+- `shared/`: what the app and the server share: the engine, `protocol.ts` and `house-protocol.ts` (the WebSocket messages, zod), `room.ts`, `house.ts`, `bots.ts` and `world/`, the rules of a world.
 - `src/`: the React app: board, shapes, lobby, replay, statistics, settings and info.
 - `server/`: the Worker (`index.ts`) and the rooms, houses and archive (Durable Objects); the server is authoritative.
 - `service-worker/`: the service worker's source and the build step that writes `sw.js`.
@@ -91,6 +91,7 @@ Read the file for the area you work in before changing it:
 - [house.md](docs/architecture/house.md): the house, where the family meets: its server, messages and screen.
 - [computer.md](docs/architecture/computer.md): the computer player: its levels, its characters and the game against it.
 - [stats.md](docs/architecture/stats.md): the statistics API and the page Statistieken.
+- [world.md](docs/architecture/world.md): world mode: the rules of a world in `shared/world/`.
 - [app.md](docs/architecture/app.md): screens, the router, scrolling between screens, the footer.
 - [appearance.md](docs/architecture/appearance.md): looks, light and dark, shape colours and their tests.
 - [board.md](docs/architecture/board.md): the board's lines, cells and frame.
