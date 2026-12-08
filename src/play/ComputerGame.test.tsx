@@ -200,7 +200,7 @@ describe('a game against bots', () => {
       expect(button(/^Speelt met: kruis/)).toBeVisible()
     })
 
-    it('let you choose the shape of a bot, but not one that is taken', async () => {
+    it('let you choose the shape of a bot, without the shapes that are taken', async () => {
       const user = userEvent.setup()
       render(<ComputerGame />)
       await user.click(button(/^Groter/))
@@ -208,8 +208,13 @@ describe('a game against bots', () => {
       await user.click(row('Bot 2'))
       await user.click(button(/^Speelt met: vierkant/))
       const theirs = group('Vorm van Bot 2')
-      expect(theirs.getByRole('button', { name: 'kruis, van jou' })).toBeDisabled()
-      expect(theirs.getByRole('button', { name: 'cirkel, van Bot 1' })).toBeDisabled()
+      expect(theirs.getByRole('button', { name: 'vierkant' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(theirs.queryByRole('button', { name: /^kruis/ })).not.toBeInTheDocument()
+      expect(theirs.queryByRole('button', { name: /^cirkel/ })).not.toBeInTheDocument()
+      expect(theirs.getAllByRole('button')).toHaveLength(34)
       await user.click(theirs.getByRole('button', { name: 'hart' }))
       expect(button(/^Speelt met: hart/)).toBeVisible()
     })
@@ -408,41 +413,88 @@ describe('a game against bots', () => {
   })
 
   describe.each([
-    [
-      'en',
-      'Against a bot',
-      /^Bigger/,
-      'Set up Bot 2',
-      '+ Add a bot',
-      'Bot 2 added: Medium, Even',
-      /^Row 1, column 1:/,
-      'Bot 1 is thinking…',
-    ],
-    [
-      'fy',
-      'Tsjin in bot',
-      /^Grutter/,
-      'Bot 2 ynstelle',
-      '+ Bot derby',
-      'Bot 2 derby: Gemiddeld, Gewoan',
-      /^Rige 1, kolom 1:/,
-      'Bot 1 tinkt nei…',
-    ],
-  ] as const)('in %s', (language, title, bigger, second, adding, added, first, thinking) => {
-    it('has no Dutch in the list of bots or in the game', async () => {
-      setLanguage(language)
+    {
+      language: 'en',
+      title: 'Against a bot',
+      classic: /^Classic/,
+      big: /^Big15/,
+      second: 'Set up Bot 2',
+      third: 'Set up Bot 3',
+      fourth: 'Set up Bot 4',
+      adding: '+ Add a bot',
+      remove: 'Remove',
+      addedWith: 'Bot 2 added: Medium, Even',
+      added: 'Bot 2 added: Medium',
+      oneMore: '1 more can join.',
+      most: 'Four bots is the most.',
+      fieldMax: 'This field takes at most 3 players.',
+      cell: (y: number, x: number) => `Row ${y.toString()}, column ${x.toString()}: empty`,
+      thinking: 'Bot 1 is thinking…',
+      won: 'Bot 2 has won!',
+    },
+    {
+      language: 'fy',
+      title: 'Tsjin in bot',
+      classic: /^Klassyk/,
+      big: /^Grut15/,
+      second: 'Bot 2 ynstelle',
+      third: 'Bot 3 ynstelle',
+      fourth: 'Bot 4 ynstelle',
+      adding: '+ Bot derby',
+      remove: 'Fuorthelje',
+      addedWith: 'Bot 2 derby: Gemiddeld, Gewoan',
+      added: 'Bot 2 derby: Gemiddeld',
+      oneMore: 'Der kin der noch 1 by.',
+      most: 'Fjouwer bots is it measte.',
+      fieldMax: 'Op dit fjild kinne op syn meast 3 spilers.',
+      cell: (y: number, x: number) => `Rige ${y.toString()}, kolom ${x.toString()}: leech`,
+      thinking: 'Bot 1 tinkt nei…',
+      won: 'Bot 2 hat wûn!',
+    },
+  ] as const)('in $language', (words) => {
+    it('has no Dutch in the list of bots, its limits or a game that Bot 2 wins', async () => {
+      setLanguage(words.language)
+      const bots = waiting()
       const user = userEvent.setup()
-      render(<ComputerGame think={waiting().think} pause={atOnce} />)
-      expect(screen.getByRole('region', { name: title })).toBeVisible()
-      await user.click(screen.getByRole('button', { name: bigger }))
-      await user.click(screen.getByRole('button', { name: adding }))
-      expect(screen.getByRole('status')).toHaveTextContent(added)
-      await user.click(screen.getByRole('button', { name: second }))
-      expect(dutchLeaks(language)).toEqual([])
-      await user.click(screen.getByRole('button', { name: 'Start' }))
-      await user.click(screen.getByRole('button', { name: first }))
-      expect(screen.getByRole('status')).toHaveTextContent(thinking)
-      expect(dutchLeaks(language)).toEqual([])
+      render(<ComputerGame think={bots.think} pause={atOnce} />)
+      const named = (name: string | RegExp) => screen.getByRole('button', { name })
+      expect(screen.getByRole('region', { name: words.title })).toBeVisible()
+      expect(named(words.adding)).toHaveAccessibleDescription(words.oneMore)
+
+      // Four bots on the big field, then the classic field that takes only three players.
+      await user.click(named(words.big))
+      await user.click(named(words.adding))
+      expect(screen.getByRole('status')).toHaveTextContent(words.addedWith)
+      for (let more = 0; more < 2; more++) await user.click(named(words.adding))
+      expect(screen.getByText(words.most)).toBeVisible()
+      await user.click(named(words.fourth))
+      expect(dutchLeaks(words.language)).toEqual([])
+      await user.click(named(words.classic))
+      expect(screen.getByText(words.fieldMax)).toBeVisible()
+      expect(dutchLeaks(words.language)).toEqual([])
+      await user.click(named(words.remove))
+      await user.click(named(words.third))
+      await user.click(named(words.remove))
+
+      // Two bots on nine cells: the one added says so with its level, and wins down the third column.
+      await user.click(named(words.second))
+      await user.click(named(words.remove))
+      await user.click(named(words.adding))
+      expect(screen.getByRole('status')).toHaveTextContent(words.added)
+      expect(dutchLeaks(words.language)).toEqual([])
+      await user.click(named('Start'))
+      await user.click(named(words.cell(1, 1)))
+      expect(screen.getByRole('status')).toHaveTextContent(words.thinking)
+      await bots.answer(2, 1)
+      await bots.answer(1, 3)
+      await user.click(named(words.cell(1, 2)))
+      await bots.answer(2, 2)
+      await bots.answer(2, 3)
+      await user.click(named(words.cell(3, 1)))
+      await bots.answer(3, 2)
+      await bots.answer(3, 3)
+      expect(screen.getByRole('status')).toHaveTextContent(words.won)
+      expect(dutchLeaks(words.language)).toEqual([])
     })
   })
 })
