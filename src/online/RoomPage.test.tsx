@@ -953,6 +953,20 @@ describe('bots in a room', () => {
       expect(here[0]).toHaveFocus()
     })
 
+    it('goes on with the game when a change to a bot comes just too late', async () => {
+      const user = userEvent.setup()
+      const { socket } = await connected()
+      // The room is full, and Bo still chooses a shape.
+      const choosing = { id: 'O', name: 'Bo', connected: true } as const
+      socket.receive(state([anna, choosing, bot('3')], 'X', field, 3))
+      await user.click(await screen.findByRole('button', { name: 'Bot instellen' }))
+      await user.click(screen.getByRole('button', { name: /^Gemiddeld/ }))
+      socket.receive(state([anna, bo, bot('3')], 'X', field, 3))
+      socket.receive({ type: 'error', error: 'game-started' })
+      expect(await screen.findByRole('group', { name: 'Speelveld' })).toBeVisible()
+      expect(screen.queryByText(/al begonnen/)).not.toBeInTheDocument()
+    })
+
     it('numbers the bots in seat order, and has no "Bot hier" with four of them', async () => {
       const { socket } = await connected()
       const bots = [bot('3', 'heart'), bot('4', 'star'), bot('5', 'square'), bot('6', 'diamond')]
