@@ -183,7 +183,7 @@ function botSeats(state: StateMessage): {
 }
 
 /** The room before the game: the code, who is here, and everybody choosing their shape. */
-function Lobby({
+export function Lobby({
   state,
   send,
   refused,
