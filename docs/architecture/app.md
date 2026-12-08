@@ -37,6 +37,8 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - A view that replaces another with no new address (the picker that becomes the board, the lobby that becomes the game, a game and its replay) calls `useScrollToTop(view)`. A new screen or view you add does the same.
 - A state change while playing never moves the page.
 - Tests: `scroll.test.tsx`, `RoomPage.test.tsx` and `e2e/scroll.spec.ts`.
+- An end-to-end test that reads a place on the page and compares it with one read later waits for the screen and its fonts before the first read (`waitForFonts` in `e2e/fonts.ts`).
+  The Drawn look's font makes `/instellingen` 28 px taller when it arrives, so a place read before it is stale.
 
 ## Layout and the menu
 
