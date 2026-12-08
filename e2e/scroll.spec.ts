@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { waitForFonts } from './fonts.ts'
+
 /** The board, as the page measures it; the e2e project has no DOM types of its own. */
 interface Box {
   top: number
@@ -38,6 +40,7 @@ test('a link goes to the top of the next screen, and back puts the page where it
 }) => {
   // The settings are a long page; the menu is at the bottom of the window wherever the page is.
   await page.goto('/instellingen')
+  await waitForFonts(page, page.getByRole('heading', { name: 'Instellingen' }))
   await page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
   const link = page
     .getByRole('navigation', { name: 'Hoofdmenu' })
