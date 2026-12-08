@@ -312,7 +312,7 @@ Issue #88. Before it, a room could not be left: closing the page or going to the
 - **The person who left cannot come back.** The same token gets `left` ("Je hebt dit spel verlaten"), so that "Stoppen" means something to the people who stay.
 - **A room nobody is in is deleted at once**, as soon as no game waits for the archive and no socket is open; a room in which somebody is left lives its 24 hours as before. The code is free again.
 - **Leaving forgets the room on this device** (`clearLastRoom`), and only this way: the header link and the menu keep the offer on the start screen.
-- **A question first in a room, none on one screen.** Leaving is for good and the button sits next to "Nog een keer"; "Blijven" has the focus. On `/samen` (and `/computer`) nothing is kept anywhere, so "Stoppen" goes to the start.
+- **A question first in a room, none on one screen.** Leaving is for good and the button sits next to "Nog een keer"; "Blijven" has the focus. On `/samen` (and `/bot`) nothing is kept anywhere, so "Stoppen" goes to the start.
 - **From a room made from a house, "Stoppen" goes back to the house** and not to the start (see House).
 - **No leaving without a connection.** The button is disabled while the connection isn't open; there is no local-only "leave" that would promise a freed seat it can't deliver.
 - **The game stays.** The archive is not touched: a game is kept when its round ends, with the tokens of everyone who played it, and stays in their lists.
@@ -355,6 +355,18 @@ Issue #52, so that you can play when nobody else is there. The levels were in th
   A game keeps the limit of players per field, also approved by the owner on 2026-12-08: no cap at seven players, though no game of eight bots was ever won, so people can still fill a big field.
   Why: measured with `scripts/bot-games.ts`, 100 games a row on 19 × 19 with five in a row, three or four `medium` or `hard` bots win 49–100 % of games, five 4–5 %, and six, seven or eight none; `easy` wins 24 % with five, 8 % with six, 4 % with seven and none with eight. A game that nobody can win isn't worth offering.
   Alternatives: one to seven bots, as decided on 2026-12-07, with mostly draws from five; more than four only at `easy`; a cap of seven players in a game, rejected.
+- **The page against bots is at `/bot`, and `/computer` keeps working** (2026-12-07, #137).
+  The page is "Tegen een bot"; an old link or an installed shortcut to `/computer` shows the same page, and the address in the browser becomes `/bot` without a new history entry.
+  Why: the address says the same word as the page in every language (addresses stay Dutch, and "bot" is Dutch), and old links still land on it.
+  Alternative: keep `/computer` (no work, but the address names a word the game no longer uses).
+- **The first bot after you waits as before, each bot after a bot 0.5 to 0.7 seconds** (2026-12-07, #137).
+  The first pause is `thinkingPause` (0.6 to 1 second on nine cells, 0.9 to 1.3 elsewhere); `botPause` gives the shorter one when the move before was a bot's.
+  Why: with the full pause four bots take up to 5.2 seconds before your turn, now about 3.4; the first pause lets you see your own move answered, and the shorter ones still show each move, since a shape takes 0.8 to 1 second to be written and may finish while the next one starts.
+  Alternatives: the full pause for every bot (up to 5.2 seconds); no pause after the first (the moves run together, and the status line can't say each).
+- **Bots that no longer fit a smaller field stay, and Start waits until enough are removed** (2026-12-07, #137).
+  "+ Bot erbij" then says "Op dit veld kunnen hooguit {count} spelers.", and Start puts the focus on that sentence instead of starting.
+  Why: removing bots by itself would lose choices somebody made; a house does the same with people who are ticked (#135).
+  Alternative: remove the last bots.
 - **A field takes at most ⌊playable cells ÷ winLength⌋ players, and never more than twelve** (2026-12-07, #135).
   Classic 3 × 3 takes three, 5 × 5 with four in a row six, 7 × 7 with five nine, the pyramid and the plus nine, 15 × 15 twelve. The room refuses more (`POST /api/rooms`), the house refuses an invitation of more (the one who invites counted), and the start screens offer no more, with "Op dit veld kunnen hooguit {count} spelers." under the choice.
   Why: every player can then have as many marks as a win needs, and the numbers are round and easy to explain.
