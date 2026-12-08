@@ -63,9 +63,10 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 ## Bots in a room
 
 - The one who made the room (the first seat) puts a bot on a free seat with `add-bot`, before the game: the level and character of the last bot in seat order (`medium` and `balanced` for the first) and the first free shape in the order of `SHAPE_IDS` (`addBot` in `room-logic.ts`).
-- Anybody else gets `not-host`; after the start `game-started`; a seat somebody has just taken `seat-taken`, which the app shows as an alert; a fifth bot `too-many-bots` (`MAX_BOTS`).
+- Anybody else gets `not-host`; a seat somebody has just taken `seat-taken`, which the app shows as an alert, also when that filled the room; once the game is on `game-started`; a fifth bot `too-many-bots` (`MAX_BOTS`).
 - While the maker is the only person, a bot may not take the last seat a second person needs (`not-enough-players`): a room plays with at least two people.
 - `change-bot` changes the level, character or shape (`shape-taken` when somebody else has it); `remove-bot` frees the seat.
+- Both are accepted until the game itself has started, so also while somebody in a full room still chooses a shape (`room-logic.test.ts`).
 - A person who chooses a bot's shape gets it, and the bot takes the first free shape; joining with a shape a bot has doesn't take it.
 - Starting (`start`, or every seat a bot or a person who has chosen) needs two people; "Start met {count} spelers" counts the bots.
 - A rematch needs two people present (`presentCount` leaves bots out), and `stateFor` and the app never show a bot as away.

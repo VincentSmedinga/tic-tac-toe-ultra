@@ -293,20 +293,26 @@ export function choose(room: RoomState, token: string, shape: ShapeId): Change {
 export function startGame(room: RoomState, token: string): Change {
   const refused = hostOnly(room, token)
   if (refused) return fail(refused)
+  if (isOn(room)) return fail('game-started')
   if (peopleOf(room).length < PLAYER_LIMITS.min) return fail('not-enough-players')
   if (room.seats.some((seat) => seat.shape === undefined)) return fail('shape-needed')
   return ok({ ...room, started: true })
 }
 
-/**
- * Why this token may not set up the room (start it, or add, change or remove a bot), or null when
- * it may: only the one who made it (the first seat), and only before the game is on.
- */
+/** Why this token may not set up the room, or null when it may: only the one who made it (the first seat). */
 function hostOnly(room: RoomState, token: string): ErrorCode | null {
   if (!seatOf(room, token)) return 'not-joined'
   if (room.seats[0]?.token !== token) return 'not-host'
-  if (isOn(room)) return 'game-started'
   return null
+}
+
+/**
+ * Whether the game itself has started, so the bots are as they are: until then, while somebody in a
+ * full room still chooses a shape, the one who made the room may still change or remove a bot.
+ */
+function hasStarted(room: RoomState): boolean {
+  const { kind } = gameOf(room)
+  return kind === 'game' || kind === 'damaged'
 }
 
 /**
@@ -321,7 +327,9 @@ export function addBot(room: RoomState, token: string, seat: string): Change {
   if (refused) return fail(refused)
   const index = seatIndex(seat)
   if (!(index < seatCountOf(room))) return fail('invalid-message')
+  // Before whether the game is on: somebody who has just taken the last seat has started it too.
   if (room.seats.some(({ id }) => id === seat)) return fail('seat-taken')
+  if (isOn(room)) return fail('game-started')
   const bots = botsOf(room)
   if (bots.length >= MAX_BOTS) return fail('too-many-bots')
   // The people who are there, and the seats that would still be free for more.
@@ -352,6 +360,7 @@ export function changeBot(
 ): Change {
   const refused = hostOnly(room, token)
   if (refused) return fail(refused)
+  if (hasStarted(room)) return fail('game-started')
   const bot = botsOf(room).find(({ id }) => id === seat)
   if (!bot) return fail('invalid-message')
   const { level = bot.ai.level, character = bot.ai.character, shape = bot.shape } = change
@@ -364,6 +373,7 @@ export function changeBot(
 export function removeBot(room: RoomState, token: string, seat: string): Change {
   const refused = hostOnly(room, token)
   if (refused) return fail(refused)
+  if (hasStarted(room)) return fail('game-started')
   if (!botsOf(room).some(({ id }) => id === seat)) return fail('invalid-message')
   return ok({ ...room, seats: room.seats.filter(({ id }) => id !== seat) })
 }

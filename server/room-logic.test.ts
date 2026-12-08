@@ -982,6 +982,26 @@ describe('bots in a room', () => {
     expect(addBot(two, MAKER, '5')).toEqual({ ok: false, error: 'invalid-message' })
   })
 
+  it('says the last free seat is taken when somebody has just sat down on it and filled the room', () => {
+    const almost = room(addBot(room(join(made(4), GUEST, undefined)), MAKER, '3'))
+    const full = room(join(almost, THIRD, undefined))
+    expect(gameOf(full).kind).toBe('choosing')
+    expect(addBot(full, MAKER, '4')).toEqual({ ok: false, error: 'seat-taken' })
+    const chosen = room(choose(room(choose(full, GUEST, 'circle')), THIRD, 'diamond'))
+    expect(gameOf(chosen).kind).toBe('game')
+    expect(addBot(chosen, MAKER, '4')).toEqual({ ok: false, error: 'seat-taken' })
+  })
+
+  it('lets the bots be changed or taken off while somebody in a full room still chooses', () => {
+    const full = room(addBot(room(join(made(3), GUEST, undefined)), MAKER, '3'))
+    expect(gameOf(full).kind).toBe('choosing')
+    const harder = room(changeBot(full, MAKER, '3', { level: 'hard' }))
+    expect(harder.seats[2]).toMatchObject({ id: '3', ai: { level: 'hard' } })
+    const freed = room(removeBot(harder, MAKER, '3'))
+    expect(freed.seats.map(({ id }) => id)).toEqual(['X', 'O'])
+    expect(gameOf(freed).kind).toBe('waiting')
+  })
+
   it('refuses a fifth bot', () => {
     let current = room(join(made(8), GUEST, undefined, 'circle'))
     for (const seat of ['3', '4', '5', '6']) current = room(addBot(current, MAKER, seat))
