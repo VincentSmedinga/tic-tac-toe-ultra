@@ -171,7 +171,6 @@ export const ro: Dictionary = {
   'computer.character.bigger': 'Pe o tablă mai mare poți alege și un caracter.',
   'computer.starts': 'Cine începe?',
   'computer.starts.you': 'Eu',
-  'computer.takenByYou': 'tine',
   'computer.opponent': '{name}: {level}, {character}',
   'computer.opponentLevel': '{name}: {level}',
   'computer.thinking': '{name} se gândește…',

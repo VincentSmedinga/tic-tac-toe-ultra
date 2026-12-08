@@ -12,18 +12,26 @@ interface ShapePickerProps {
   value: ShapeId | null
   /** The shapes somebody else has, with who: those can't be picked. */
   taken?: Partial<Record<ShapeId, string>>
+  /** Shapes that are not offered at all: those of the other players, for a bot. */
+  without?: readonly ShapeId[]
   onChange: (shape: ShapeId) => void
 }
 
 /** The shapes to choose from: one tap picks, and the ones that are taken say by whom. */
-export function ShapePicker({ label, value, taken = {}, onChange }: ShapePickerProps) {
+export function ShapePicker({
+  label,
+  value,
+  taken = {},
+  without = [],
+  onChange,
+}: ShapePickerProps) {
   const t = useText()
   const shapes = useShapeNames()
   return (
     <fieldset className="shape-picker">
       <legend>{label}</legend>
       <div className="shape-picker-grid">
-        {SHAPES.map(({ id }) => {
+        {SHAPES.filter(({ id }) => !without.includes(id)).map(({ id }) => {
           const name = shapes.name(id)
           const owner = taken[id]
           return (

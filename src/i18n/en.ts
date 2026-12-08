@@ -168,7 +168,6 @@ export const en: Dictionary = {
   'computer.character.bigger': 'On a bigger field you can pick a character too.',
   'computer.starts': 'Who starts?',
   'computer.starts.you': 'Me',
-  'computer.takenByYou': 'you',
   'computer.opponent': '{name}: {level}, {character}',
   'computer.opponentLevel': '{name}: {level}',
   'computer.thinking': '{name} is thinking…',

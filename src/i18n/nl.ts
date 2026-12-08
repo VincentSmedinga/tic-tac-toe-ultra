@@ -171,7 +171,6 @@ export const nl = {
   'computer.character.bigger': 'Op een groter veld kies je ook een karakter.',
   'computer.starts': 'Wie begint?',
   'computer.starts.you': 'Ik',
-  'computer.takenByYou': 'jou',
   'computer.opponent': '{name}: {level}, {character}',
   'computer.opponentLevel': '{name}: {level}',
   'computer.thinking': '{name} denkt na…',

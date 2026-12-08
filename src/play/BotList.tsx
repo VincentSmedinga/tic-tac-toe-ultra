@@ -170,11 +170,11 @@ function BotRow({ seat, name, choice, open, attach, onToggle, onChange, onRemove
   const level = t(LEVEL_NAMES[seat.level])
   const character = t(CHARACTER_NAMES[seat.character])
 
-  // The shapes of you and the other bots can't be picked, and say whose they are.
-  const taken: Partial<Record<ShapeId, string>> = { [choice.yours]: t('computer.takenByYou') }
-  choice.bots.forEach((bot, index) => {
-    if (bot.id !== seat.id) taken[bot.shape] = botName(t, index, choice.bots.length)
-  })
+  // The shapes of you and the other bots are left out.
+  const others: ShapeId[] = [
+    choice.yours,
+    ...choice.bots.filter((bot) => bot.id !== seat.id).map(({ shape }) => shape),
+  ]
 
   return (
     <li className="bot-row" data-open={open || undefined}>
@@ -262,7 +262,7 @@ function BotRow({ seat, name, choice, open, attach, onToggle, onChange, onRemove
               <ShapePicker
                 label={t('bots.shape.choose', { name })}
                 value={seat.shape}
-                taken={taken}
+                without={others}
                 onChange={(shape) => {
                   onChange({ shape })
                 }}

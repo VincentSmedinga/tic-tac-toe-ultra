@@ -25,6 +25,7 @@ The decisions are in [docs/plan.md](../plan.md), Against the computer.
 - A new bot copies the level and character of the last one, comes folded, and gets the first shape in the order of `SHAPES` that nobody has; the focus goes to its row and a polite status says "Bot 3 erbij: Gemiddeld, Gewoon".
 - "Weghalen" moves the focus to the next row, or else to "+ Bot erbij", or to the sentence under it when that is off.
 - If you take a bot's shape, that bot takes the first shape nobody has.
+- A bot's own shape picker leaves out the shapes of you and the other bots (`without` of `ShapePicker`).
 - Four bots at most (`MAX_BOTS`), and no more players than the field takes, you included (`maxPlayers`); the sentence under "+ Bot erbij" says how many more can come or why none can.
 - Bots that no longer fit a smaller field stay, and Start puts the focus on that sentence instead of starting (docs/plan.md, Against the computer).
 - Bots are "Bot 1", "Bot 2" … in the order of the list, numbered again after a removal, and just "Bot" when there is one; the turn order is the list, after you or before you, and a rematch moves the start one player on.

@@ -44,4 +44,13 @@ describe('ShapePicker', () => {
     await userEvent.setup().keyboard('{Enter}')
     expect(onChange).toHaveBeenCalledWith('cross')
   })
+
+  it('leaves out the shapes it is told to', () => {
+    render(
+      <ShapePicker label="Kies" value={null} without={['cross', 'heart']} onChange={vi.fn()} />,
+    )
+    expect(screen.getAllByRole('button')).toHaveLength(34)
+    expect(screen.queryByRole('button', { name: 'kruis' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'hart' })).not.toBeInTheDocument()
+  })
 })

@@ -168,7 +168,6 @@ export const fy: Dictionary = {
   'computer.character.bigger': 'Op in grutter fjild kiest ek in karakter.',
   'computer.starts': 'Wa begjint?',
   'computer.starts.you': 'Ik',
-  'computer.takenByYou': 'dy',
   'computer.opponent': '{name}: {level}, {character}',
   'computer.opponentLevel': '{name}: {level}',
   'computer.thinking': '{name} tinkt nei…',
