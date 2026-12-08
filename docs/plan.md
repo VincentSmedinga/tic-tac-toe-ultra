@@ -389,7 +389,8 @@ Issue #138, which also finishes #52. How it works is in [architecture/server.md]
   Why: an alarm survives the object being evicted, lets the room hibernate between moves, and is its own short invocation.
   Alternative: `setTimeout` (keeps the room awake and is lost on eviction, so it needs a catch-up).
 - **Only the one who made the room adds, changes or removes a bot, on a free seat, before the game; at most four** (2026-12-07, #138; four since 2026-12-08).
-  After the start the seats stay as they are (a bot can still be changed or removed while somebody in a full room chooses a shape): bots can't be added, changed or removed, and they stay for every rematch. Everybody else sees the bots as text, and who adds them.
+  After the start the seats stay as they are: bots can't be added, changed or removed, and they stay for every rematch. Everybody else sees the bots as text, and who adds them.
+  _Later (2026-12-08, #138):_ "before the game" is until the game itself has started, so the maker can still change or take off a bot while somebody in a full room chooses a shape; the lobby still offers it then, and refusing it would have stopped the maker's page.
   Why: one person in charge, so nobody undoes another; four as on one screen (At most four bots in a game, for now).
   Alternatives: anybody in the room; adding a bot after the start, or on the seat of somebody who left (later).
 - **When people leave, bots play their own turns and the game waits at the turn of a person who is away; a rematch needs two people present** (2026-12-07, #138).
@@ -405,7 +406,7 @@ Issue #138, which also finishes #52. How it works is in [architecture/server.md]
 - **A person may choose a bot's shape: the bot takes the first free one** (2026-12-07, #138).
   Why: people choose, bots get what is left, as on one screen; joining with the shape of last time doesn't take a bot's, so nothing moves without somebody choosing it.
 - **CPU is measured in the preview, and no limit on `hard` in a room is added** (2026-12-07, #138).
-  Why: a room with a bot always has at least three players, where every move took at most 2.2 ms on an M5; whether the Free plan gives a Durable Object 10 ms or 30 s per invocation is unclear in Cloudflare's documentation, so the measurement decides whether anything is needed. The measurement is in [architecture/server.md](architecture/server.md).
+  Why: a room with a bot always has at least three players, where every move took at most 2.2 ms on an M5; whether the Free plan gives a Durable Object 10 ms or 30 s per invocation is unclear in Cloudflare's documentation, so the measurement decides whether anything is needed. The measurement is still to come in #138 and goes in [architecture/server.md](architecture/server.md).
   Alternative: playing `hard` as `medium` in a room.
 
 ## Style guide
