@@ -10,6 +10,7 @@ describe('the pages of the app', () => {
     for (const path of [
       '/',
       '/samen',
+      '/bot',
       '/computer',
       '/spellen',
       '/statistieken',

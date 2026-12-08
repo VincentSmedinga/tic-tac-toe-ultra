@@ -14,9 +14,12 @@ describe('parseRoute', () => {
     expect(parseRoute('/samen/')).toEqual({ name: 'local' })
   })
 
-  it('knows the game against the computer', () => {
-    expect(parseRoute('/computer')).toEqual({ name: 'computer' })
-    expect(parseRoute('/computer/')).toEqual({ name: 'computer' })
+  it('knows the game against bots, also at its old address', () => {
+    expect(parseRoute('/bot')).toEqual({ name: 'bot' })
+    expect(parseRoute('/bot/')).toEqual({ name: 'bot' })
+    expect(parseRoute('/bot/meer')).toEqual({ name: 'start' })
+    expect(parseRoute('/computer')).toEqual({ name: 'bot' })
+    expect(parseRoute('/computer/')).toEqual({ name: 'bot' })
     expect(parseRoute('/computer/meer')).toEqual({ name: 'start' })
   })
 

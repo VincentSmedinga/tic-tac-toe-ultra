@@ -11,6 +11,7 @@ export interface Pages {
 export const PAGE_PATHS = [
   '/',
   '/samen',
+  '/bot',
   '/computer',
   '/spellen',
   '/statistieken',
