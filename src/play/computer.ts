@@ -1,19 +1,31 @@
-import type { Bot, BotCharacter, BotLevel, GameConfig, PlayerId } from '../../shared/game/index.ts'
+import type { Bot, BotCharacter, BotLevel, GameConfig } from '../../shared/game/index.ts'
 import { cellCount } from '../../shared/game/index.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import type { PlainKey, Text } from '../i18n/types.ts'
 import type { ShapeId } from '../shapes/shapes.ts'
 import type { Thinker } from './think.ts'
 
-/** The computer in a game on this screen: its shape, how it plays, and where it thinks. */
-export interface Opponent {
+/** One bot in a game on this screen: its shape, how it plays, and what it is called. */
+export interface BotPlayer {
   readonly shape: ShapeId
   readonly bot: Bot
-  /** The line under the field that says who you play: "Computer: Moeilijk, Aanvaller". */
+  /** "Bot", or "Bot 2" when there are more. */
+  readonly name: string
+  /** The line under the field that says who you play: "Bot 2: Moeilijk, Aanvaller". */
   readonly label: string
+}
+
+/**
+ * How long a bot waits at least before its move is on the board, in milliseconds: `afterBot` when
+ * the move before was another bot's.
+ */
+export type BotPause = (config: GameConfig, afterBot: boolean) => number
+
+/** The bots of a game on this screen, where they think, and how long they wait. */
+export interface Bots {
+  readonly players: readonly BotPlayer[]
   readonly think: Thinker
-  /** How long the computer waits at least before its move is on the board, in milliseconds. */
-  readonly pause: (config: GameConfig) => number
+  readonly pause: BotPause
 }
 
 export const LEVEL_NAMES: Readonly<Record<BotLevel, PlainKey>> = {
@@ -37,20 +49,17 @@ export function hasCharacters(field: FieldSettings): boolean {
   return cellCount(field) > 9
 }
 
-/** "Computer: Moeilijk, Aanvaller", or without the character where there is none to choose. */
-export function opponentLabel(t: Text, bot: Bot, field: FieldSettings): string {
-  const level = t(LEVEL_NAMES[bot.level])
-  return hasCharacters(field)
-    ? t('computer.opponent', { level, character: t(CHARACTER_NAMES[bot.character]) })
-    : t('computer.opponentLevel', { level })
+/** What a bot is called: "Bot" when it is the only one, else "Bot 1", "Bot 2" … in list order. */
+export function botName(t: Text, index: number, count: number): string {
+  return count === 1 ? t('player.bot') : t('player.botNumbered', { number: index + 1 })
 }
 
-/** The shape the computer takes for whoever doesn't care: the first one you don't have. */
-export function otherShape(all: readonly ShapeId[], taken: PlayerId, wanted: ShapeId): ShapeId {
-  if (wanted !== taken) return wanted
-  const free = all.find((shape) => shape !== taken)
-  if (free === undefined) throw new RangeError('there is no other shape')
-  return free
+/** "Bot 2: Moeilijk, Aanvaller", or without the character where there is none to choose. */
+export function opponentLabel(t: Text, name: string, bot: Bot, field: FieldSettings): string {
+  const level = t(LEVEL_NAMES[bot.level])
+  return hasCharacters(field)
+    ? t('computer.opponent', { name, level, character: t(CHARACTER_NAMES[bot.character]) })
+    : t('computer.opponentLevel', { name, level })
 }
 
 /**
@@ -60,4 +69,17 @@ export function otherShape(all: readonly ShapeId[], taken: PlayerId, wanted: Sha
 export function thinkingPause(config: GameConfig, chance: number = Math.random()): number {
   const base = cellCount(config) <= 9 ? 600 : 900
   return base + Math.round(chance * 400)
+}
+
+/**
+ * The pause of a bot: the first one after you waits `thinkingPause`, every bot after another bot
+ * 0.5 to 0.7 seconds, so that four bots take about 3.4 seconds at most instead of 5.2, and each
+ * move is still seen (docs/plan.md, Against the computer).
+ */
+export function botPause(
+  config: GameConfig,
+  afterBot: boolean,
+  chance: number = Math.random(),
+): number {
+  return afterBot ? 500 + Math.round(chance * 200) : thinkingPause(config, chance)
 }
