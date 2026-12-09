@@ -588,10 +588,14 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
   This is the one way to sit down in a room whose game has started (see the seats under Decisions).
   _Later (2026-12-09, #97):_ up to what the field takes (`maxPlayers`), not twelve on every field; see the guest's seat below. The rest stays.
 - **A room takes as many guests as want to watch, up to the size of a house** (2026-12-09, #97).
-  Everybody without a seat who comes into a room of a house is a guest, from the house ("Kijk mee") or with the room's code; a guest needs a name (the house always has one), and is told `room-full` without one.
   The cap is the 36 of a house (`HOUSE_LIMIT`), so a full house fits in one room.
-  Why: watching costs a room nothing but a socket, and a room only for the people sent from the house would need the house to tell the room who may come.
-  Alternatives: a fixed small number of guests; only people of the house.
+  Why: watching costs a room nothing but a socket.
+  Alternative: a fixed small number of guests.
+- **Only the people of the house watch its games** (2026-12-09, #97).
+  Somebody without a seat who comes into a room of a house is a guest only when the house knows their browser: it came into the house and wasn't taken out since. Anybody else finds the room full, also with its code or link; a guest also needs a name, which the house always has.
+  The house keeps the SHA-256 of the token of the last 200 browsers that came in, and the room asks it (`House.knows`) before it lets a stranger in.
+  Why: a house's code is six digits because a house shows the family's names, and a room's four letters are quickly guessed; somebody watching would also be in the house's list, where nobody could take them out.
+  Alternatives: anybody with the room's code (the names for whoever guesses four letters); a pass the house hands out for one room when "Kijk mee" is tapped (a message and a step more, for the same people).
 - **A guest is somebody on an open socket, nothing more** (2026-12-09, #97).
   When the socket closes the guest is gone; coming back is coming in as a guest again. A guest's shape is the one it brings from the house when no player or other guest has it, and otherwise none.
   Why: a seat is kept for a player who is only away because the turns wait for them; nothing waits for a guest.

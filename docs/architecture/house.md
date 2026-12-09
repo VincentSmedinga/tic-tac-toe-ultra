@@ -41,6 +41,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - A guest's shape is held in the house only when nobody else there has it.
 - The state has `games`: the running games of the house, newest first, with the room, the field, the players' ids and the guests' ids.
 - The state has `played`, the rounds the rooms of the house have stored; the app fetches `GET /api/houses/<code>/games` again when it grows.
+- The house keeps the SHA-256 of the token of every browser that joins it, the newest 200 (`known` in its storage), and forgets one that is removed; a room of the house asks `House.knows` before it lets somebody watch (`house-session.test.ts`).
 - The played games are in the archive under the house's own id (`archiveId` in `house.ts`, made the first time it is asked for and kept as `archive-id`), never under its code.
 
 ## Removing somebody

@@ -13,8 +13,10 @@ import {
   join,
   leave,
   presentCount,
+  newHouseRoom,
   newLobbyRoom,
   newRoom,
+  newToHouseRoom,
   sharedWorldOf,
   worldFailed,
   worldMade,
@@ -1225,5 +1227,27 @@ describe('a room for a world', () => {
     const again = worldFailed(starting)
     expect(again.lobby).toEqual({ countries: { X: 'AAA', O: 'BBB' } })
     expect(startGame(again, TOKEN_X).ok).toBe(true)
+  })
+})
+
+describe('somebody new to a room of a house', () => {
+  const room = newHouseRoom(
+    { width: 3, height: 3, winLength: 3 },
+    [
+      { token: 'anna', name: 'Anna', shape: 'cross' },
+      { token: 'bas', name: 'Bas', shape: 'circle' },
+    ],
+    '123456',
+  )
+
+  it('is somebody with neither a seat nor a place as a guest, who the house is asked about', () => {
+    expect(newToHouseRoom(room, 'anna')).toBe(false)
+    expect(newToHouseRoom(room, 'cor')).toBe(true)
+    const watched = join(room, 'cor', 'Cor', 'moon')
+    expect(watched.ok && newToHouseRoom(watched.room, 'cor')).toBe(false)
+  })
+
+  it('is nobody in a room without a house, which asks nobody', () => {
+    expect(newToHouseRoom(newRoom(CLASSIC_3), 'cor')).toBe(false)
   })
 })

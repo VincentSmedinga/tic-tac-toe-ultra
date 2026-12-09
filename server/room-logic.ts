@@ -435,6 +435,19 @@ export function guestOf(room: RoomState, token: string): Guest | undefined {
   return room.guests?.find((guest) => guest.token === token)
 }
 
+/**
+ * Whether somebody who joins a room of a house is new to it: no seat and no place as a guest. The
+ * room asks its house first (`House.knows`), so that only the people of the house watch, and not
+ * whoever guessed the room's four letters.
+ */
+export function newToHouseRoom(room: RoomState, token: string): boolean {
+  return (
+    room.house !== undefined &&
+    peopleOf(room).every((seat) => seat.token !== token) &&
+    guestOf(room, token) === undefined
+  )
+}
+
 /** A guest goes, whenever they want, also in the middle of a round. */
 export function leaveAsGuest(room: RoomState, token: string): Change {
   if (!guestOf(room, token)) return fail('not-joined')

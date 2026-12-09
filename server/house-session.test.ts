@@ -25,6 +25,7 @@ function fakeHouse() {
   const rooms: { field: unknown; seats: HouseSeat[] }[] = []
   let roomsFail = false
   let ids = 0
+  const known = new Set<string>()
   const host: HouseHost = {
     code: '123456',
     sockets: () => sockets.map(({ id, member, open }) => ({ id, member, open })),
@@ -54,6 +55,14 @@ function fakeHouse() {
       return Promise.resolve(`BCD${'FGHJ'[rooms.length - 1] ?? 'K'}`)
     },
     newId: () => `new-${(ids += 1).toString()}`,
+    know: (token) => {
+      known.add(token)
+      return Promise.resolve()
+    },
+    forget: (token) => {
+      known.delete(token)
+      return Promise.resolve()
+    },
   }
   const session = new HouseSession(host)
   const connect = (id: string) => {
@@ -73,6 +82,7 @@ function fakeHouse() {
     closed,
     rooms,
     touches: () => touched,
+    known,
     data: () => data,
     later: (ms: number) => {
       time += ms
@@ -296,6 +306,14 @@ describe('removing somebody', () => {
     expect(old.member).toBeNull()
   })
 
+  it('forgets their browser, so a room of the house no longer lets it watch', async () => {
+    const { house, anna } = await family()
+    expect(house.known.has(tokenB)).toBe(true)
+    await house.say(anna, { type: 'remove', id: '2' })
+    expect(house.known.has(tokenB)).toBe(false)
+    expect(house.known.has(tokenA)).toBe(true)
+  })
+
   it('lets them come in again, as anybody does', async () => {
     const { house, anna } = await family()
     await house.say(anna, { type: 'remove', id: '2' })
@@ -303,6 +321,7 @@ describe('removing somebody', () => {
     await house.say(again, { type: 'join', token: tokenB, name: 'Bas', shape: 'star' })
     expect(names(house.lastState(anna))).toEqual(['Anna', 'Cor', 'Bas'])
     expect(house.lastState(again)?.members.at(-1)?.shape).toBe('star')
+    expect(house.known.has(tokenB)).toBe(true)
   })
 
   it('is only for somebody who has come in', async () => {

@@ -42,6 +42,10 @@ export interface HouseHost {
   makeRoom(field: Invitation['field'], seats: HouseSeat[]): Promise<string | null>
   /** A fresh id for somebody in the list who has no socket to the house, such as a guest. */
   newId(): string
+  /** Remember this browser came in, so that the rooms of the house let it watch (`House.knows`). */
+  know(token: string): Promise<void>
+  /** Forget it again: it was taken out of the house. */
+  forget(token: string): Promise<void>
 }
 
 /** The house is full: every shape is somebody's. The same code as a full room. */
@@ -84,6 +88,7 @@ export class HouseSession {
         return
       }
       this.host.attach(socketId, joined.member)
+      await this.host.know(message.token)
       // The same browser on a new socket (a phone that came back): the old one is no use any more.
       for (const socket of this.host.sockets()) {
         if (socket.id !== socketId && socket.member?.token === message.token) {
@@ -121,6 +126,7 @@ export class HouseSession {
         return
       }
       if (removed.token === null) return
+      await this.host.forget(removed.token)
       this.takeOut(removed.token)
       this.broadcast()
       return

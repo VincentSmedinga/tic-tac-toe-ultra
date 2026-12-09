@@ -67,6 +67,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 ## Guests
 
 - Only a room made by a house has guests: `join` with a token that has no seat there adds a guest (`Guest` in `room-logic.ts`) instead of answering `room-full`.
+- Before that, the Durable Object asks the house whether it knows the browser (`newToHouseRoom`, `House.knows`); a stranger, or a house that is gone or doesn't answer, gets `room-full` and its socket is closed with 4409 (`e2e/house-guests.spec.ts`).
 - A guest needs a name (without one: `room-full`) and gets an id of its own (`g1`, `g2`, …, `guestId`), never a seat's.
 - A guest keeps the shape it brings only while no seat or other guest has it.
 - A room holds at most 36 guests (`MAX_GUESTS`, the size of a house); one more is `room-full`.

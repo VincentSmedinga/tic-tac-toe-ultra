@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import type { FieldSettings } from '../shared/room.ts'
+import { hashToken } from './archive.ts'
 import type { Env } from './env.ts'
 import { EMPTY_HOUSE } from './house-logic.ts'
 import type { HouseData, Member } from './house-logic.ts'
@@ -16,6 +17,10 @@ const TOUCHED_KEY = 'touched'
 const DATA_KEY = 'data'
 /** The id the archive knows the house by: its games outlive it, and its code is used again. */
 const ARCHIVE_ID_KEY = 'archive-id'
+/** The SHA-256 of the token of every browser that came in, for the guests of its rooms. */
+const KNOWN_KEY = 'known'
+/** How many browsers a house remembers; the one that came in longest ago is forgotten first. */
+const KNOWN_LIMIT = 200
 /** How often a new room code is tried before giving up, as the Worker does. */
 const CREATE_ATTEMPTS = 10
 
@@ -56,6 +61,15 @@ export class House extends DurableObject<Env> {
     const id = newGameId()
     this.ctx.storage.kv.put(ARCHIVE_ID_KEY, id)
     return id
+  }
+
+  /**
+   * Whether this browser came into the house and wasn't taken out since: only then does a room of
+   * the house let it watch. Called by the room, for somebody who has no seat or place in it.
+   */
+  async knows(token: string): Promise<boolean> {
+    if (!this.exists()) return false
+    return this.known().includes(await hashToken(token))
   }
 
   /** A room this house made says how its round is going. Called by the room. */
@@ -106,6 +120,24 @@ export class House extends DurableObject<Env> {
   private touch(): void {
     this.ctx.storage.kv.put(TOUCHED_KEY, Date.now())
     this.schedule()
+  }
+
+  private known(): string[] {
+    return this.ctx.storage.kv.get<string[]>(KNOWN_KEY) ?? []
+  }
+
+  private async know(token: string): Promise<void> {
+    const hash = await hashToken(token)
+    const known = [...this.known().filter((other) => other !== hash), hash]
+    this.ctx.storage.kv.put(KNOWN_KEY, known.slice(-KNOWN_LIMIT))
+  }
+
+  private async forget(token: string): Promise<void> {
+    const hash = await hashToken(token)
+    this.ctx.storage.kv.put(
+      KNOWN_KEY,
+      this.known().filter((other) => other !== hash),
+    )
   }
 
   private data(): HouseData {
@@ -167,6 +199,8 @@ export class House extends DurableObject<Env> {
       },
       makeRoom: (field, seats) => this.makeRoom(field, seats),
       newId: () => crypto.randomUUID(),
+      know: (token) => this.know(token),
+      forget: (token) => this.forget(token),
     }
     return new HouseSession(host)
   }

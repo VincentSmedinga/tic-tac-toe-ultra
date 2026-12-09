@@ -63,6 +63,14 @@ test('a third browser watches a game of two, then plays the next round', async (
   await expect(anna.getByText('Cor kijkt mee')).toBeVisible()
   await expect(bo.getByRole('list', { name: 'Kijken mee:' })).toContainText('Cor')
 
+  // Somebody with a name who was never in the house finds the room full, link or not.
+  const stranger = await newPerson(browser)
+  await stranger.goto('/instellingen')
+  await stranger.getByLabel('Je naam (hoeft niet)').fill('Dirk')
+  await stranger.goto(anna.url())
+  await expect(stranger.getByText('Deze kamer zit vol: alle plekken zijn bezet.')).toBeVisible()
+  await expect(anna.getByRole('list', { name: 'Kijken mee:' })).not.toContainText('Dirk')
+
   // Cor sees every move and can't play.
   await cell(anna, 1, 1).click()
   await expect(cell(cor, 1, 1)).toHaveAccessibleName(/hart/)

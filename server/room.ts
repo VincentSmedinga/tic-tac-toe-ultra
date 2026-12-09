@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { parseClientMessage } from '../shared/protocol.ts'
+import type { ServerMessage } from '../shared/protocol.ts'
 import { ARCHIVE_NAME, hashToken } from './archive.ts'
 import { ArchiveQueue } from './archive-queue.ts'
 import type { Pending } from './archive-queue.ts'
@@ -14,12 +15,13 @@ import {
   newHouseRoom,
   newLobbyRoom,
   newRoom,
+  newToHouseRoom,
   newWorldRoom,
   seatCountOf,
   upgradeRoom,
 } from './room-logic.ts'
 import type { HouseSeat, RoomState } from './room-logic.ts'
-import { RoomSession } from './room-session.ts'
+import { CLOSE_ROOM_FULL, RoomSession } from './room-session.ts'
 import type { Host } from './room-session.ts'
 
 const ROOM_KEY = 'room'
@@ -150,7 +152,31 @@ export class Room extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (!(await this.mayCome(message))) {
+      // As full as a room is to anybody else who has no seat in it.
+      ws.send(JSON.stringify({ type: 'error', error: 'room-full' } satisfies ServerMessage))
+      ws.close(CLOSE_ROOM_FULL, 'room-full')
+      return
+    }
     await this.session().message(attachmentOf(ws).id, await this.withHashedToken(message))
+  }
+
+  /**
+   * Somebody new to a room of a house watches only when the house knows their browser: the family's
+   * names are not for whoever guesses a room's four letters (docs/plan.md, House). A house that is
+   * gone or doesn't answer knows nobody.
+   */
+  private async mayCome(raw: string | ArrayBuffer): Promise<boolean> {
+    const room = this.ctx.storage.kv.get<RoomState>(ROOM_KEY)
+    if (room?.house === undefined) return true
+    const message = parseClientMessage(raw)
+    if (message?.type !== 'join' || !newToHouseRoom(room, message.token)) return true
+    try {
+      return await this.env.HOUSE.getByName(room.house).knows(message.token)
+    } catch (error) {
+      console.error('could not ask the house who it knows', error)
+      return false
+    }
   }
 
   /**
