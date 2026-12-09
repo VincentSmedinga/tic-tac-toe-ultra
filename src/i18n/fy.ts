@@ -326,6 +326,11 @@ export const fy: Dictionary = {
   'house.invited.no': 'Nee, tankewol',
   'house.waiting':
     'Wachtsje oant elkenien antwurde hat. Nei in minút begjint it spul mei wa’t ja sei.',
+  'house.invited.titleWorld': '{name} noeget dy út foar in wrâld',
+  'house.invited.bodyWorld':
+    'Foar in wrâld op {field}. Do kiest dyn lân letter. Do hast in minút om te antwurdzjen.',
+  'house.waitingWorld':
+    'Wachtsje oant elkenien antwurde hat. Nei in minút begjint de wrâld mei wa’t ja sei.',
   'house.playing.title': 'Do spilest in spul',
   'house.playing.link': 'Nei dyn spul',
 
