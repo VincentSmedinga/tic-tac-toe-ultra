@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HouseState } from '../../shared/house-protocol.ts'
 import type { GameSummary } from '../../shared/protocol.ts'
+import type { ShapeId } from '../../shared/shapes.ts'
 import type { WorldView } from '../../shared/world-protocol.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
@@ -84,7 +85,7 @@ const WORLDS: NonNullable<HouseState['worlds']> = [
 /** How a world goes, as `GET /api/worlds/:id` answers. */
 function view(
   id: string,
-  players: [string, 'cross' | 'circle' | 'heart'][],
+  players: [string, ShapeId][],
   end: { winner: string | null } | null,
 ): WorldView {
   return {
@@ -216,8 +217,25 @@ describe('the games of a house', () => {
         ],
       },
     ]
-    render(<HouseView state={{ ...house(), worlds }} send={vi.fn()} played={[]} />)
+    const won = view(
+      'annasworldannas1',
+      [
+        ['Anna', 'heart'],
+        ['Anna', 'star'],
+      ],
+      { winner: '2' },
+    )
+    render(
+      <HouseView
+        state={{ ...house(), worlds }}
+        send={vi.fn()}
+        played={[]}
+        worlds={{ annasworldannas1: won }}
+      />,
+    )
     const row = within(screen.getByRole('list', { name: 'Werelden' })).getByRole('listitem')
+    // The winner too, as the house calls them.
+    expect(row).toHaveTextContent('Anna (2) heeft gewonnen')
     expect(row.querySelector('.game-players')).toHaveTextContent('AnnaAnna (2)')
     expect(
       screen.getByRole('link', { name: 'Bekijk de wereld van Anna en Anna (2)' }),

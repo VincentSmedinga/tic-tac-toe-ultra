@@ -98,7 +98,14 @@ export function HouseGames({ state, played, failed = false, worlds = {} }: House
               if (view !== undefined && view !== 'failed') {
                 const winner = view.players.find(({ id }) => id === view.winner)
                 if (winner !== undefined) {
-                  const name = winner.name === '' ? shapes.title(winner.shape) : winner.name
+                  // As the house calls them (with a number for a shared name); shapes are unique in a world.
+                  const player = world.players.find(({ shape }) => shape === winner.shape)
+                  const name =
+                    player !== undefined
+                      ? nameOf(t, player)
+                      : winner.name === ''
+                        ? shapes.title(winner.shape)
+                        : winner.name
                   how = t('house.worlds.won', { name })
                 } else {
                   how = t(view.endedAt === null ? 'house.worlds.going' : 'worlds.over')
