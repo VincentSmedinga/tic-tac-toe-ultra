@@ -37,7 +37,8 @@ export interface HouseHost {
   save(data: HouseData): void
   /**
    * Makes a room of this house on the field, with these seats (the first one is its owner), and
-   * answers its code (with `world`, the lobby of a world the seats play together); null when no room could be made. Must not throw.
+   * answers its code (with `world`, the lobby of a world the seats play together); null when no
+   * room could be made. Must not throw.
    */
   makeRoom(field: Invitation['field'], seats: HouseSeat[], world: boolean): Promise<string | null>
 }
