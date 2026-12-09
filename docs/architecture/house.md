@@ -60,7 +60,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 ## Inviting to a world
 
 - `invite` takes `world: true` for a world its people play together (#160, [world.md](world.md)) instead of one game: the field must be one a world is played on (`isWorldField`: more than 36 cells) and at most eight play, the one who invites counted (`WORLD_PLAYERS`); both are checked by the schema (`house-protocol.test.ts`).
-- Bots are never part of it: the countries are the bots.
+- Bots are never part of it: the countries are the bots; the schema refuses `bots` with `world` (`house-protocol.test.ts`, `house-session.test.ts`).
 - The invitation keeps `world`, and the state's `invitation` says it, to the one who invites and to the invited.
 - When it is over (the same rules as above) the house makes the room with `createForHouse(…, world)`: the lobby of a world with every seat taken and its shape (`newHouseLobbyRoom` in `room-logic.ts`); the first seat is the one who invited.
 - In that lobby everybody chooses a country, and the first seat starts the world, see [world.md](world.md), Together.
@@ -95,7 +95,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - The part "Bots" of "Een spel beginnen" (`InviteBots.tsx`) has a row per bot (`BotRow`, as on the screen against bots), each of which can go, and "+ Bot erbij", which says how many more can come, or "Vier bots is het meeste.", "Twaalf spelers is het meeste. Haal iemand of een bot weg." or "Op dit veld kunnen hooguit {count} spelers."
 - A new bot gets the first shape nobody in the house or among the bots has, and copies the last bot's level and character (`invite-bots.ts`); a bot whose shape somebody takes meanwhile moves on to the first free one.
 - The checkboxes count the bots too; "Nodig uit" with bots and nobody ticked sends nothing and says "Nodig ook iemand uit. …", and the bots stay.
-- The part is hidden with "Wereld", and no bots are sent then (`HousePage.test.tsx`).
+- The part is hidden with "Wereld", and no bots are sent then (`HousePage.test.tsx`, in Dutch, English and Frisian).
 - An invitation with bots says "met één bot" up to "met vier bots" (`house.invited.bodyBots.1` to `.4`).
 - "Spellen in het huis" lists a game's bots after its people, as "Bot" or "Bot 1", "Bot 2" … (`HouseGames.test.tsx`).
 - "Een spel beginnen" starts with the choice "Eén spel" or "Wereld" (`Choices`, as on the start screen); Wereld offers only fields of more than 36 cells (`allowed: isWorldField`), puts 7 × 7 with five in a row in place of a smaller field, and stops the checkboxes at eight people, saying "In een wereld kunnen hooguit 8 spelers." when more are ticked.
