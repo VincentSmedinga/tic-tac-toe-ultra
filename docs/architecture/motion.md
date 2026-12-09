@@ -30,3 +30,9 @@ The decisions are in [docs/plan.md](../plan.md), Animations; the ideas are issue
 - A board first shown with moves, or a jump over several moves, writes nothing.
 - Each arrived `ShapeIcon` gets `arrival`, which sets `data-arrival` to the variant and plays it before the first paint.
 - `seed` fixes the plan (tests, later the replay); otherwise a board has a seed of its own.
+
+## The map of the world (`src/world/`)
+
+- Panning and zooming the world's map only change a CSS transform while a gesture goes on; when it ends the view moves into the SVG's `viewBox` (see [world.md](world.md), Pan and zoom). Following a finger is direct manipulation, not an animation.
+- The + and − buttons and "Naar jouw landen" animate that transform for about 200 ms with the Web Animations API (`ZOOM_MS` in `useMapView.ts`); with less motion, or the Animaties switch off, the map jumps.
+- No inertia, and a conquered country only changes colour.

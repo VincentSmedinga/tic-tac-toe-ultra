@@ -1,3 +1,4 @@
+import { nlCountries } from './countries.ts'
 import type { Message } from './types.ts'
 
 /**
@@ -7,6 +8,7 @@ import type { Message } from './types.ts'
  * it is one sentence per plural category (`one`, `other`). Names that people typed are never here.
  */
 export const nl = {
+  ...nlCountries,
   'app.title': 'Boter, Kaas en Eieren Ultra',
   'common.retry': 'Opnieuw proberen',
   'common.createRoomFailed': 'Het maken van een kamer lukt nu niet. Probeer het zo nog eens.',
@@ -544,4 +546,51 @@ export const nl = {
   'ownStats.favourite': 'Je favoriete vorm is {shape} ({games}).',
   'ownStats.unknown':
     'Van {games} is niet meer bekend of je won; die tellen alleen mee als gespeeld.',
+
+  // The world (docs/architecture/world.md): the map screen.
+  'world.title': 'Wereld',
+  'world.choose.title': 'Kies je land',
+  'world.count': '{have} van {all} landen',
+  'world.close': 'Sluiten',
+  'world.lives': '{left} van {total} levens over',
+  'world.list.open': 'Lijst',
+  'world.zoom.in': 'Inzoomen',
+  'world.zoom.out': 'Uitzoomen',
+  'world.zoom.mine': 'Naar jouw landen',
+  'world.map.label': 'Jij hebt {have}. Je kunt {attack} aanvallen.',
+  'world.map.labelNone': 'Jij hebt {have}. Je kunt nu geen land aanvallen.',
+  'world.map.labelChoose': 'De kaart van Europa en Noord-Afrika. Kies het land waar je in begint.',
+  'world.loading': 'De kaart wordt geladen…',
+  'world.failed': 'De wereld kon niet geladen worden. Je voortgang is niet weg.',
+  'world.retry': 'Probeer opnieuw',
+  'world.card.label': 'Gekozen land',
+  'world.card.close': 'Sluit het kaartje',
+  'world.card.level': '{level} · {character}: {hint}',
+  'world.card.borders': 'Grenst aan {countries} · {field}',
+  'world.card.neighbours': 'Grenst aan {countries}',
+  'world.card.notNeighbour': 'Je grenst nog niet aan {country}. Verover eerst {first}.',
+  'world.card.notNeighbourOnly': 'Je grenst nog niet aan {country}.',
+  'world.card.attack': 'Val {country} aan',
+  'world.card.start': 'Begin in {country}',
+  'world.card.own': 'Van jou',
+  'world.card.ownedBy': 'Van {name}',
+  'world.card.takenBy': 'Gekozen door {name}',
+  'world.card.noAttack': 'Je kunt dit land nu niet aanvallen.',
+  'world.list.attack.title': 'Aanvallen',
+  'world.list.attack.intro': {
+    one: 'Je grenst aan {count} land, de makkelijkste eerst.',
+    other: 'Je grenst aan {count} landen, de makkelijkste eerst.',
+  },
+  'world.list.none': 'Je kunt nu geen land aanvallen.',
+  'world.list.close': 'Lijst sluiten',
+  'world.list.key': 'Kleuren op de kaart',
+  'world.key.own': 'Van jou',
+  'world.key.open': 'Kun je aanvallen',
+  'world.key.taken': 'Gekozen',
+  'world.list.attackButton': 'Aanvallen',
+  'world.list.chooseButton': 'Kies',
+  'world.list.row': '{level} · {character}',
+  'world.list.mine': 'Van jou',
+  'world.list.all': 'Alle landen',
+  'world.list.allIntro': 'Kies het land waar je in begint, op alfabet.',
 } as const satisfies Record<string, Message>

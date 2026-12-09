@@ -32,7 +32,7 @@ describe('the top and the bottom of the screen on an iPhone (issue #77)', () => 
     expect(shared).not.toMatch(/position:\s*fixed/)
   })
 
-  it('fixes or sticks nothing to an edge but the menu at the bottom and the layer of the play mode', () => {
+  it('fixes or sticks nothing to an edge but the menu at the bottom and the layers of the play mode and the world screen', () => {
     const found = styleSheets().flatMap((path) =>
       [
         ...readFileSync(path, 'utf8')
@@ -40,7 +40,11 @@ describe('the top and the bottom of the screen on an iPhone (issue #77)', () => 
           .matchAll(/position:\s*(fixed|sticky)/g),
       ].map((match) => `${path.replaceAll('\\', '/')}: ${match[1] ?? ''}`),
     )
-    expect(found.sort()).toEqual(['src/layout/MainNav.css: sticky', 'src/play/PlayMode.css: fixed'])
+    expect(found.sort()).toEqual([
+      'src/layout/MainNav.css: sticky',
+      'src/play/PlayMode.css: fixed',
+      'src/world/WorldScreen.css: fixed',
+    ])
   })
 
   it('starts the page under the status bar and a margin, not at the larger of the two', () => {

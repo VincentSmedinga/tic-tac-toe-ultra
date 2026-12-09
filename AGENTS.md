@@ -77,7 +77,7 @@ Tests sit next to the code as `*.test.ts(x)`: in `src/` they run in jsdom, in `s
 - `shared/game/`: the game engine and the computer player, pure TypeScript with no browser or Node APIs, for both the app and the server.
 - `shared/`: what the app and the server share: the engine, `protocol.ts` and `house-protocol.ts` (the WebSocket messages, zod), `world-protocol.ts` (the messages of `/api/worlds`), `room.ts`, `house.ts` and `bots.ts`.
 - `shared/world/`: the world mode: the rules of a world, and its countries, neighbours and map (made by `scripts/world-map.ts`).
-- `src/`: the React app: board, shapes, lobby, replay, statistics, settings and info.
+- `src/`: the React app: board, shapes, lobby, replay, statistics, settings, info and the world screen (`src/world/`).
 - `server/`: the Worker (`index.ts`) and the rooms, houses, worlds and archive (Durable Objects); the server is authoritative.
 - `service-worker/`: the service worker's source and the build step that writes `sw.js`.
 - `e2e/`: the Playwright tests, which need the build and a browser.
@@ -91,7 +91,7 @@ Read the file for the area you work in before changing it:
 - [game-engine.md](docs/architecture/game-engine.md): the rules, `shared/`, players as shapes, the analysis of a game.
 - [server.md](docs/architecture/server.md): rooms, routes, messages, tokens, the archive, worlds.
 - [house.md](docs/architecture/house.md): the house, where the family meets: its server, messages and screen.
-- [world.md](docs/architecture/world.md): the world mode: the rules of a world, the countries, their neighbours and levels, the map and how they are built.
+- [world.md](docs/architecture/world.md): the world mode: the rules of a world, the countries, their neighbours and levels, the map and how they are built, the world screen with its pan and zoom.
 - [computer.md](docs/architecture/computer.md): the computer player: its levels, its characters and the game against it.
 - [stats.md](docs/architecture/stats.md): the statistics API and the page Statistieken.
 - [app.md](docs/architecture/app.md): screens, the router, scrolling between screens, the footer.

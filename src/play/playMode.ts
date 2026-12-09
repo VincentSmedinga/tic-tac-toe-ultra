@@ -13,7 +13,7 @@ function marked(): boolean {
  * out of reach of a pointer and hidden from screen readers. Returns what puts it back, leaving
  * alone what was inert already.
  */
-function inertAround(layer: HTMLElement): () => void {
+export function inertAround(layer: HTMLElement): () => void {
   const changed: Element[] = []
   for (let node: HTMLElement = layer; node !== document.body;) {
     const parent: HTMLElement | null = node.parentElement

@@ -1,6 +1,6 @@
 # World
 
-Read this before changing anything in `shared/world/`, the countries, their neighbours or levels, the map, how they are built, or anything that plays a world.
+Read this before changing anything in `shared/world/` or `src/world/`, the countries, their neighbours or levels, the map, how they are built, or anything that plays a world.
 The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 
 ## The data
@@ -28,7 +28,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - The neighbours are computed from the full-detail land, never from the simplified map: simplifying removes small pieces of land and can remove a border.
 - mapshaper is pinned to one version, since another version can draw the map differently; after updating it or d3-delaunay, run `pnpm world-map` and check the tests and the diff.
 - Dependabot ignores mapshaper and d3-delaunay (`.github/dependabot.yml`), so they are only updated by hand, with the script run again.
-- Its tools (mapshaper, d3-delaunay, topojson-client) are dev dependencies; the app gets at most `topojson-client` to draw the map.
+- Its tools (mapshaper, d3-delaunay) are dev dependencies; `topojson-client` is a dependency, because the app draws the map with it (`src/world/geometry.ts`).
 - mapshaper's `msgpackr-extract` is refused its install script in `pnpm-workspace.yaml`; msgpackr works without it.
 - The credit "De kaart is gemaakt met Natural Earth." is on Info, under Over; Natural Earth is public domain and asks for none.
 
@@ -65,3 +65,30 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A shared world goes on while somebody is in, and a player who is out can still look.
 - The `World` Durable Object, its routes and how its battles are kept are in [server.md](server.md), Worlds; it plays on `EUROPE` (`shared/world/europe.ts`), the 47 countries with their characters.
 - `worldDays` counts the days on the calendar in the Netherlands from the start to the end (or to now), with `dayNumber` of `shared/stats.ts`: 0 on the same day.
+
+## The world screen
+
+- `src/world/WorldScreen.tsx` is the whole screen, a full-screen layer for a world (`mode: 'play'`) and for choosing the country you begin in (`mode: 'choose'`); it takes a world of the rules and calls back with `onAttack`, `onChoose` and `onClose`, and asks the server nothing.
+- It is a `role="dialog"` with `aria-modal`: the page behind it is `inert` (`inertAround` of `playMode.ts`) and locked (`html[data-world]`), the focus goes into it and back to where it was, and Escape closes Lijst, then the card, then the screen.
+- Its parts are `WorldMapView` (the SVG), `WorldCard` (the chosen country), `WorldList` (Lijst, a sheet) and `Hearts`; the look is `WorldScreen.css`.
+- The map is `role="img"`, named with what is yours and what you can attack.
+- The countries you can attack are drawn once more on top of their colour, striped, as `path.world-target` with `role="button"`, in the order of the tab key: easiest level first, then by name; Enter or Space chooses one and puts the focus on the button of its card.
+- A tap anywhere else on the map chooses the country under it (its sea too) or, on the land outside the world or on nothing, puts the card away.
+- The sea of a country is its land lightened (`color-mix`), the borders over land are solid and over sea dotted, the land outside the world is hatched, your shape is drawn on the country you began in, and the chosen country has a thick outline.
+- A bot country's colour is its level's (`data-level`: lighter for Makkelijk, darker for Moeilijk); a country another bot country has taken has the level of the one that took it, since it plays as that one (`defenderOf`).
+- Stripes, hatching, labels and halos are sized in screen pixels, so they are made again from the zoom every time a view is drawn.
+- A label is only drawn where the country has room for it at that zoom (`label.room` of `geometry.ts`, the longest stretch of land at the height of its middle).
+- Texts: every text is in the dictionaries; the names of the 47 countries are `world.country.<code>` and the three short labels `world.short.<code>` (`src/i18n/countries.ts`, `countryNames.ts`).
+- The map is loaded by `loadWorldMap` (`loadMap.ts`) when the screen opens: `fetch` of the hashed `map.topo.json?url`, which the service worker keeps with the app's other files, and a lazy `import()` of `geometry.ts`, the only file that imports `topojson-client`. A failed load can be tried again.
+- `topojson-client` is the one dependency the app got for it; the paths of the map are built from it in `geometry.ts` (about 130 kB as path strings, in km with y down, so the frame is a `viewBox`).
+
+### Pan and zoom
+
+- `useMapView` (`src/world/useMapView.ts`) is our own code with no library: Pointer Events (one pointer drags, two pinch), the wheel, a `wheel` with `ctrlKey` as a trackpad pinch, and the zoom buttons.
+- The maths is pure and tested without a browser in `mapView.ts`: a `View` is the middle and the zoom (1 is the whole map, at most ×16), `zoomAround` keeps a point of the surface where it is, `clampView` keeps the surface on the map, `transformBetween` gives the CSS transform from the drawn view to the live one.
+- While a finger moves, only a CSS `transform` of `.world-wrapper` changes. When the gesture ends the view moves into the SVG's `viewBox` and the transform is reset in the same commit, so the map is sharp again (Safari on iOS draws a transformed SVG as a bitmap) and the borders keep their width (`vector-effect: non-scaling-stroke`).
+- A tap moves less than 8 px; a drag that moves further takes the pointer (`setPointerCapture`), and the click that follows it is stopped (`onClickCapture`).
+- `touch-action: none` is on the map's surface only. `gesturestart` and `gesturechange` are stopped there, so Safari doesn't zoom the page; the page keeps allowing zoom elsewhere.
+- The + and − buttons animate the transform for about 200 ms with the Web Animations API, and jump when `useMotion` isn't `full`. There is no inertia.
+- The screen opens before anything is drawn on `opening` (your countries and what you can attack, with a margin), so the whole map is never seen first; "Naar jouw landen" goes back to it.
+- Tests: `mapView.test.ts`, `useMapView.test.tsx`, `WorldScreen.test.tsx` (Dutch, English and Frisian) and the stories "Wereld" in the style guide.

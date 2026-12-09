@@ -1,0 +1,555 @@
+/*
+ * The world screen (issue #155): a layer over the whole page with the map under a bar, zoom buttons
+ * and a card. The map is the same in every look, with a light and a dark version; the bar, the
+ * buttons, the card and Lijst take the look through the tokens (`--page`, `--text`, `--line`,
+ * `--radius`, `--font-title`). Only transforms of the map's wrapper change while a finger moves
+ * (docs/architecture/motion.md).
+ */
+
+:root {
+  /* The land of a bot country by level: lighter for Makkelijk, darker for Moeilijk. The three differ
+     in lightness, not only in hue, and a level is always said in words too. */
+  --world-easy: #dfe3e8;
+  --world-medium: #aeb7c3;
+  --world-hard: #5f6b7b;
+  /* The sea of a country is its land lightened by this much. */
+  --world-sea-lighten: 40%;
+  --world-coast: #6a7280;
+  --world-border: #2f343d;
+  --world-out: #cdcdd3;
+  --world-out-line: #8e8e99;
+  --world-halo: rgb(255 255 255 / 85%);
+  --world-panel: color-mix(in srgb, var(--page) 94%, transparent);
+  --world-inset: max(0.5rem, env(safe-area-inset-top));
+}
+
+:root[data-scheme='dark'] {
+  --world-easy: #8e98a6;
+  --world-medium: #626d7c;
+  --world-hard: #3b4350;
+  --world-sea-lighten: 14%;
+  --world-coast: #1b1f27;
+  --world-border: #0e1015;
+  --world-out: #2a2d34;
+  --world-out-line: #50555f;
+  --world-halo: rgb(20 22 28 / 80%);
+}
+
+/* The page behind the layer does not scroll or rubber-band while the screen is open. */
+html[data-world],
+html[data-world] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.world {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: var(--backdrop, var(--page));
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  text-align: left;
+  outline: none;
+}
+
+.world-main {
+  position: absolute;
+  inset: 0;
+}
+
+/* ------------------------------------------------------------------ the map */
+
+.world-surface {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  /* The map takes every gesture itself; the bar and the card are not inside it, so the page's own
+     pinch still works there. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.world-surface:active {
+  cursor: grabbing;
+}
+
+.world-wrapper {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+
+.world-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.world-land,
+.world-sea {
+  --fill: var(--world-easy);
+}
+
+.world-land[data-holder='bot'][data-level='easy'],
+.world-sea[data-holder='bot'][data-level='easy'],
+.world-swatch[data-level='easy'] {
+  --fill: var(--world-easy);
+}
+
+.world-land[data-holder='bot'][data-level='medium'],
+.world-sea[data-holder='bot'][data-level='medium'],
+.world-swatch[data-level='medium'] {
+  --fill: var(--world-medium);
+}
+
+.world-land[data-holder='bot'][data-level='hard'],
+.world-sea[data-holder='bot'][data-level='hard'],
+.world-swatch[data-level='hard'] {
+  --fill: var(--world-hard);
+}
+
+.world-land[data-holder='me'],
+.world-sea[data-holder='me'],
+.world-swatch[data-holder='me'] {
+  --fill: var(--own);
+}
+
+/* The countries of other players have their shape's colour in `--fill` (an inline style). */
+
+.world-land {
+  fill: var(--fill);
+  stroke: var(--world-coast);
+  stroke-width: 0.6px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.world-sea {
+  fill: color-mix(in srgb, var(--fill), white var(--world-sea-lighten));
+  cursor: pointer;
+}
+
+.world-land[data-outside],
+.world-sea[data-outside] {
+  cursor: grab;
+}
+
+.world-sea[data-outside] {
+  fill: color-mix(in srgb, var(--world-out), white var(--world-sea-lighten));
+}
+
+.world-land[data-outside] {
+  stroke: var(--world-out-line);
+}
+
+.world-hatch-ground {
+  fill: var(--world-out);
+}
+
+.world-hatch-line {
+  fill: var(--world-out-line);
+}
+
+.world-stripe {
+  fill: var(--own);
+  opacity: 0.8;
+}
+
+.world-border-land,
+.world-border-sea {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.world-border-land {
+  stroke: var(--world-border);
+  stroke-width: 1.25px;
+}
+
+.world-border-sea {
+  stroke: var(--world-border);
+  stroke-width: 1.25px;
+  stroke-dasharray: 1 5;
+}
+
+/* A country you can attack: striped on top of its colour, and the tab key goes to it. */
+.world-target {
+  cursor: pointer;
+  outline: none;
+}
+
+.world-target:focus-visible {
+  stroke: var(--focus);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.world-chosen {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.world-labels text {
+  fill: var(--text);
+  stroke: var(--world-halo);
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-family: var(--font-body);
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------ the bar, the buttons, the card */
+
+.world-bar,
+.world-zoom,
+.world-card,
+.world-status {
+  box-sizing: border-box;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--world-panel);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.world-bar {
+  position: absolute;
+  z-index: 2;
+  top: var(--world-inset);
+  right: max(0.5rem, env(safe-area-inset-right));
+  left: max(0.5rem, env(safe-area-inset-left));
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+}
+
+.world-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.world-heading h2 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.world-heading p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+}
+
+.world-hearts {
+  display: inline-flex;
+  gap: 0.125rem;
+  color: var(--shape-heart);
+}
+
+.world-icon-button {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--page);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.world-icon-button:disabled,
+.world-list-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.world-icon-button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.world-bar .world-icon-button {
+  border-color: transparent;
+}
+
+.world-list-button {
+  flex: none;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+}
+
+.world-zoom {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--world-inset) + 4rem);
+  right: max(0.5rem, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.25rem;
+}
+
+.world-zoom .world-icon-button {
+  border-color: transparent;
+}
+
+/* The card is in a slot that lets the map's gestures through around it. */
+.world-card-slot {
+  position: absolute;
+  z-index: 2;
+  right: max(0.5rem, env(safe-area-inset-right));
+  bottom: max(0.5rem, env(safe-area-inset-bottom));
+  left: max(0.5rem, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.world-card {
+  position: relative;
+  max-height: 45dvh;
+  padding: 0.75rem 3.5rem 0.75rem 1rem;
+  overflow: auto;
+  pointer-events: auto;
+  outline: none;
+}
+
+.world-card p {
+  margin: 0.25rem 0 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.world-card-name {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 1.375rem;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.world-card-close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.world-card-close:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+  border-radius: var(--radius);
+}
+
+.world-card-action {
+  margin-top: 0.75rem;
+}
+
+.world-status {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  max-width: min(22rem, calc(100% - 2rem));
+  margin: 0;
+  padding: 1rem 1.25rem;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.world-failed p {
+  margin: 0 0 0.75rem;
+}
+
+@media (min-width: 48rem) {
+  /* Wide: the bar top left, the buttons top right, the card bottom right and 380 px wide. */
+  .world-bar {
+    right: auto;
+    min-width: 24rem;
+  }
+
+  .world-zoom {
+    top: var(--world-inset);
+  }
+
+  .world-card-slot {
+    left: auto;
+    width: min(23.75rem, calc(100% - 1rem));
+  }
+}
+
+/* ------------------------------------------------------------------ Lijst */
+
+.world-sheet {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  max-height: 85dvh;
+  padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+  overflow: auto;
+  border: 2px solid var(--line);
+  border-radius: 1rem 1rem 0 0;
+  background: var(--page);
+  box-shadow: 0 -0.25rem 1.5rem rgb(0 0 0 / 25%);
+  outline: none;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 48rem) {
+  .world-sheet {
+    top: 0;
+    left: auto;
+    width: 26rem;
+    max-height: none;
+    border-radius: 1rem 0 0 1rem;
+    box-shadow: -0.25rem 0 1.5rem rgb(0 0 0 / 25%);
+  }
+}
+
+.world-sheet-head {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.world-sheet-head h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  text-align: left;
+}
+
+.world-sheet-intro {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.world-sheet-sub {
+  margin: 1.25rem 0 0.25rem;
+  font-family: var(--font-title);
+  font-size: 1.25rem;
+  text-align: left;
+}
+
+.world-key,
+.world-rows,
+.world-mine {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.world-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.world-key li {
+  display: flex;
+  align-items: center;
+}
+
+.world-swatch {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-inline-end: 0.5rem;
+  border: 2px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--fill, var(--world-easy));
+}
+
+.world-swatch[data-stripes] {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--own) 0 3px,
+    color-mix(in srgb, var(--own), white 70%) 3px 7px
+  );
+}
+
+.world-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.world-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.world-row-name {
+  font-weight: 700;
+}
+
+.world-row-level {
+  font-size: 0.9375rem;
+}
+
+.world-row-button {
+  flex: none;
+  min-width: 3rem;
+  padding-inline: 1rem;
+}
+
+.world-mine {
+  columns: 2;
+  column-gap: 1rem;
+}
+
+/* Your shape on the country you began in: lines like the shapes of the game, in the page's colour so
+   that they show on your own colour. */
+.world-home path {
+  fill: none;
+  stroke: var(--page);
+  stroke-width: 6.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
