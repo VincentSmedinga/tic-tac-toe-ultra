@@ -75,6 +75,18 @@ export interface RoomState {
   /** The code of the house this room was made from, if it was: the room tells it about its rounds. */
   house?: string
   /**
+   * The id of the world that made this room for one battle between two of its players (the
+   * attacker sits first): the room tells it how the battle ended, and offers no rematch.
+   */
+  world?: string
+  /**
+   * In a world's room while the battle is on, by seat: since when that person has had no open socket
+   * to the room. Away for a minute loses the battle (`awayLoser`).
+   */
+  away?: Record<string, number>
+  /** In a world's room: the seat that lost the battle by being away for a minute. The game isn't kept. */
+  lost?: string
+  /**
    * When the bot whose turn it is plays, in milliseconds since 1970: set by the session when the
    * turn comes to a bot, and kept with the room's alarm, so that the room may sleep meanwhile.
    */
@@ -125,6 +137,79 @@ export function newHouseRoom(
     })),
     house,
   }
+}
+
+/** How long a player of a world's battle may be away from its room before losing it. */
+export const AWAY_MS = 60 * 1000
+
+/**
+ * A room made by a world for a battle between two of its players, the attacker first, so that the
+ * attacker makes the first move: both seats taken with their names and world shapes, and both away
+ * until they connect, so that a battle nobody comes to ends after a minute.
+ */
+export function newWorldRoom(
+  field: FieldSettings,
+  seats: readonly HouseSeat[],
+  world: string,
+  now: number,
+): RoomState {
+  return {
+    ...newRoom(field, seats.length),
+    seats: seats.map(({ token, name, shape }, index) => ({
+      token,
+      id: seatId(index),
+      name,
+      shape,
+    })),
+    world,
+    away: Object.fromEntries(seats.map((_, index) => [seatId(index), now])),
+  }
+}
+
+/**
+ * A world's room with who is away brought up to date: a person without an open socket is away
+ * since the time they already had, or since now. Once the battle is over nobody is.
+ */
+export function withAway(room: RoomState, connected: ReadonlySet<string>, now: number): RoomState {
+  if (room.world === undefined) return room
+  if (isOver(room)) {
+    if (room.away === undefined) return room
+    const over = { ...room }
+    delete over.away
+    return over
+  }
+  const away: Record<string, number> = {}
+  for (const seat of peopleOf(room)) {
+    if (!connected.has(seat.token)) away[seat.id] = room.away?.[seat.id] ?? now
+  }
+  return { ...room, away }
+}
+
+/** When the first player who is away has been away for a minute, if anybody is. */
+export function awayUntil(room: RoomState): number | undefined {
+  const since = Object.values(room.away ?? {})
+  return since.length === 0 ? undefined : Math.min(...since) + AWAY_MS
+}
+
+/**
+ * The seat that loses a world's battle by being away for a minute by now, if one does: when both
+ * have been, the attacker, who sits first.
+ */
+export function awayLoser(room: RoomState, now: number): string | undefined {
+  if (room.world === undefined || isOver(room)) return undefined
+  const gone = peopleOf(room).filter(({ id }) => {
+    const since = room.away?.[id]
+    return since !== undefined && since + AWAY_MS <= now
+  })
+  if (gone.length > 1) return room.seats[0]?.id
+  return gone[0]?.id
+}
+
+/** The battle is lost by this seat for being away: it ends, and its game isn't kept. */
+export function loseAway(room: RoomState, seat: string): RoomState {
+  const lost = { ...room, lost: seat }
+  delete lost.away
+  return lost
 }
 
 /** The tokens of the people who play the round the room is in. */
@@ -406,6 +491,7 @@ export function playBot(room: RoomState, random: Random): Change | null {
 }
 
 function playAt(room: RoomState, seat: Seat, cell: Cell): Change {
+  if (room.lost !== undefined) return fail('game-over')
   const current = gameOf(room)
   if (current.kind === 'waiting') return fail('waiting-for-opponent')
   if (current.kind === 'choosing' || seat.shape === undefined) return fail('shape-needed')
@@ -421,6 +507,8 @@ function playAt(room: RoomState, seat: Seat, cell: Cell): Change {
  */
 export function rematch(room: RoomState, token: string): Change {
   if (!seatOf(room, token)) return fail('not-joined')
+  // A world's battle is played once: a new battle is a new attack.
+  if (room.world !== undefined) return fail('room-over')
   const current = gameOf(room)
   if (current.kind === 'waiting') return fail('waiting-for-opponent')
   if (current.kind === 'choosing') return fail('shape-needed')
@@ -446,9 +534,13 @@ export function leave(room: RoomState, token: string): Change {
   const seat = seatOf(room, token)
   if (!seat) return fail('not-joined')
   const current = gameOf(room)
-  if (current.kind === 'waiting' || current.kind === 'choosing') return fail('game-not-over')
-  if (current.kind === 'game' && current.game.status.kind === 'playing')
+  if (room.lost !== undefined) {
+    // Lost by being away: over, whatever the moves say.
+  } else if (current.kind === 'waiting' || current.kind === 'choosing') {
     return fail('game-not-over')
+  } else if (current.kind === 'game' && current.game.status.kind === 'playing') {
+    return fail('game-not-over')
+  }
   return ok({
     ...room,
     seats: room.seats.map((candidate) =>
@@ -457,8 +549,12 @@ export function leave(room: RoomState, token: string): Change {
   })
 }
 
-/** Whether the round has been won or drawn. A damaged or waiting room is not over. */
+/**
+ * Whether the round has been won or drawn, or a world's battle lost by being away. A damaged or
+ * waiting room is not over.
+ */
 export function isOver(room: RoomState): boolean {
+  if (room.lost !== undefined) return true
   const current = gameOf(room)
   return current.kind === 'game' && current.game.status.kind !== 'playing'
 }
@@ -474,6 +570,8 @@ export type Finished = Omit<StoredGame, 'id' | 'finishedAt'> & {
 
 /** The finished round of a room as it is kept, or null when the round isn't over. */
 export function finishedGame(room: RoomState): Finished | null {
+  // A battle lost by being away didn't finish: there is no game to keep.
+  if (room.lost !== undefined) return null
   const current = gameOf(room)
   if (current.kind !== 'game') return null
   const { status, config, moves } = current.game
@@ -534,6 +632,8 @@ export function stateFor(
     // Telling the id before the archive has the game would send people to a link that isn't there yet.
     ...(room.gameId === undefined || room.archived !== true ? {} : { gameId: room.gameId }),
     ...(room.house === undefined ? {} : { house: room.house }),
+    ...(room.world === undefined ? {} : { world: room.world }),
+    ...(room.lost === undefined ? {} : { lost: room.lost }),
   }
 }
 

@@ -667,6 +667,32 @@ Issue #153, part of #151. How they work is in [architecture/world.md](architectu
   Why: as Statistieken counts days; a world begun on Monday evening and won on Tuesday morning took a day, not none.
   Alternatives: whole periods of 24 hours; counting the first day too (1 on the same day).
 
+## A world played together
+
+Issue #158, part of #151. How it works is in [architecture/server.md](architecture/server.md), Worlds, Together.
+
+- **A battle between players that somebody loses by being away keeps no game, and its battle in the world has no game id (`null`)** (2026-12-09, #158).
+  Why: the game didn't finish, a game that isn't finished is never kept, and the ranks of a kept game come from its moves, which would show no winner.
+  Alternatives: keeping the unfinished game with a stored winner; a battle without a place in the world's list.
+- **The bot that stands in for a player who didn't answer is played out in the attacker's browser, and its battle lapses, changing nothing, once the attacker has been away from the world for a minute** (2026-12-09, #158).
+  Why: the defender is busy for as long as the battle is on, so an attack that is never handed in would keep them from attacking for ever; a minute is the same as for a battle in a room.
+  Alternatives: no lapse; freeing the defender at once, which lets a country change owner in the middle of its battle (#153 decided against it).
+- **A battle in a room that the room never reports on lapses, changing nothing, a day after the room was made** (2026-12-09, #158).
+  Why: the report is one call between Durable Objects, and one that fails (a deploy in the middle of it) would otherwise keep both players busy for the rest of the world; a day is as long as an untouched room lasts, and a battle with somebody away ends in a minute anyway.
+  Alternative: the room keeping its report and trying it again, as it does with a game for the archive.
+- **A player with a challenge waiting or a battle against a player going on can't attack (`busy`); only a battle against a bot is replaced by a new attack** (2026-12-09, #158).
+  Why: the other player is waiting for or playing that battle; dropping it would leave them in a room or a challenge that counts for nothing.
+  Alternative: a new attack replacing it, as it replaces a battle against a bot.
+- **A world's room seats its players by the SHA-256 of their token and hashes the token they join with** (2026-12-09, #158).
+  Why: a world keeps only hashes, so it has no token to hand the room.
+  Alternative: the world keeping each player's token while a challenge waits.
+- **The minute away from a room runs from when the room is made, and a room that can't be made turns the challenge into a battle against a bot** (2026-12-09, #158).
+  Why: a battle nobody comes to ends after a minute (the attacker loses), and a defender who said yes is never left waiting.
+  Alternatives: a clock that starts only when somebody has joined; refusing the answer.
+- **Attacking and handing a battle in stay HTTP; who is there, the challenges and `defend` go over the world's WebSocket** (2026-12-09, #158).
+  Why: a world played alone needs no socket (#154), and the challenge and the room's code have to reach a player without them asking.
+  Alternative: everything over the socket.
+
 ## The world screen
 
 Issue #155, part of #151. How it works is in [architecture/world.md](architecture/world.md), The world screen.

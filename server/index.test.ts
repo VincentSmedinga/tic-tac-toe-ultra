@@ -32,6 +32,12 @@ function fakeWorld() {
     hash: (token) => Promise.resolve(`hash-of-${token}`),
     newId: () => `id${String((ids += 1)).padStart(14, '0')}`,
     archive: () => Promise.resolve(),
+    sockets: () => [],
+    attach: () => undefined,
+    send: () => undefined,
+    close: () => undefined,
+    wakeAt: () => undefined,
+    makeRoom: () => Promise.resolve(null),
   })
 }
 
@@ -76,7 +82,13 @@ function fakeEnv(existing: readonly string[] = []) {
       getByName: (id: string) => {
         const world = worlds.get(id) ?? fakeWorld()
         worlds.set(id, world)
-        return world
+        // The socket goes to the Durable Object itself, which isn't here: only that it got there.
+        return Object.assign(world, {
+          fetch: (request: Request) => {
+            forwarded.push(request)
+            return Promise.resolve(new Response(null, { status: 200 }))
+          },
+        })
       },
     },
     ROOM: {
@@ -430,12 +442,12 @@ describe('a world', () => {
   })
 
   async function made() {
-    const { env, worlds } = fakeEnv()
+    const { env, worlds, forwarded } = fakeEnv()
     const response = await call('/api/worlds', json(NEW), env)
     expect(response.status).toBe(201)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
     const { id } = await response.json<{ id: string }>()
-    return { env, worlds, id }
+    return { env, worlds, forwarded, id }
   }
 
   it('is made with an id of 16 URL-safe characters, and then shown to anyone who has it', async () => {
@@ -553,6 +565,18 @@ describe('a world', () => {
     const stranger = await handIn(attack.id, { moves: [] }, 'token-of-somebody-else')
     expect([stranger.status, await stranger.json()]).toEqual([403, { error: 'not-player' }])
     expect((await handIn(attack.id, { moves: [] }, null)).status).toBe(401)
+  })
+
+  it('hands its WebSocket to the world, from this site only', async () => {
+    const { env, forwarded, id } = await made()
+    const upgrade = { Upgrade: 'websocket' }
+    expect((await call(`/api/worlds/${id}/ws`, undefined, env)).status).toBe(426)
+    const elsewhere = { ...upgrade, Origin: 'https://evil.example' }
+    expect((await call(`/api/worlds/${id}/ws`, { headers: elsewhere }, env)).status).toBe(403)
+    const here = { ...upgrade, Origin: 'https://game.example' }
+    expect((await call(`/api/worlds/${id}/ws`, { headers: here }, env)).status).toBe(200)
+    expect(forwarded).toHaveLength(1)
+    expect((await call('/api/worlds/short/ws', { headers: here }, env)).status).toBe(404)
   })
 
   it('takes only POST for attacks, and knows nothing below them', async () => {

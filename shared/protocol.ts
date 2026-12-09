@@ -383,6 +383,10 @@ export const stateMessageSchema = z.object({
   gameId: gameIdSchema.optional(),
   /** The house this room was made from: "Stoppen" goes back to it. */
   house: z.string().regex(HOUSE_CODE_PATTERN).optional(),
+  /** The world this room was made by, for one battle between two of its players: no rematch. */
+  world: gameIdSchema.optional(),
+  /** The seat that lost this world's battle by being away for a minute: the battle is over. */
+  lost: z.string().optional(),
 })
 export type StateMessage = z.infer<typeof stateMessageSchema>
 

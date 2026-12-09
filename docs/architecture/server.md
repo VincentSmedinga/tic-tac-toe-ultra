@@ -27,7 +27,8 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - `GET /api/rooms/:code/ws`: the WebSocket.
 - `POST /api/houses`, `GET /api/houses/:code` and `GET /api/houses/:code/ws`: the same for a house, see [house.md](house.md).
 - A house makes a room itself, through the room's `createForHouse` (no route): every seat taken, with its name and shape, so the game is on at once and `join` from anybody else answers `room-full`.
-- A room made by a house keeps its code (`house` in `RoomState`, sent in the state) and tells it about its rounds (`RoomReport`: `over` with the winner, `started` with the players of a rematch) through `Host.report`; a room without a house tells nothing (`room-session.test.ts`).
+- A room made by a house keeps its code (`house` in `RoomState`, sent in the state) and tells it about its rounds (`RoomReport`: `over` with the winner and the game's id, `started` with the players of a rematch) through `Host.report`; a room without a house or a world tells nothing (`room-session.test.ts`).
+- A world makes a room the same way, through `createForWorld`, for a battle between two of its players, see Worlds, Together.
 - `GET /api/games/:id`: a `StoredGame` for anyone who has the id.
 - `GET /api/games`: the games of one browser, as `GameSummary`s, newest first, a page at a time.
 - `GET /api/stats` and `GET /api/stats/mine`: see [stats.md](stats.md).
@@ -108,19 +109,21 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - It only connects Cloudflare to `world-session.ts`, which is tested with a fake host (`world-session.test.ts`), on the map of `shared/world/europe.ts` or a small one.
 - A world's id is random, 16 URL-safe characters like a game's (`newGameId`), so `/wereld/<id>` can't be guessed; knowing it lets you look.
 - It keeps the state of the rules (`World` in `shared/world/rules.ts`), the SHA-256 of each player's token and the attacks going on; a world is never deleted.
-- The player of a world played alone has the id `1`; for now nobody else is there, so only bot countries can be attacked (#158 shares a world).
+- The player of a world played alone has the id `1`; the players of a shared world are `1`, `2`, … in the order the room gave them.
 - The messages are zod schemas in `shared/world-protocol.ts`; every refusal is a code, and the app has the words.
 
 ### Routes
 
 - `POST /api/worlds` with a token and `{ field, country, shape }`: makes a world for one player and answers `{ id }`.
 - A field of 36 cells or fewer, a field the engine doesn't play, an unknown country or shape is `bad-world`; no token is `no-token`.
+- `GET /api/worlds/:id/ws`: the WebSocket of the world, see Together; from this site only, as a room's.
 - `GET /api/worlds/:id`: the world (`worldViewSchema`) for anyone with the id, never a token; with a token it also says which player you are (`you`) and is then `private, no-store`.
 - An unknown id, or something that is no id, is `no-world` (404).
-- `POST /api/worlds/:id/attacks` with a token and `{ country }`: checks the attack with the rules and answers its id, the country, the bot country that defends it with its level and character, and the shapes of the battle (`attackSchema`).
+- `POST /api/worlds/:id/attacks` with a token and `{ country }`: checks the attack with the rules and answers its id, the country, the bot country that defends it with its level and character, and the shapes of the battle (`attackSchema`); on a country of a player who is there it answers `{ challenge }` instead (`attackAnswerSchema`), see Together.
 - The attacker plays their own shape and moves first; the bot plays the first shape in the order of `SHAPE_IDS` that the attacker doesn't have (`botShape`).
 - A refusal is the rules' code (`world-over`, `out`, `own`, `not-neighbour`, `busy`, `locked`, 409), or `not-player` (403) for a token that isn't in the world.
-- A new attack by the same player replaces one of theirs that was never handed in; handing that one in is `no-battle` and changes nothing.
+- A new attack by the same player replaces one of theirs against a bot that was never handed in; handing that one in is `no-battle` and changes nothing.
+- An attacker whose challenge waits or whose battle against a player is on can't attack (`busy`): a battle with a player is never dropped.
 - `POST /api/worlds/:id/attacks/:attack` with a token and `{ moves }`: the world builds the config itself (its field, the attacker's shape first) and replays the moves with the engine's `applyMove`.
 - It accepts only a finished game of legal moves that ends on its last move; anything else is `bad-game` (400) and changes nothing.
 - Then it applies the result with `finishBattle`, gives the game an id, queues it for the archive and answers the world as it is now with the game's id (`battleAnswerSchema`).
@@ -132,3 +135,30 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - The answer to a battle waits for one try, so the game can mostly be watched again at once.
 - A world keeps no token, so it hands the archive the hash, and the archive keeps it as it is (`Archive.saveHashed`).
 - A battle's `startedAt` is when its attack began.
+
+### Together
+
+- A shared world is made by a room (#159) with `World.createTogether` (no route): two to eight players, each with a token, a name, a shape and a country of their own; anything else is `bad-world` (`world-together.test.ts`).
+- `world-session.ts` gets the sockets through `WorldHost` (`sockets`, `attach`, `send`, `close`), as a room's session does; the Durable Object keeps on each socket only whether it joined and which player it is.
+- A socket says `join` with the token first: with a player's token it makes that player there, with any other token it only looks and is never counted.
+- A player is there while one of their sockets is open; the countries of a player who isn't are `locked`, which the session passes to the rules as `present`.
+- The world sends every socket that joined a full `state` on every change (`worldStateSchema`): the world, who is there (`there`), the challenges waiting, and for a player their own attack against a bot (`attack`) and the code of the room of their battle with a player (`room`).
+- An attack on a country of a player who is there keeps it `busy` and sends that player a challenge with `until`, a minute from now (`ANSWER_MS`).
+- The defender says `defend` with the challenge's id before `until`: the world marks it answered, makes a room for the two (`WorldHost.makeRoom`, the attacker first) and sends both its code; anything else is `no-challenge`, `not-joined` or `not-player`.
+- No answer by `until` (the world's alarm), the defender's last socket closing, or a room that can't be made turn the challenge into a battle against a bot at the country's own level and character, played in the attacker's browser and handed in as any attack; its result counts as if the defender had played.
+- While such a battle is on the defender stays `busy`; it lapses, changing nothing, once its attacker has had no socket to the world for a minute (`AWAY_MS`), so that nobody is kept busy for ever.
+- So the app keeps the world's socket open while the attacker plays that battle; after a minute without it, handing it in answers `no-battle`.
+- A battle in a room that the room never reports on (a failed call) lapses, changing nothing, a day after the room was made (`DUEL_MS`, as long as an untouched room lasts).
+- An answered challenge still without a room a minute after its `until` (`MAKING_ROOM_MS`) becomes a battle against a bot.
+- The world keeps when each player who isn't there went (`away`) and asks for its alarm at the earliest of these times (`nextWake`), next to the archive's retry.
+- Every change drops the attacks, challenges and duels whose battle is no longer in `fights`, so the end of a world ends them all.
+
+### A world's room
+
+- `createForWorld` makes a room of two seats, the attacker first, on the world's field (`newWorldRoom`); the state says `world`, and a rematch is `room-over`: a new battle is a new attack.
+- Its seats hold the SHA-256 of each token, as the world keeps them: the Durable Object hashes the token of a `join` before the session reads it, and hands the game to the archive with `saveHashed`, with the world's `world_id` and the room's `room_id` next to it.
+- When the game ends the room reports `over` with the winner's shape and the game's id to the world (`World.roomReport`), and the world applies it with the rules: only the attacker can lose a life.
+- A person with no open socket to the room is away (`away`, by seat, from when the room was made); away for a minute loses the battle, and when both are, the attacker does (`awayLoser`).
+- A battle lost by being away ends at once (`lost`, sent in the state): no more moves, no game kept, and the report has no game id, so the world's battle has `gameId: null`.
+- The room's alarm is the earliest of a bot's move, the first minute away that is up, the archive's retry and its expiry.
+- Tests: `room-session.test.ts` (a room made by a world) and `world-together.test.ts`, both with a fake clock.

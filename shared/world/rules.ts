@@ -77,8 +77,11 @@ export interface Battle {
   readonly attacker: string
   readonly defender: Owner
   readonly result: BattleResult
-  /** The id of the stored game. */
-  readonly gameId: string
+  /**
+   * The id of the stored game; null for a battle between players that somebody lost by being away
+   * for a minute, which keeps no game (a game that isn't finished is never kept).
+   */
+  readonly gameId: string | null
   /** When it ended, in milliseconds since 1970. */
   readonly at: number
 }
@@ -308,7 +311,7 @@ export function finishBattle(
     readonly country: CountryCode
     readonly attacker: string
     readonly result: BattleResult
-    readonly gameId: string
+    readonly gameId: string | null
     readonly now: number
   },
 ):
