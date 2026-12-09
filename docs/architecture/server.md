@@ -147,7 +147,9 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - The defender says `defend` with the challenge's id before `until`: the world marks it answered, makes a room for the two (`WorldHost.makeRoom`, the attacker first) and sends both its code; anything else is `no-challenge`, `not-joined` or `not-player`.
 - No answer by `until` (the world's alarm), the defender's last socket closing, or a room that can't be made turn the challenge into a battle against a bot at the country's own level and character, played in the attacker's browser and handed in as any attack; its result counts as if the defender had played.
 - While such a battle is on the defender stays `busy`; it lapses, changing nothing, once its attacker has had no socket to the world for a minute (`AWAY_MS`), so that nobody is kept busy for ever.
-- The world keeps when each player who isn't there went (`away`) and asks for its alarm at the earliest minute that is up (`nextWake`), next to the archive's retry.
+- So the app keeps the world's socket open while the attacker plays that battle; after a minute without it, handing it in answers `no-battle`.
+- A battle in a room that the room never reports on (a failed call) lapses, changing nothing, a day after the room was made (`DUEL_MS`, as long as an untouched room lasts), and an answered challenge still without a room a minute after its `until` (`MAKING_ROOM_MS`) becomes a battle against a bot.
+- The world keeps when each player who isn't there went (`away`) and asks for its alarm at the earliest of these times (`nextWake`), next to the archive's retry.
 - Every change drops the attacks, challenges and duels whose battle is no longer in `fights`, so the end of a world ends them all.
 
 ### A world's room

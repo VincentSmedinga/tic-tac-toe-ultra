@@ -677,6 +677,9 @@ Issue #158, part of #151. How it works is in [architecture/server.md](architectu
 - **The bot that stands in for a player who didn't answer is played out in the attacker's browser, and its battle lapses, changing nothing, once the attacker has been away from the world for a minute** (2026-12-09, #158).
   Why: the defender is busy for as long as the battle is on, so an attack that is never handed in would keep them from attacking for ever; a minute is the same as for a battle in a room.
   Alternatives: no lapse; freeing the defender at once, which lets a country change owner in the middle of its battle (#153 decided against it).
+- **A battle in a room that the room never reports on lapses, changing nothing, a day after the room was made** (2026-12-09, #158).
+  Why: the report is one call between Durable Objects, and one that fails (a deploy in the middle of it) would otherwise keep both players busy for the rest of the world; a day is as long as an untouched room lasts, and a battle with somebody away ends in a minute anyway.
+  Alternative: the room keeping its report and trying it again, as it does with a game for the archive.
 - **A player with a challenge waiting or a battle against a player going on can't attack (`busy`); only a battle against a bot is replaced by a new attack** (2026-12-09, #158).
   Why: the other player is waiting for or playing that battle; dropping it would leave them in a room or a challenge that counts for nothing.
   Alternative: a new attack replacing it, as it replaces a battle against a bot.
