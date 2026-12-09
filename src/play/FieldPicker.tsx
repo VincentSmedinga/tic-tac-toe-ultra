@@ -17,6 +17,12 @@ import './FieldPicker.css'
 interface FieldPickerProps {
   value: FieldSettings
   onChange: (field: FieldSettings) => void
+  /**
+   * Which fields may be chosen, when not every field can be (the field of a world has more than 36
+   * cells): the others are not offered as ready-made choices, and a width or height that would make
+   * one can't be picked.
+   */
+  allowed?: (field: FieldSettings) => boolean
 }
 
 const SIDES = oddNumbers(FIELD_LIMITS.minSide, FIELD_LIMITS.maxSide)
@@ -32,7 +38,7 @@ function rectangle({ width, height, winLength }: FieldSettings): FieldSettings {
  * number that fits: it can't be longer than the longest side, so it comes down by itself when the
  * field gets smaller. A field of your own is always a rectangle.
  */
-export function FieldPicker({ value, onChange }: FieldPickerProps) {
+export function FieldPicker({ value, onChange, allowed = () => true }: FieldPickerProps) {
   const t = useText()
   // Your own field stays open while it happens to equal a preset, until another preset is tapped.
   const [custom, setCustom] = useState(() => presetOf(value) === null)
@@ -55,7 +61,7 @@ export function FieldPicker({ value, onChange }: FieldPickerProps) {
     <fieldset className="field-picker">
       <legend>{t('field.legend')}</legend>
       <div className="field-presets">
-        {READY_FIELDS.map(({ id, ...field }) => (
+        {READY_FIELDS.filter((ready) => allowed(ready)).map(({ id, ...field }) => (
           <button
             key={id}
             type="button"
@@ -99,7 +105,11 @@ export function FieldPicker({ value, onChange }: FieldPickerProps) {
               }}
             >
               {SIDES.map((side) => (
-                <option key={side} value={side}>
+                <option
+                  key={side}
+                  value={side}
+                  disabled={!allowed(rectangle({ ...value, width: side }))}
+                >
                   {side}
                 </option>
               ))}
@@ -114,7 +124,11 @@ export function FieldPicker({ value, onChange }: FieldPickerProps) {
               }}
             >
               {SIDES.map((side) => (
-                <option key={side} value={side}>
+                <option
+                  key={side}
+                  value={side}
+                  disabled={!allowed(rectangle({ ...value, height: side }))}
+                >
                   {side}
                 </option>
               ))}

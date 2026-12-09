@@ -1,0 +1,188 @@
+import type { Move } from '../../shared/game/index.ts'
+import { EUROPE } from '../../shared/world/europe.ts'
+import { createWorld, finishBattle, START_LIVES, startBattle } from '../../shared/world/rules.ts'
+import type { BattleResult, World, WorldMap } from '../../shared/world/rules.ts'
+import type { WorldView } from '../../shared/world-protocol.ts'
+import { WorldSession } from '../../server/world-session.ts'
+import type { WorldData } from '../../server/world-session.ts'
+import type { WorldApi, WorldFailure, WorldResult } from './api.ts'
+
+/** The id of the world of the tests and stories. */
+export const WORLD_ID = 'world00000000001'
+
+/** What the server keeps a token as: the tests don't need a real hash. */
+const hashOf = (token: string) => `hash-of-${token}`
+
+export interface FakeWorld {
+  readonly api: WorldApi
+  /** What was asked, in order: `attack:BEL`, `handIn`, … */
+  readonly calls: string[]
+  /** Makes the next call of this kind fail with this answer. */
+  failNext: (call: 'attack' | 'handIn' | 'getWorld' | 'createWorld', error: WorldFailure) => void
+  /** The world as the server keeps it now. */
+  world: () => World
+}
+
+interface Options {
+  /** Where the clock of the server starts, in milliseconds since 1970. */
+  start?: number
+  /** A world that is already going on, from the rules. */
+  world?: World
+  /** The token of the player of `world`. */
+  token?: string
+  map?: WorldMap
+}
+
+const DAY = 24 * 60 * 60 * 1000
+
+/**
+ * A server for the tests and stories of the world screens: the real `WorldSession` (so the rules
+ * and the checking of a battle are the server's), with its storage in a variable and a clock that
+ * moves on by a day with every call, so that a world won has lasted a number of days.
+ */
+export function fakeWorld({
+  start = Date.UTC(2026, 11, 1, 12),
+  world,
+  token,
+  map = EUROPE,
+}: Options = {}): FakeWorld {
+  let data: WorldData | null = null
+  let time = start
+  let ids = 0
+  const calls: string[] = []
+  const failures = new Map<string, WorldFailure>()
+
+  if (world !== undefined && token !== undefined) {
+    data = { id: WORLD_ID, world, tokens: { '1': hashOf(token) }, attacks: [] }
+  }
+  const session = new WorldSession(
+    {
+      load: () => data,
+      save: (next) => {
+        data = structuredClone(next)
+      },
+      now: () => time,
+      hash: (value) => Promise.resolve(hashOf(value)),
+      newId: () => `id${String((ids += 1)).padStart(14, '0')}`,
+      archive: () => Promise.resolve(),
+    },
+    map,
+  )
+
+  const failed = (call: string): WorldFailure | undefined => {
+    const error = failures.get(call)
+    failures.delete(call)
+    return error
+  }
+  const refused = <T>(error: WorldFailure): Promise<WorldResult<T>> =>
+    Promise.resolve({ ok: false, error })
+  const given = <T>(value: T): WorldResult<T> => ({ ok: true, value })
+
+  const api: WorldApi = {
+    async createWorld(who, settings) {
+      calls.push('createWorld')
+      const error = failed('createWorld')
+      if (error) return refused(error)
+      const made = await session.create(WORLD_ID, who, settings)
+      return made.ok ? given(WORLD_ID) : { ok: false, error: 'bad-world' }
+    },
+    async getWorld(id, who) {
+      calls.push('getWorld')
+      const error = failed('getWorld')
+      if (error) return refused(error)
+      if (id !== WORLD_ID) return refused('no-world')
+      const seen = await session.view(who)
+      return seen.ok ? given(seen.world) : { ok: false, error: seen.error }
+    },
+    async attack(id, who, target) {
+      calls.push(`attack:${target}`)
+      const error = failed('attack')
+      if (error) return refused(error)
+      if (id !== WORLD_ID) return refused('no-world')
+      time += DAY
+      const begun = await session.attack(who, target)
+      return begun.ok ? given(begun.attack) : { ok: false, error: begun.error }
+    },
+    async handIn(id, who, attack, moves: readonly Move[]) {
+      calls.push('handIn')
+      const error = failed('handIn')
+      if (error) return refused(error)
+      if (id !== WORLD_ID) return refused('no-world')
+      time += DAY
+      const handed = await session.handIn(who, attack, moves)
+      return handed.ok ? given(handed.answer) : { ok: false, error: handed.error }
+    },
+  }
+
+  return {
+    api,
+    calls,
+    failNext: (call, error) => {
+      failures.set(call, error)
+    },
+    world: () => {
+      if (data === null) throw new Error('no world was made yet')
+      return data.world
+    },
+  }
+}
+
+/** A world of a player with this token who has the countries of `own`, as in the middle of a game. */
+export function worldWith(
+  own: readonly string[],
+  { lives = START_LIVES, field = { width: 7, height: 7, winLength: 5 }, map = EUROPE } = {},
+  start = Date.UTC(2026, 11, 1, 12),
+): World {
+  const [first = 'NLD'] = own
+  const made = createWorld(map, {
+    field,
+    players: [{ id: '1', shape: 'cross', name: '', country: first }],
+    now: start,
+  })
+  if (!made.ok) throw new Error(`the world was not made: ${made.error}`)
+  const owners = { ...made.world.owners }
+  for (const code of own) owners[code] = { kind: 'player', id: '1' }
+  return {
+    ...made.world,
+    owners,
+    players: made.world.players.map((player) => ({ ...player, lives })),
+  }
+}
+
+/** A world as the server tells it to the player of it (`you`), for a story. */
+export function viewOf(world: World): WorldView {
+  return {
+    id: WORLD_ID,
+    ...world,
+    players: [...world.players],
+    battles: [...world.battles],
+    fights: [...world.fights],
+    you: '1',
+  }
+}
+
+/**
+ * The world as it is right after a battle for `country` ended with `result`, from a world in which
+ * you have the countries of `own`: for the stories of what is said after a battle. A world that
+ * ended took `days` days.
+ */
+export function afterBattle(
+  result: BattleResult,
+  country: string,
+  own: readonly string[],
+  { lives = START_LIVES, days = 0 } = {},
+): WorldView {
+  const start = Date.UTC(2026, 11, 1, 12)
+  const before = worldWith(own, { lives }, start)
+  const begun = startBattle(before, EUROPE, '1', country, new Set(['1']), start)
+  if (!begun.ok) throw new Error(`${country} can't be attacked: ${begun.error}`)
+  const finished = finishBattle(begun.world, {
+    country,
+    attacker: '1',
+    result,
+    gameId: 'game00000000001',
+    now: start + days * 24 * 60 * 60 * 1000,
+  })
+  if (!finished.ok) throw new Error('the battle was not finished')
+  return viewOf(finished.world)
+}

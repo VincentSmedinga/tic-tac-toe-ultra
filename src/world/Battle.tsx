@@ -1,0 +1,329 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import type { GameState } from '../../shared/game/index.ts'
+import type { Attack, BattleAnswer, WorldView } from '../../shared/world-protocol.ts'
+import { START_LIVES } from '../../shared/world/rules.ts'
+import { useFormat } from '../i18n/format.ts'
+import { useText } from '../i18n/store.ts'
+import { CHARACTER_NAMES, LEVEL_NAMES } from '../play/computer.ts'
+import type { Bots } from '../play/computer.ts'
+import { LocalPlay } from '../play/LocalPlay.tsx'
+import type { BattleOptions } from '../play/LocalPlay.tsx'
+import { worldApi } from './api.ts'
+import type { WorldApi, WorldFailure } from './api.ts'
+import { countryName } from './countryNames.ts'
+import { Hearts } from './Hearts.tsx'
+import { lastBattle, livesOf, worldOf } from './model.ts'
+import { sortCountries, viewWorld } from './view.ts'
+import { WorldEnd } from './WorldEnd.tsx'
+import { WORLD_MAP } from './worldMap.ts'
+import './Battle.css'
+import '../play/Game.css'
+
+interface BattleProps {
+  /** The world as it is now, which has the player's place in it (`you`). */
+  view: WorldView
+  /** The attack the world allowed, with the bot that defends and the shapes. */
+  attack: Attack
+  token: string
+  api?: WorldApi
+  /** Where the bot thinks and how long it waits: other ones in a test or a story. */
+  think: Bots['think']
+  pause: Bots['pause']
+  /** The world answered a battle: this is the world now. */
+  onAnswer: (world: WorldView) => void
+  /** Back to the map: with the world as the answer left it, or as it was when nothing was handed in. */
+  onBack: () => void
+  /** A new attack on the same country, after a draw. */
+  onAgain: (country: string) => void
+  /** The world refused the hand-in, so the map the page holds may be out of date: load it again. */
+  onStale: () => void
+}
+
+export type Saved =
+  | { readonly kind: 'saving' }
+  | { readonly kind: 'failed'; readonly error: WorldFailure }
+  | { readonly kind: 'done'; readonly answer: BattleAnswer }
+
+/**
+ * A battle of a world: the game screen of "Tegen een bot" with the country as the bot. When the
+ * game is over the moves are handed in, and nothing is said to be won or lost before the world has
+ * answered. Leaving halfway hands in nothing, so the world doesn't change.
+ */
+export function Battle({
+  view,
+  attack,
+  token,
+  api = worldApi,
+  think,
+  pause,
+  onAnswer,
+  onBack,
+  onAgain,
+  onStale,
+}: BattleProps) {
+  const t = useText()
+  const [saved, setSaved] = useState<Saved | null>(null)
+  // The game that is being handed in, kept for trying again.
+  const game = useRef<GameState | null>(null)
+
+  const send = async (finished: GameState) => {
+    setSaved({ kind: 'saving' })
+    const answer = await api.handIn(view.id, token, attack.id, finished.moves)
+    if (!answer.ok) {
+      setSaved({ kind: 'failed', error: answer.error })
+      return
+    }
+    setSaved({ kind: 'done', answer: answer.value })
+    onAnswer(answer.value.world)
+  }
+
+  const field = useMemo(() => worldOf(view).field, [view])
+  const level = attack.defender.level
+  const bots: Bots = useMemo(() => {
+    const name = countryName(t, attack.defender.country)
+    return {
+      players: [
+        {
+          shape: attack.shapes[1],
+          bot: { level, character: attack.defender.character },
+          name,
+          label: t('world.battle.opponent', {
+            country: name,
+            level: t(LEVEL_NAMES[level]),
+            character: t(CHARACTER_NAMES[attack.defender.character]),
+          }),
+        },
+      ],
+      think,
+      pause,
+    }
+  }, [t, attack, level, think, pause])
+
+  const battle: BattleOptions = {
+    title: t('world.battle.title', { country: countryName(t, attack.country) }),
+    lives: <Hearts left={livesOf(view)} />,
+    onEnd: (finished) => {
+      game.current = finished
+      void send(finished)
+    },
+    onStop: onBack,
+    end: ({ replay }) => (
+      <BattleEnd
+        view={view}
+        attack={attack}
+        saved={saved}
+        onRetry={() => {
+          if (game.current) void send(game.current)
+        }}
+        onBack={() => {
+          // A refusal says the world is not as the page thinks it is (the first hand-in may have
+          // arrived with only its answer lost), so the map is asked for again.
+          if (saved?.kind === 'failed' && saved.error !== 'network') onStale()
+          onBack()
+        }}
+        onAgain={onAgain}
+        onReplay={replay}
+      />
+    ),
+  }
+
+  return (
+    <LocalPlay
+      key={attack.id}
+      shapes={attack.shapes}
+      field={field}
+      bots={bots}
+      battle={battle}
+      onChooseAgain={onBack}
+    />
+  )
+}
+
+export interface BattleEndProps {
+  view: WorldView
+  attack: Attack
+  saved: Saved | null
+  onRetry: () => void
+  onBack: () => void
+  onAgain: (country: string) => void
+  onReplay: () => void
+}
+
+/** What stands below the finished game: it is being saved, it couldn't be, or how it ended. */
+export function BattleEnd({
+  view,
+  attack,
+  saved,
+  onRetry,
+  onBack,
+  onAgain,
+  onReplay,
+}: BattleEndProps) {
+  const t = useText()
+  if (saved === null || saved.kind === 'saving') {
+    return (
+      <p className="world-result-saving" role="status">
+        {t('world.battle.saving')}
+      </p>
+    )
+  }
+  if (saved.kind === 'failed') {
+    // The world is unreachable, which is worth another try; any other answer is a refusal.
+    return (
+      <div className="world-result" role="alert">
+        <p>{saved.error === 'network' ? t('world.battle.saveFailed') : t('world.error.refused')}</p>
+        <div className="game-actions">
+          {saved.error === 'network' ? (
+            <button type="button" className="rematch" onClick={onRetry}>
+              {t('world.retry')}
+            </button>
+          ) : (
+            <button type="button" className="rematch" onClick={onBack}>
+              {t('world.result.toMap')}
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+  const world = saved.answer.world
+  if (world.endedAt !== null) return <WorldEnd view={world} onLook={onBack} onReplay={onReplay} />
+  const result = lastBattle(world)?.result
+  if (result === 'attacker') {
+    return <Won view={world} country={attack.country} onBack={onBack} onReplay={onReplay} />
+  }
+  if (result === 'defender') {
+    return <Lost view={world} attack={attack} onBack={onBack} onReplay={onReplay} />
+  }
+  return (
+    <Result
+      heading={t('world.result.draw')}
+      view={view}
+      actions={
+        <>
+          <button
+            type="button"
+            className="rematch"
+            onClick={() => {
+              onAgain(attack.country)
+            }}
+          >
+            {t('world.result.again')}
+          </button>
+          <button type="button" className="rematch rematch-quiet" onClick={onBack}>
+            {t('world.result.toMap')}
+          </button>
+          <button type="button" className="rematch rematch-quiet" onClick={onReplay}>
+            {t('world.result.replay')}
+          </button>
+        </>
+      }
+    />
+  )
+}
+
+/** A result: said in a polite status, and the focus goes to it, as the end of a game does. */
+function Result({
+  heading,
+  view,
+  children,
+  actions,
+}: {
+  heading: string
+  view: WorldView
+  children?: ReactNode
+  actions: ReactNode
+}) {
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true })
+  }, [])
+  return (
+    <div className="world-result" data-lives={livesOf(view)}>
+      <div role="status" aria-atomic="true">
+        <h2 ref={title} tabIndex={-1}>
+          {heading}
+        </h2>
+        {children}
+      </div>
+      <div className="game-actions">{actions}</div>
+    </div>
+  )
+}
+
+interface ResultProps {
+  view: WorldView
+  onBack: () => void
+  onReplay: () => void
+}
+
+/** The country is yours: how many you have now, and which countries you border now. */
+function Won({ view, country, onBack, onReplay }: ResultProps & { country: string }) {
+  const t = useText()
+  const format = useFormat()
+  const model = useMemo(() => viewWorld(worldOf(view), WORLD_MAP, view.you ?? ''), [view])
+  const borders = useMemo(
+    () =>
+      sortCountries(
+        model.open,
+        (code) => WORLD_MAP.find((entry) => entry.code === code)?.level ?? 'easy',
+        (code) => countryName(t, code),
+        format.locale,
+        true,
+      ),
+    [model, t, format.locale],
+  )
+  return (
+    <Result
+      heading={t('world.result.won', { country: countryName(t, country) })}
+      view={view}
+      actions={
+        <>
+          <button type="button" className="rematch" onClick={onBack}>
+            {t('world.result.toMap')}
+          </button>
+          <button type="button" className="rematch rematch-quiet" onClick={onReplay}>
+            {t('world.result.replay')}
+          </button>
+        </>
+      }
+    >
+      <p>{t('world.result.count', { count: model.mine.length })}</p>
+      {borders.length > 0 && (
+        <p>
+          {t('world.result.borders', {
+            countries: format.list(borders.map((code) => countryName(t, code))),
+          })}
+        </p>
+      )}
+    </Result>
+  )
+}
+
+/** The country wins: you lose a life and no country. */
+function Lost({ view, attack, onBack, onReplay }: ResultProps & { attack: Attack }) {
+  const t = useText()
+  const left = livesOf(view)
+  return (
+    <Result
+      heading={t('world.result.lost', { country: countryName(t, attack.defender.country) })}
+      view={view}
+      actions={
+        <>
+          <button type="button" className="rematch" onClick={onBack}>
+            {t('world.result.toMap')}
+          </button>
+          <button type="button" className="rematch rematch-quiet" onClick={onReplay}>
+            {t('world.result.replay')}
+          </button>
+        </>
+      }
+    >
+      <p className="world-result-lives">
+        <Hearts left={left} />
+        <span>{t('world.lives', { left, total: START_LIVES })}</span>
+      </p>
+    </Result>
+  )
+}

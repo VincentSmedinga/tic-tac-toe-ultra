@@ -17,6 +17,7 @@ The decisions are in [docs/plan.md](../plan.md), Against the computer.
 - While it is a bot's turn the board is not interactive.
 - The status line names the bot ("Bot 2 denkt na…", "Bot 2 heeft gewonnen!") and says where it played, for who can't see the board.
 - Nothing of a game against bots is saved: it is not in the played games or the statistics.
+- The screen has a choice at the top between "Eén spel" (all of this page) and "Wereld", where the countries of a world are the bots and a game is a battle; see [world.md](world.md), Playing a world.
 
 ## The screen against bots
 

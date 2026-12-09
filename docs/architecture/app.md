@@ -5,7 +5,7 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 
 ## Screens and the router
 
-- `src/online/route.ts` and `Link.tsx` are a minimal router on `history.pushState`: `/` the start screen, `/samen` the game on one screen, `/bot` a game against one to four bots (see [computer.md](computer.md)), with `/computer` as its old address, `/kamer/<code>` a room, `/huis/<code>` a house (see [house.md](house.md)), `/spellen`, `/spel/<id>`, `/statistieken`, `/instellingen`, `/info`.
+- `src/online/route.ts` and `Link.tsx` are a minimal router on `history.pushState`: `/` the start screen, `/samen` the game on one screen, `/bot` a game against one to four bots (see [computer.md](computer.md)), with `/computer` as its old address, `/kamer/<code>` a room, `/huis/<code>` a house (see [house.md](house.md)), `/wereld/<id>` a world (see [world.md](world.md)), `/spellen`, `/spel/<id>`, `/statistieken`, `/instellingen`, `/info`.
 - The addresses stay Dutch in every language.
 - A new address goes in the router, in `PAGE_PATHS` and in `run_worker_first`, see [pwa.md](pwa.md).
 - An old address stays in all three and in `OLD_PATHS` (`route.ts`), which puts the address of today in its place without a new history entry (`App.test.tsx`).

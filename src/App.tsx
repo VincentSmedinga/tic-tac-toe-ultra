@@ -16,6 +16,7 @@ import { RoomPage } from './online/RoomPage.tsx'
 import { replaceOldPath, useRoute } from './online/route.ts'
 import { StartScreen } from './online/StartScreen.tsx'
 import { Wallpaper } from './appearance/Wallpaper.tsx'
+import { WorldPage } from './world/WorldPage.tsx'
 
 export function App() {
   const route = useRoute()
@@ -30,7 +31,11 @@ export function App() {
     replaceOldPath()
   }, [route.name])
   // On a phone a game has the screen to itself: the header shows nothing (SiteHeader.css).
-  const inGame = route.name === 'local' || route.name === 'bot' || route.name === 'room'
+  const inGame =
+    route.name === 'local' ||
+    route.name === 'bot' ||
+    route.name === 'room' ||
+    route.name === 'world'
   return (
     <div className="app" data-screen={inGame ? 'game' : 'page'}>
       <AppearanceSync />
@@ -48,6 +53,7 @@ export function App() {
         {route.name === 'settings' && <SettingsPage />}
         {route.name === 'info' && <InfoPage />}
         {route.name === 'game' && <GamePage key={route.id} id={route.id} />}
+        {route.name === 'world' && <WorldPage key={route.id} id={route.id} />}
       </main>
     </div>
   )

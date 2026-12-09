@@ -20,6 +20,7 @@ export const PAGE_PATHS = [
   '/spel/*',
   '/kamer/*',
   '/huis/*',
+  '/wereld/*',
 ]
 
 /** The picture that goes with a link (scripts/icons.ts); index.html names it with this address. */

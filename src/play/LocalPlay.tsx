@@ -1,4 +1,5 @@
-import { useReducer, useState } from 'react'
+import { useEffect, useEffectEvent, useReducer, useState } from 'react'
+import type { ReactNode } from 'react'
 import { applyMove, createGame } from '../../shared/game/index.ts'
 import type { Cell, GameState } from '../../shared/game/index.ts'
 import { roomConfig } from '../../shared/room.ts'
@@ -108,12 +109,32 @@ function describeAgainst(
   }
 }
 
+/**
+ * A game that is a battle of a world (docs/architecture/world.md): the screen is the same, with a
+ * title, your lives next to "Jij", a way to stop, and what the world has to say in the place of the
+ * buttons below a finished game, which the world's screen fills in.
+ */
+export interface BattleOptions {
+  /** "Aanval op Frankrijk". */
+  title: string
+  /** Your lives, shown next to "Jij". */
+  lives: ReactNode
+  /** The game is over; called once, with the game the world is handed. */
+  onEnd: (game: GameState) => void
+  /** Stops the attack halfway, back to the map; nothing is handed in. */
+  onStop: () => void
+  /** What stands below a finished game; `replay` opens the replay of it. */
+  end: (actions: { replay: () => void }) => ReactNode
+}
+
 interface LocalPlayProps {
   /** The players of the first round, in turn order. */
   shapes: Shapes
   field: FieldSettings
   /** Set when the other shapes are played by bots. */
   bots?: Bots
+  /** Set when the game is a battle of a world: there is no rematch or going back to the choices. */
+  battle?: BattleOptions
   onChooseAgain: () => void
 }
 
@@ -121,7 +142,7 @@ interface LocalPlayProps {
  * A game on this screen alone, from the first move to the next round: between people who share the
  * screen, or against bots. The engine runs here; nothing is sent or kept anywhere.
  */
-export function LocalPlay({ shapes, field, bots, onChooseAgain }: LocalPlayProps) {
+export function LocalPlay({ shapes, field, bots, battle, onChooseAgain }: LocalPlayProps) {
   const [{ game }, dispatch] = useReducer(reducer, undefined, () => newGame(0, shapes, field))
   // The replay, from its start or from its summary ("Bekijk samenvatting").
   const [replaying, setReplaying] = useState<false | 'replay' | 'summary'>(false)
@@ -138,6 +159,14 @@ export function LocalPlay({ shapes, field, bots, onChooseAgain }: LocalPlayProps
   useComputerMove(game, bots, (cell) => {
     dispatch({ type: 'play', cell })
   })
+  // A battle is handed in once, when it is over.
+  const over = status.kind !== 'playing'
+  const handIn = useEffectEvent(() => {
+    battle?.onEnd(game)
+  })
+  useEffect(() => {
+    if (over) handIn()
+  }, [over])
   /** What a player is called in the row of the full screen mode. */
   const rowName = (shape: ShapeId) => {
     if (!bots) return names.nameOf(shape)
@@ -150,6 +179,11 @@ export function LocalPlay({ shapes, field, bots, onChooseAgain }: LocalPlayProps
     toggle: toggleMode,
     close: closeMode,
   } = usePlayMode()
+  const openReplay = (to: 'replay' | 'summary') => {
+    // The replay is a screen of its own, not part of the mode.
+    closeMode()
+    setReplaying(to)
+  }
 
   if (replaying && game.status.kind !== 'playing') {
     return (
@@ -168,17 +202,20 @@ export function LocalPlay({ shapes, field, bots, onChooseAgain }: LocalPlayProps
     <section
       ref={attachLayer}
       className="game"
-      aria-label={t('app.title')}
+      aria-label={battle?.title ?? t('app.title')}
       data-play-mode={modeOn || undefined}
+      data-battle={battle ? '' : undefined}
     >
       {modeOn && <Wallpaper />}
       <div className="game-info">
+        {battle && <h2 className="battle-title">{battle.title}</h2>}
         {modeOn && (
           <div className="players players-row">
             {shapes.map((shape) => (
               <div key={shape} className="player" data-turn={shape === player || undefined}>
                 <ShapeIcon shape={shape} size={28} decorative />
                 <span>{rowName(shape)}</span>
+                {battle && shape === shapes[0] && battle.lives}
               </div>
             ))}
           </div>
@@ -196,6 +233,21 @@ export function LocalPlay({ shapes, field, bots, onChooseAgain }: LocalPlayProps
             {label}
           </p>
         ))}
+        {battle && (
+          <p className="field-label battle-you">
+            <span>{t('computer.you')}</span>
+            {battle.lives}
+          </p>
+        )}
+        {battle && !over && (
+          <button
+            type="button"
+            className="rematch rematch-quiet battle-stop"
+            onClick={battle.onStop}
+          >
+            {t('world.battle.stop')}
+          </button>
+        )}
         <PlayModeButton on={modeOn} toggle={toggleMode} attachTrigger={attachTrigger} />
       </div>
       <Board
@@ -205,7 +257,13 @@ export function LocalPlay({ shapes, field, bots, onChooseAgain }: LocalPlayProps
           dispatch({ type: 'play', cell })
         }}
       />
-      {game.status.kind !== 'playing' && (
+      {over &&
+        battle?.end({
+          replay: () => {
+            openReplay('replay')
+          },
+        })}
+      {over && !battle && (
         <div className="game-actions">
           <button
             type="button"
@@ -223,9 +281,7 @@ export function LocalPlay({ shapes, field, bots, onChooseAgain }: LocalPlayProps
             type="button"
             className="rematch rematch-quiet"
             onClick={() => {
-              // The replay is a screen of its own, not part of the mode.
-              closeMode()
-              setReplaying('replay')
+              openReplay('replay')
             }}
           >
             {t('play.replay')}
@@ -234,8 +290,7 @@ export function LocalPlay({ shapes, field, bots, onChooseAgain }: LocalPlayProps
             type="button"
             className="rematch rematch-quiet"
             onClick={() => {
-              closeMode()
-              setReplaying('summary')
+              openReplay('summary')
             }}
           >
             {t('summary.show')}

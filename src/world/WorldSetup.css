@@ -1,0 +1,79 @@
+/* "Tegen een bot" with Wereld chosen: the world that is going, and a new one to begin. */
+
+.world-going,
+.world-new {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.world-going {
+  align-items: stretch;
+}
+
+.world-going .rematch {
+  align-self: center;
+}
+
+.world-going-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.world-new h2,
+.world-how h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.world-how h3 {
+  font-size: 1.0625rem;
+}
+
+.world-how p {
+  margin: 0.25rem 0 0;
+}
+
+.world-country {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 3px solid var(--line);
+  border-radius: var(--radius);
+  text-align: start;
+}
+
+.world-country p {
+  margin: 0;
+}
+
+.world-country-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.world-country-summary {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.world-new .rematch {
+  align-self: center;
+}
+
+.world-setup-failed {
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+}
+
+.world-setup-busy {
+  margin: 0;
+  text-align: center;
+}
