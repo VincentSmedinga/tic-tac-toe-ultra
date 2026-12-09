@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react'
 import { useText } from '../i18n/store.ts'
+import { getBotMode, setBotMode } from '../online/identity.ts'
+import type { BotMode } from '../online/identity.ts'
 import { useScrollToTop } from '../online/scroll.ts'
+import { WorldSetup } from '../world/WorldSetup.tsx'
+import type { WorldSetupProps } from '../world/WorldSetup.tsx'
 import { BotList } from './BotList.tsx'
 import { botRoom, FIRST_CHOICE, takeShape, turnOrder } from './bots.ts'
 import type { BotsChoice } from './bots.ts'
@@ -21,6 +25,10 @@ interface ComputerGameProps {
   pause?: Bots['pause']
   /** The choices to begin with: a story shows a list of several bots. */
   initial?: BotsChoice
+  /** One game or a world, when it is not the one this device chose last. */
+  mode?: BotMode
+  /** What the world's part of the screen asks the server, and the map it draws. */
+  world?: WorldSetupProps
 }
 
 /** One player against one to four bots on this screen: first the choices, then the game. */
@@ -28,13 +36,23 @@ export function ComputerGame({
   think = thinkOffThread,
   pause = botPause,
   initial = FIRST_CHOICE,
+  mode: first,
+  world,
 }: ComputerGameProps) {
   const t = useText()
   const [choice, setChoice] = useState<BotsChoice>(initial)
+  // What this screen is for is remembered on this device, as the choices of a room are.
+  const [mode, setMode] = useState<BotMode>(() => first ?? getBotMode())
   const [playing, setPlaying] = useState(false)
   if (!playing) {
     return (
       <ComputerSetup
+        mode={mode}
+        onMode={(next) => {
+          setBotMode(next)
+          setMode(next)
+        }}
+        {...(world ? { world } : {})}
         value={choice}
         onChange={setChoice}
         onStart={() => {
@@ -67,10 +85,16 @@ export function ComputerGame({
 
 /** The field, who plays (you and the bots, each with its level, character and shape), who starts and your shape. */
 function ComputerSetup({
+  mode,
+  onMode,
+  world = {},
   value,
   onChange,
   onStart,
 }: {
+  mode: BotMode
+  onMode: (mode: BotMode) => void
+  world?: WorldSetupProps
   value: BotsChoice
   onChange: (value: BotsChoice) => void
   onStart: () => void
@@ -84,43 +108,58 @@ function ComputerSetup({
 
   return (
     <section className="game choose-shapes choose-bots" aria-label={t('computer.title')}>
-      <FieldPicker
-        value={value.field}
-        onChange={(field) => {
-          change({ field })
-        }}
-      />
-      <BotList value={value} onChange={onChange} noteRef={note} />
       <Choices
-        legend={t('computer.starts')}
-        value={value.starts}
+        legend={t('world.mode.legend')}
+        value={mode}
         choices={[
-          { id: 'you', name: t('computer.starts.you') },
-          { id: 'bots', name: botName(t, 0, value.bots.length) },
+          { id: 'single', name: t('world.mode.single') },
+          { id: 'world', name: t('world.mode.world') },
         ]}
-        onChange={(starts) => {
-          change({ starts })
-        }}
+        onChange={onMode}
       />
-      <ShapePicker
-        label={t('room.pickShape')}
-        value={value.yours}
-        onChange={(yours) => {
-          // A bot gives way when you take its shape.
-          onChange(takeShape(value, yours))
-        }}
-      />
-      <button
-        type="button"
-        className="rematch"
-        onClick={() => {
-          // More bots than the field takes: the sentence that says so, not the game.
-          if (botRoom(value).tooMany) note.current?.focus()
-          else onStart()
-        }}
-      >
-        {t('play.start')}
-      </button>
+      {mode === 'world' ? (
+        <WorldSetup {...world} />
+      ) : (
+        <>
+          <FieldPicker
+            value={value.field}
+            onChange={(field) => {
+              change({ field })
+            }}
+          />
+          <BotList value={value} onChange={onChange} noteRef={note} />
+          <Choices
+            legend={t('computer.starts')}
+            value={value.starts}
+            choices={[
+              { id: 'you', name: t('computer.starts.you') },
+              { id: 'bots', name: botName(t, 0, value.bots.length) },
+            ]}
+            onChange={(starts) => {
+              change({ starts })
+            }}
+          />
+          <ShapePicker
+            label={t('room.pickShape')}
+            value={value.yours}
+            onChange={(yours) => {
+              // A bot gives way when you take its shape.
+              onChange(takeShape(value, yours))
+            }}
+          />
+          <button
+            type="button"
+            className="rematch"
+            onClick={() => {
+              // More bots than the field takes: the sentence that says so, not the game.
+              if (botRoom(value).tooMany) note.current?.focus()
+              else onStart()
+            }}
+          >
+            {t('play.start')}
+          </button>
+        </>
+      )}
     </section>
   )
 }

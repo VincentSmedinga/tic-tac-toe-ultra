@@ -1,0 +1,249 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setLanguage } from '../i18n/store.ts'
+import { dutchLeaks } from '../i18n/testing.ts'
+import { getLastWorld, getToken, setBotMode, setLastWorld } from '../online/identity.ts'
+import { ComputerGame } from '../play/ComputerGame.tsx'
+import { realGeometry } from './testMap.ts'
+import { fakeWorld, WORLD_ID, worldWith } from './testApi.ts'
+import type { FakeWorld } from './testApi.ts'
+
+const load = () => Promise.resolve(realGeometry())
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name })
+
+/** "Tegen een bot" with Wereld chosen, on this server. */
+function shown(fake: FakeWorld = fakeWorld()) {
+  setBotMode('world')
+  const user = userEvent.setup()
+  render(<ComputerGame world={{ api: fake.api, load }} />)
+  return { user, fake }
+}
+
+const land = (code: string) => {
+  const found = document.querySelector(`path.world-land[data-code="${code}"]`)
+  if (!found) throw new Error(`no land for ${code}`)
+  return found
+}
+
+/** Chooses the country you begin in, on the map. */
+async function choose(user: ReturnType<typeof userEvent.setup>, code: string, name: string) {
+  await user.click(button('Kies op de kaart'))
+  await waitFor(() => {
+    expect(document.querySelector('svg.world-map')).not.toBeNull()
+  })
+  await user.click(land(code))
+  await user.click(button(`Begin in ${name}`))
+}
+
+beforeEach(() => {
+  setLanguage('nl')
+})
+
+afterEach(() => {
+  window.localStorage.clear()
+  window.history.replaceState(null, '', '/')
+  setLanguage('nl')
+})
+
+describe('the choice between one game and a world', () => {
+  it('is one game until a world is chosen, and the choice is remembered', async () => {
+    const user = userEvent.setup()
+    const first = render(<ComputerGame />)
+    expect(button('Eén spel')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('heading', { name: 'Nieuwe wereld' })).toBeNull()
+    expect(screen.getByRole('group', { name: 'Wie speelt er mee?' })).toBeVisible()
+
+    await user.click(button('Wereld'))
+    expect(button('Wereld')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { name: 'Nieuwe wereld' })).toBeVisible()
+    expect(screen.queryByRole('group', { name: 'Wie speelt er mee?' })).toBeNull()
+    first.unmount()
+
+    render(<ComputerGame />)
+    expect(button('Wereld')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(button('Eén spel'))
+    expect(screen.getByRole('group', { name: 'Wie speelt er mee?' })).toBeVisible()
+  })
+})
+
+describe('a new world', () => {
+  it('has your country, the field, your shape, how it works and Start de wereld', () => {
+    shown()
+    const section = within(screen.getByRole('region', { name: 'Nieuwe wereld' }))
+    expect(section.getByText('Je land')).toBeVisible()
+    expect(section.getByText('Nog geen land gekozen')).toBeVisible()
+    expect(section.getByRole('group', { name: 'Kies je vorm' })).toBeVisible()
+    expect(
+      within(screen.getByRole('region', { name: 'Zo werkt het' })).getByText(
+        /alle 47 landen van jou/,
+      ),
+    ).toBeVisible()
+    expect(section.getByRole('button', { name: 'Start de wereld' })).toBeEnabled()
+  })
+
+  it('offers only fields of more than 36 cells, 7 × 7 with five in a row first', async () => {
+    const { user } = shown()
+    expect(screen.queryByRole('button', { name: /^Klassiek/ })).toBeNull()
+    expect(button(/^Groter/)).toHaveAttribute('aria-pressed', 'true')
+    // A field of your own can't be made smaller than that either.
+    await user.click(button(/^Eigen veld/))
+    const width = screen.getByRole('combobox', { name: 'Breedte' })
+    expect(within(width).getByRole('option', { name: '3' })).toBeDisabled()
+    expect(within(width).getByRole('option', { name: '9' })).toBeEnabled()
+  })
+
+  it('chooses your country on the map, and says which one with its level', async () => {
+    const { user } = shown()
+    await choose(user, 'NLD', 'Nederland')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText('Nederland · Makkelijk')).toBeVisible()
+  })
+
+  it('puts the focus on the way to choose a country when there is none yet', async () => {
+    const { user, fake } = shown()
+    await user.click(button('Start de wereld'))
+    expect(button('Kies op de kaart')).toHaveFocus()
+    expect(fake.calls).not.toContain('createWorld')
+  })
+
+  it('makes the world with the country, the field and the shape, and goes to its address', async () => {
+    const { user, fake } = shown()
+    await choose(user, 'NLD', 'Nederland')
+    await user.click(button('Start de wereld'))
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/wereld/${WORLD_ID}`)
+    })
+    expect(fake.calls).toEqual(['createWorld'])
+    expect(fake.world().players[0]).toMatchObject({ country: 'NLD', shape: 'cross', lives: 3 })
+    expect(fake.world().field).toEqual({ width: 7, height: 7, winLength: 5 })
+    expect(getLastWorld()).toBe(WORLD_ID)
+  })
+
+  it('plays with the shape you picked', async () => {
+    const { user, fake } = shown()
+    await choose(user, 'NLD', 'Nederland')
+    await user.click(
+      within(screen.getByRole('group', { name: 'Kies je vorm' })).getByRole('button', {
+        name: 'cirkel',
+      }),
+    )
+    await user.click(button('Start de wereld'))
+    await waitFor(() => {
+      expect(fake.calls).toContain('createWorld')
+    })
+    expect(fake.world().players[0]?.shape).toBe('circle')
+  })
+
+  it('says when the world could not be made, and stays', async () => {
+    const { user, fake } = shown()
+    fake.failNext('createWorld', 'network')
+    await choose(user, 'NLD', 'Nederland')
+    await user.click(button('Start de wereld'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'De wereld kon niet gemaakt worden. Probeer het nog eens.',
+    )
+    expect(window.location.pathname).toBe('/')
+    expect(button('Start de wereld')).toBeEnabled()
+  })
+})
+
+describe('the world that is going', () => {
+  it('is not there when this browser has none', () => {
+    shown()
+    expect(screen.queryByRole('heading', { name: 'Je wereld' })).toBeNull()
+  })
+
+  it('is offered with its countries and lives, and goes on at its address', async () => {
+    const fake = fakeWorld({ world: worldWith(['NLD', 'BEL'], { lives: 2 }), token: getToken() })
+    setLastWorld(WORLD_ID)
+    const { user } = shown(fake)
+    const card = within(await screen.findByRole('region', { name: 'Je wereld' }))
+    expect(card.getByText('Vanuit Nederland')).toBeVisible()
+    expect(card.getByText('2 van 47 landen')).toBeVisible()
+    expect(card.getByRole('img', { name: '2 van 3 levens over' })).toBeVisible()
+    await user.click(card.getByRole('button', { name: 'Verder spelen' }))
+    expect(window.location.pathname).toBe(`/wereld/${WORLD_ID}`)
+  })
+
+  it('is not offered when it is somebody else’s', async () => {
+    const fake = fakeWorld({ world: worldWith(['NLD']), token: 'the-token-of-another-browser' })
+    setLastWorld(WORLD_ID)
+    shown(fake)
+    await waitFor(() => {
+      expect(fake.calls).toContain('getWorld')
+    })
+    expect(screen.queryByRole('heading', { name: 'Je wereld' })).toBeNull()
+  })
+
+  it('is forgotten when the world is gone', async () => {
+    setLastWorld('another-world-0001')
+    shown()
+    await waitFor(() => {
+      expect(getLastWorld()).toBeNull()
+    })
+    expect(screen.queryByRole('heading', { name: 'Je wereld' })).toBeNull()
+  })
+
+  it('is not offered when it has ended', async () => {
+    const world = { ...worldWith(['NLD', 'BEL']), endedAt: Date.UTC(2026, 11, 2), winner: null }
+    const fake = fakeWorld({ world, token: getToken() })
+    setLastWorld(WORLD_ID)
+    shown(fake)
+    await waitFor(() => {
+      expect(fake.calls).toContain('getWorld')
+    })
+    expect(screen.queryByRole('heading', { name: 'Je wereld' })).toBeNull()
+  })
+})
+
+describe.each([
+  {
+    id: 'en',
+    one: 'One game',
+    world: 'World',
+    fresh: 'New world',
+    pick: 'Choose on the map',
+    begin: 'Begin in Netherlands',
+    start: 'Start the world',
+    yours: 'Your world',
+    keep: 'Keep playing',
+  },
+  {
+    id: 'fy',
+    one: 'Ien spul',
+    world: 'Wrâld',
+    fresh: 'Nije wrâld',
+    pick: 'Kies op de kaart',
+    begin: 'Begjin yn Nederlân',
+    start: 'Start de wrâld',
+    yours: 'Dyn wrâld',
+    keep: 'Fierder spylje',
+  },
+] as const)(
+  'the choice of a world in $id',
+  ({ id, one, world, fresh, pick, begin, start, yours, keep }) => {
+    it('has no Dutch on it, with a country chosen', async () => {
+      setLanguage(id)
+      const fake = fakeWorld({ world: worldWith(['NLD']), token: getToken() })
+      setLastWorld(WORLD_ID)
+      const { user } = shown(fake)
+      expect(screen.getByRole('button', { name: one })).toBeVisible()
+      expect(await screen.findByRole('heading', { name: yours })).toBeVisible()
+      expect(screen.getByRole('button', { name: keep })).toBeVisible()
+      expect(screen.getByRole('heading', { name: fresh })).toBeVisible()
+      expect(dutchLeaks(id)).toEqual([])
+      await user.click(screen.getByRole('button', { name: pick }))
+      await waitFor(() => {
+        expect(document.querySelector('svg.world-map')).not.toBeNull()
+      })
+      expect(dutchLeaks(id)).toEqual([])
+      await user.click(land('NLD'))
+      await user.click(screen.getByRole('button', { name: begin }))
+      expect(screen.getByRole('button', { name: start })).toBeVisible()
+      expect(screen.getByRole('button', { name: world })).toBeVisible()
+      expect(dutchLeaks(id)).toEqual([])
+    })
+  },
+)
