@@ -10,6 +10,7 @@ import { isValidField, isValidPlayerCount, maxPlayers } from '../../shared/room.
 import type { FieldSettings } from '../../shared/room.ts'
 import type { ShapeId } from '../../shared/shapes.ts'
 import { worldIdSchema } from '../../shared/world-protocol.ts'
+import { WORLD_PLAYERS, isWorldField } from '../../shared/world/rules.ts'
 
 const TOKEN_KEY = 'tic-tac-toe-ultra.token'
 const NAME_KEY = 'tic-tac-toe-ultra.name'
@@ -187,6 +188,8 @@ export function setShape(shape: ShapeId): void {
 export interface RoomChoice {
   players: number
   field: FieldSettings
+  /** The room was for a world its people play together. */
+  world?: boolean
 }
 
 /** The last choice for a new room, or null when there is none yet or it is no longer a good one. */
@@ -202,12 +205,15 @@ export function getRoomChoice(): RoomChoice | null {
   }
   if (raw === null) return null
   try {
-    const { players, field } = JSON.parse(raw) as { players: number; field: FieldSettings }
+    const { players, field, world } = JSON.parse(raw) as RoomChoice
     const { width, height, winLength, outline } = field
     const checked = { width, height, winLength, ...(outline === undefined ? {} : { outline }) }
     if (!isValidPlayerCount(players) || !isValidField(checked)) return null
     // A choice from before fields had a limit may be for more players than its field takes.
-    return { players: Math.min(players, maxPlayers(checked)), field: checked }
+    const fits = Math.min(players, maxPlayers(checked))
+    // A world needs a field a world takes; a choice that isn't one is a choice for a game.
+    if (world !== true || !isWorldField(checked)) return { players: fits, field: checked }
+    return { players: Math.min(fits, WORLD_PLAYERS.max), field: checked, world: true }
   } catch {
     return null
   }
