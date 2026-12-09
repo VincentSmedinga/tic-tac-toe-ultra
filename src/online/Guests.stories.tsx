@@ -32,7 +32,7 @@ type Guests = NonNullable<StateMessage['guests']>
 
 const some: Move[] = [
   { player: 'cross', x: 1, y: 1 },
-  { player: 'circle', x: 0, y: 0 },
+  { player: 'fort', x: 0, y: 0 },
   { player: 'cross', x: 2, y: 1 },
 ]
 
