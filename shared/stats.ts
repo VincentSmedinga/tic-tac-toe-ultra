@@ -30,6 +30,11 @@ function wallClock(ms: number): { day: number; weekday: number; hour: number } {
   return { day, weekday: WEEKDAYS.indexOf(parts.weekday ?? ''), hour: Number(parts.hour) }
 }
 
+/** The day of this moment on the calendar in the Netherlands, as a number of days since 1970. */
+export function dayNumber(ms: number): number {
+  return wallClock(ms).day
+}
+
 /** The date of a day number (days since 1970), as YYYY-MM-DD. */
 function dateOf(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10)
