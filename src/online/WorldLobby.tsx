@@ -12,7 +12,7 @@ import { useShapeNames } from '../shapes/names.ts'
 import { countryName } from '../world/countryNames.ts'
 import type { MapGeometry } from '../world/geometry.ts'
 import { loadWorldMap } from '../world/loadMap.ts'
-import { wholeMap } from '../world/mapView.ts'
+import { fitBox, unionOf, wholeMap } from '../world/mapView.ts'
 import { useGeometry } from '../world/useGeometry.ts'
 import type { Taken } from '../world/view.ts'
 import { viewChoice } from '../world/view.ts'
@@ -36,6 +36,7 @@ const nothing = () => undefined
 
 /** The width the small map is drawn for; it scales with the card it is in. */
 const MAP_WIDTH = 384
+const MAP_HEIGHT = 288
 
 /** The countries that are chosen, on a small map: a picture, with the choices in words. */
 function ChosenMap({
@@ -51,15 +52,20 @@ function ChosenMap({
   const states = useMemo(() => viewChoice(WORLD_MAP, chosen).states, [chosen])
   if (loaded.status !== 'ready') return <div className="lobby-map" role="img" aria-label={label} />
   const { geometry } = loaded
-  const size = { width: MAP_WIDTH, height: (MAP_WIDTH * geometry.frame.h) / geometry.frame.w }
+  const size = { width: MAP_WIDTH, height: MAP_HEIGHT }
+  // Around the countries that are chosen, with room to see where they are; the whole map before.
+  const around = unionOf(
+    chosen.flatMap(({ country }) => {
+      const land = geometry.land[country]
+      return land ? [land.box] : []
+    }),
+  )
+  const view = around ? fitBox(around, size, geometry.frame, 1.5) : wholeMap(geometry.frame)
   return (
-    <div
-      className="lobby-map"
-      style={{ aspectRatio: `${String(size.width)} / ${String(size.height)}` }}
-    >
+    <div className="lobby-map">
       <WorldMapView
         geometry={geometry}
-        view={wholeMap(geometry.frame)}
+        view={view}
         size={size}
         states={states}
         homes={chosen.map(({ country, shape }) => ({ code: country, shape }))}
@@ -206,6 +212,19 @@ export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldL
         })}
       </ul>
 
+      <button
+        type="button"
+        ref={pick}
+        className="button"
+        disabled={state.lobby?.world !== undefined}
+        onClick={() => {
+          setChoosing(true)
+        }}
+      >
+        {t('world.setup.country.pick')}
+      </button>
+      <p className="field-tip">{t('room.world.tip')}</p>
+
       {refused !== null && REFUSED[refused] !== undefined && (
         <p className="message" role="alert">
           {t(REFUSED[refused])}
@@ -220,19 +239,6 @@ export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldL
           send({ type: 'choose', shape })
         }}
       />
-
-      <button
-        type="button"
-        ref={pick}
-        className="button"
-        disabled={state.lobby?.world !== undefined}
-        onClick={() => {
-          setChoosing(true)
-        }}
-      >
-        {t('world.setup.country.pick')}
-      </button>
-      <p className="field-tip">{t('room.world.tip')}</p>
 
       <p role="status" id="world-lobby-status">
         {status}

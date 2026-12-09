@@ -243,12 +243,33 @@ html[data-world] body {
   backdrop-filter: blur(6px);
 }
 
-.world-bar {
+/* The top of the screen: the bar, and under it the words of a world together and the zoom buttons.
+   A column, so that a bar that is taller (many players) pushes the rest down. */
+.world-top {
   position: absolute;
   z-index: 2;
   top: var(--world-inset);
   right: max(0.5rem, env(safe-area-inset-right));
   left: max(0.5rem, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.world-under {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+
+.world-bar,
+.world-zoom {
+  pointer-events: auto;
+}
+
+.world-bar {
   display: flex;
   gap: 0.5rem;
   align-items: center;
@@ -261,7 +282,10 @@ html[data-world] body {
 }
 
 .world-heading h2 {
+  overflow: hidden;
   margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-title);
   font-size: 1.25rem;
   font-weight: 700;
@@ -320,10 +344,7 @@ html[data-world] body {
 }
 
 .world-zoom {
-  position: absolute;
-  z-index: 2;
-  top: calc(var(--world-inset) + 4rem);
-  right: max(0.5rem, env(safe-area-inset-right));
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
@@ -359,11 +380,8 @@ html[data-world] body {
 
 /* Who is there, what waits and what happened, in words under the bar. */
 .world-strip {
-  position: absolute;
-  z-index: 2;
-  top: calc(var(--world-inset) + 4rem);
-  right: calc(max(0.5rem, env(safe-area-inset-right)) + 3.75rem);
-  left: max(0.5rem, env(safe-area-inset-left));
+  flex: 1 1 auto;
+  min-width: 0;
   display: grid;
   gap: 0.25rem;
   justify-items: start;
@@ -480,16 +498,17 @@ html[data-world] body {
 @media (min-width: 48rem) {
   /* Wide: the bar top left, the buttons top right, the card bottom right and 380 px wide. */
   .world-bar {
-    right: auto;
+    align-self: flex-start;
     min-width: 24rem;
   }
 
   .world-zoom {
-    top: var(--world-inset);
+    position: absolute;
+    top: 0;
+    right: 0;
   }
 
   .world-strip {
-    right: auto;
     max-width: 24rem;
   }
 

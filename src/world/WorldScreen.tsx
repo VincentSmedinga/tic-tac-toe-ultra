@@ -344,7 +344,11 @@ export function WorldScreen(props: WorldScreenProps) {
   }, [mode, model, open, mineByName, nameOf, format, t])
 
   const attack = (code: CountryCode) => {
-    if (mode === 'play') props.onAttack(code)
+    // Attacking waits while there is no connection or an attack of yours waits for an answer.
+    if (mode !== 'play' || lost || waitingFor !== null) return
+    // The map shows what comes of it: who decides, or the question to defend.
+    setListOpen(false)
+    props.onAttack(code)
   }
   const start = (code: CountryCode) => {
     if (mode === 'choose') props.onChoose(code)
@@ -388,136 +392,140 @@ export function WorldScreen(props: WorldScreenProps) {
           )}
         </div>
 
-        <header className="world-bar">
-          <button
-            type="button"
-            className="world-icon-button"
-            aria-label={t('world.close')}
-            onClick={onClose}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                d="M6 6l12 12M18 6L6 18"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-          <div className="world-heading">
-            <h2 id="world-title">
-              {mode === 'choose' && t('world.choose.title')}
-              {mode === 'play' &&
-                (together
-                  ? t('world.together.title', { count: world?.players.length ?? 0 })
-                  : t('world.title'))}
-            </h2>
-            {mode === 'play' && model && !together && (
-              <p>{t('world.count', { have: model.mine.length, all: map.length })}</p>
-            )}
-            {together && (
-              <ul className="world-counts" aria-label={t('world.together.players')}>
-                {counts.map(({ id, shape: of, count }) => (
-                  <li
-                    key={id}
-                    aria-label={t('world.together.countries', { name: playerName(id), count })}
-                    style={{ ['--fill' as string]: `var(--shape-${of})` }}
-                  >
-                    <ShapeIcon shape={of} size={18} decorative />
-                    <span aria-hidden="true">
-                      {id === me ? `${playerName(id)} ${String(count)}` : String(count)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {lives !== undefined && <Hearts left={lives} />}
-          <button
-            type="button"
-            ref={listButton}
-            className="button world-list-button"
-            aria-haspopup="dialog"
-            disabled={unavailable}
-            onClick={() => {
-              setListOpen(true)
-            }}
-          >
-            {t('world.list.open')}
-          </button>
-        </header>
-
-        {(presence !== null || lost || waitingFor !== null || news.length > 0) && (
-          <div className="world-strip">
-            {lost ? (
-              <p role="status">{t('world.lost')}</p>
-            ) : (
-              presence !== null && <p role="status">{presence}</p>
-            )}
-            {waitingFor !== null && !lost && (
-              <p role="status">{t('world.waiting', { name: waitingFor })}</p>
-            )}
-            {news.length > 0 && (
-              <p role="status" className="world-news">
-                {news.join(' ')}
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="world-zoom">
-          <button
-            type="button"
-            className="world-icon-button"
-            aria-label={t('world.zoom.in')}
-            disabled={unavailable}
-            onClick={() => {
-              zoomBy(ZOOM_STEP)
-            }}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                d="M12 5v14M5 12h14"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="world-icon-button"
-            aria-label={t('world.zoom.out')}
-            disabled={unavailable}
-            onClick={() => {
-              zoomBy(1 / ZOOM_STEP)
-            }}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                d="M5 12h14"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-          {mode === 'play' && (
+        <div className="world-top">
+          <header className="world-bar">
             <button
               type="button"
               className="world-icon-button"
-              aria-label={t('world.zoom.mine')}
+              aria-label={t('world.close')}
+              onClick={onClose}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <path
+                  d="M6 6l12 12M18 6L6 18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+            <div className="world-heading">
+              <h2 id="world-title">
+                {mode === 'choose' && t('world.choose.title')}
+                {mode === 'play' &&
+                  (together
+                    ? t('world.together.title', { count: world?.players.length ?? 0 })
+                    : t('world.title'))}
+              </h2>
+              {mode === 'play' && model && !together && (
+                <p>{t('world.count', { have: model.mine.length, all: map.length })}</p>
+              )}
+              {together && (
+                <ul className="world-counts" aria-label={t('world.together.players')}>
+                  {counts.map(({ id, shape: of, count }) => (
+                    <li
+                      key={id}
+                      aria-label={t('world.together.countries', { name: playerName(id), count })}
+                      style={{ ['--fill' as string]: `var(--shape-${of})` }}
+                    >
+                      <ShapeIcon shape={of} size={18} decorative />
+                      <span aria-hidden="true">
+                        {id === me ? `${playerName(id)} ${String(count)}` : String(count)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {lives !== undefined && <Hearts left={lives} />}
+            <button
+              type="button"
+              ref={listButton}
+              className="button world-list-button"
+              aria-haspopup="dialog"
               disabled={unavailable}
               onClick={() => {
-                goTo(homeView(size))
+                setListOpen(true)
               }}
             >
-              <ShapeIcon shape={shape} size={26} decorative />
+              {t('world.list.open')}
             </button>
-          )}
+          </header>
+
+          <div className="world-under">
+            {(presence !== null || lost || waitingFor !== null || news.length > 0) && (
+              <div className="world-strip">
+                {lost ? (
+                  <p role="status">{t('world.lost')}</p>
+                ) : (
+                  presence !== null && <p role="status">{presence}</p>
+                )}
+                {waitingFor !== null && !lost && (
+                  <p role="status">{t('world.waiting', { name: waitingFor })}</p>
+                )}
+                {news.length > 0 && (
+                  <p role="status" className="world-news">
+                    {news.join(' ')}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="world-zoom">
+              <button
+                type="button"
+                className="world-icon-button"
+                aria-label={t('world.zoom.in')}
+                disabled={unavailable}
+                onClick={() => {
+                  zoomBy(ZOOM_STEP)
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path
+                    d="M12 5v14M5 12h14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="world-icon-button"
+                aria-label={t('world.zoom.out')}
+                disabled={unavailable}
+                onClick={() => {
+                  zoomBy(1 / ZOOM_STEP)
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path
+                    d="M5 12h14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+              {mode === 'play' && (
+                <button
+                  type="button"
+                  className="world-icon-button"
+                  aria-label={t('world.zoom.mine')}
+                  disabled={unavailable}
+                  onClick={() => {
+                    goTo(homeView(size))
+                  }}
+                >
+                  <ShapeIcon shape={shape} size={26} decorative />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="world-card-slot" aria-live="polite" aria-atomic="true">
