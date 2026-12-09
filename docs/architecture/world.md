@@ -63,4 +63,5 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - With the attacker's last life all their countries go to whoever defended, a player or a bot country, and the attacker is out.
 - A world is won when one player owns every country of the map, also when they get them with somebody's last life, and over without a winner when every player is out; both end the battles going on.
 - A shared world goes on while somebody is in, and a player who is out can still look.
+- The `World` Durable Object, its routes and how its battles are kept are in [server.md](server.md), Worlds; it plays on `EUROPE` (`shared/world/europe.ts`), the 47 countries with their characters.
 - `worldDays` counts the days on the calendar in the Netherlands from the start to the end (or to now), with `dayNumber` of `shared/stats.ts`: 0 on the same day.
