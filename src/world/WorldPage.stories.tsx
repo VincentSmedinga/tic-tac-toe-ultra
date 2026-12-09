@@ -1,0 +1,184 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { ReactNode } from 'react'
+import type { Attack } from '../../shared/world-protocol.ts'
+import { EUROPE } from '../../shared/world/europe.ts'
+import { ComputerGame } from '../play/ComputerGame.tsx'
+import { getToken, setLastWorld } from '../online/identity.ts'
+import { Screen } from '../styleguide/Screen.tsx'
+import { Battle, BattleEnd } from './Battle.tsx'
+import { afterBattle, fakeWorld, viewOf, WORLD_ID, worldWith } from './testApi.ts'
+import { WorldEnd } from './WorldEnd.tsx'
+import './Battle.css'
+
+/**
+ * Playing a world (issue #156): the choice on "Tegen een bot", a battle against a country, what is
+ * said after it, and the two ends of a world. Use the toolbar's Thema, Licht of donker and Taal. The
+ * map itself is under Wereld.
+ */
+const meta = {
+  title: 'Onderdelen/Wereld spelen',
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <Screen>
+        <Story />
+      </Screen>
+    ),
+  ],
+} satisfies Meta
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+const nearlyAll = EUROPE.map(({ code }) => code).filter((code) => code !== 'MLT')
+
+/** The part of a game under the board, as a finished battle shows it. */
+function Under({ children }: { children: ReactNode }) {
+  return <section className="game">{children}</section>
+}
+
+/** "Tegen een bot" with Wereld chosen and no world going: your country, the field and your shape. */
+export const NewWorld: Story = {
+  name: 'Wereld kiezen',
+  render: () => <ComputerGame mode="world" world={{ api: fakeWorld().api }} />,
+}
+
+/** The same with a world going: "Je wereld" and "Verder spelen" above the new one. */
+export const WorldGoing: Story = {
+  name: 'Wereld kiezen, met Je wereld',
+  render: () => {
+    setLastWorld(WORLD_ID)
+    const fake = fakeWorld({
+      world: worldWith(['NLD', 'BEL', 'LUX', 'DEU'], { lives: 2 }),
+      token: getToken(),
+    })
+    return <ComputerGame mode="world" world={{ api: fake.api }} />
+  },
+}
+
+const attack: Attack = {
+  id: 'attack000000001',
+  country: 'FRA',
+  defender: { country: 'FRA', level: 'hard', character: 'wild' },
+  shapes: ['cross', 'circle'],
+}
+
+/** The game against a country: its title, the bot with its level and character, and your lives. */
+export const Fight: Story = {
+  name: 'Een aanval',
+  render: () => (
+    <Battle
+      view={viewOf(worldWith(['NLD', 'BEL'], { lives: 2 }))}
+      attack={attack}
+      token="a-token-for-the-story"
+      think={() => new Promise(() => undefined)}
+      pause={() => 0}
+      onAnswer={() => undefined}
+      onBack={() => undefined}
+      onAgain={() => undefined}
+    />
+  ),
+}
+
+const noop = () => undefined
+
+function Result({ view }: { view: ReturnType<typeof viewOf> }) {
+  return (
+    <Under>
+      <BattleEnd
+        view={view}
+        attack={attack}
+        saved={{
+          kind: 'done',
+          answer: { world: view, gameId: 'game00000000001' },
+        }}
+        onRetry={noop}
+        onBack={noop}
+        onAgain={noop}
+        onReplay={noop}
+      />
+    </Under>
+  )
+}
+
+/** Won: the country is yours, how many you have, and which you border now. */
+export const Won: Story = {
+  name: 'Gewonnen',
+  render: () => <Result view={afterBattle('attacker', 'FRA', ['NLD', 'BEL'])} />,
+}
+
+/** Lost: a life, never a country. */
+export const Lost: Story = {
+  name: 'Verloren',
+  render: () => <Result view={afterBattle('defender', 'FRA', ['NLD', 'BEL'], { lives: 3 })} />,
+}
+
+/** A draw changes nothing: another go at the same country. */
+export const Draw: Story = {
+  name: 'Gelijkspel',
+  render: () => <Result view={afterBattle('draw', 'FRA', ['NLD', 'BEL'])} />,
+}
+
+/** The moves are being handed in. */
+export const Saving: Story = {
+  name: 'Wordt opgeslagen',
+  render: () => (
+    <Under>
+      <BattleEnd
+        view={viewOf(worldWith(['NLD']))}
+        attack={attack}
+        saved={{ kind: 'saving' }}
+        onRetry={noop}
+        onBack={noop}
+        onAgain={noop}
+        onReplay={noop}
+      />
+    </Under>
+  ),
+}
+
+/** The world couldn't be reached: nothing is won or lost yet, and the moves are kept. */
+export const SaveFailed: Story = {
+  name: 'Opslaan mislukt',
+  render: () => (
+    <Under>
+      <BattleEnd
+        view={viewOf(worldWith(['NLD']))}
+        attack={attack}
+        saved={{ kind: 'failed', error: 'network' }}
+        onRetry={noop}
+        onBack={noop}
+        onAgain={noop}
+        onReplay={noop}
+      />
+    </Under>
+  ),
+}
+
+/** The world is won: all 47 countries are yours. */
+export const WorldWon: Story = {
+  name: 'Wereld gewonnen',
+  render: () => (
+    <div className="world-end-page">
+      <WorldEnd
+        view={afterBattle('attacker', 'MLT', nearlyAll, { days: 19 })}
+        onLook={noop}
+        onReplay={noop}
+      />
+    </div>
+  ),
+}
+
+/** The world is over: the last life went to a country, which takes all yours. */
+export const WorldOver: Story = {
+  name: 'Wereld voorbij',
+  render: () => (
+    <div className="world-end-page">
+      <WorldEnd
+        view={afterBattle('defender', 'FRA', ['NLD', 'BEL', 'DEU'], { lives: 1, days: 6 })}
+        onLook={noop}
+        onReplay={noop}
+      />
+    </div>
+  ),
+}

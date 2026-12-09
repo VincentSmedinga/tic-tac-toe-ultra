@@ -1,0 +1,98 @@
+/* A battle of a world: the game screen of "Tegen een bot" with a title, your lives and a result. */
+
+.battle-title {
+  margin: 0;
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.battle-you {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.battle-stop {
+  min-height: 2.75rem;
+  padding-block: 0.25rem;
+  font-size: 1rem;
+}
+
+/* What stands below a finished game: its result, in the place of the buttons of another game. */
+.world-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  max-width: 30rem;
+  text-align: center;
+}
+
+.world-result h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.world-result h2:focus {
+  outline: none;
+}
+
+.world-result h2:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.world-result p {
+  margin: 0.5rem 0 0;
+  font-size: 1.0625rem;
+}
+
+.world-result-lives {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.world-result-saving {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The end of a world, or a world that is looked at after it ended, on a page of its own. */
+.world-end-page {
+  display: flex;
+  justify-content: center;
+  margin-block: 2rem;
+}
+
+/* In the full screen mode the title and your lives are in the row of the players, and the result
+   takes the place of the buttons under the field. */
+.game[data-play-mode] .battle-title,
+.game[data-play-mode] .battle-you {
+  display: none;
+}
+
+.game[data-play-mode] .world-result,
+.game[data-play-mode] .world-result-saving {
+  grid-row: 3;
+  gap: 0.5rem;
+  max-width: none;
+  margin-inline: auto;
+}
+
+.game[data-play-mode] .world-result h2 {
+  font-size: 1.25rem;
+}
+
+.game[data-play-mode] .world-result p {
+  margin-top: 0.25rem;
+  font-size: 1rem;
+}
+
+@media (orientation: landscape) {
+  .game[data-play-mode] .world-result,
+  .game[data-play-mode] .world-result-saving {
+    grid-column: 2;
+  }
+}
