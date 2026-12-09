@@ -41,7 +41,8 @@ const STATS_MAX_AGE = 30
  * Cloudflare serves itself.
  *   POST /api/rooms          make a room, answers { code }; the body may say how big the field is
  *                            and how many people play ({ width, height, winLength, players }),
- *                            without one it is classic 3×3 for two
+ *                            without one it is classic 3×3 for two; { world: true } makes it a
+ *                            room for a world its people play together
  *   GET  /api/rooms/:code    answers { exists }
  *   GET  /api/rooms/:code/ws the WebSocket of the room, which is a Durable Object
  *   POST /api/houses         make a house, answers { code }, six digits
@@ -283,7 +284,8 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
   if (!settings) return Response.json({ error: 'bad-field' }, { status: 400 })
   for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
     const code = newRoomCode()
-    if (await env.ROOM.getByName(code).create(code, settings.field, settings.players)) {
+    const room = env.ROOM.getByName(code)
+    if (await room.create(code, settings.field, settings.players, settings.world)) {
       return Response.json({ code }, { status: 201 })
     }
   }
@@ -293,9 +295,9 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
 /** What a request asks for: a classic room for two without a body; null when it is no room. */
 async function settingsOfRequest(
   request: Request,
-): Promise<{ field: FieldSettings; players: number } | null> {
+): Promise<{ field: FieldSettings; players: number; world: boolean } | null> {
   const text = await request.text()
-  if (text.trim() === '') return { field: CLASSIC_FIELD, players: DEFAULT_PLAYERS }
+  if (text.trim() === '') return { field: CLASSIC_FIELD, players: DEFAULT_PLAYERS, world: false }
   let json: unknown
   try {
     json = JSON.parse(text)
@@ -304,8 +306,8 @@ async function settingsOfRequest(
   }
   const parsed = roomSettingsSchema.safeParse(json)
   if (!parsed.success) return null
-  const { players, ...field } = parsed.data
-  return { field, players: players ?? DEFAULT_PLAYERS }
+  const { players, world, ...field } = parsed.data
+  return { field, players: players ?? DEFAULT_PLAYERS, world: world === true }
 }
 
 function notFound(): Response {

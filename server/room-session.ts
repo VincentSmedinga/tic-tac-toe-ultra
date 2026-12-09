@@ -1,12 +1,14 @@
 import { botPause } from '../shared/bots.ts'
 import { parseClientMessage } from '../shared/protocol.ts'
 import type { ErrorCode, ServerMessage } from '../shared/protocol.ts'
+import type { SharedWorld } from '../shared/world-protocol.ts'
 import {
   addBot,
   awayLoser,
   botToMove,
   changeBot,
   choose,
+  chooseCountry,
   fieldOf,
   finishedGame,
   isBot,
@@ -20,9 +22,12 @@ import {
   presentCount,
   rematch,
   removeBot,
+  sharedWorldOf,
   startGame,
   stateFor,
   withAway,
+  worldFailed,
+  worldMade,
 } from './room-logic.ts'
 import type { Change, Finished, RoomState } from './room-logic.ts'
 
@@ -71,6 +76,11 @@ export interface Host {
    * Must not throw.
    */
   report(report: RoomReport): void
+  /**
+   * Makes the world a room for a world hands its people to (`World.createTogether`); its id, or
+   * null when it couldn't be made. Must not throw.
+   */
+  makeWorld(settings: SharedWorld): Promise<string | null>
 }
 
 /** WebSocket close codes in the range for applications. */
@@ -92,7 +102,11 @@ export class RoomSession {
     this.host = host
   }
 
-  message(socketId: string, raw: unknown): void {
+  /**
+   * Everything is done when this returns, except the start of a world: that waits for the world to
+   * be made, so it answers a promise.
+   */
+  message(socketId: string, raw: unknown): void | Promise<void> {
     const message = parseClientMessage(raw)
     if (!message) {
       this.error(socketId, 'invalid-message')
@@ -142,6 +156,9 @@ export class RoomSession {
       case 'choose':
         change = choose(room, token, message.shape)
         break
+      case 'choose-country':
+        change = chooseCountry(room, token, message.country)
+        break
       case 'start':
         change = startGame(room, token)
         break
@@ -167,6 +184,9 @@ export class RoomSession {
       return
     }
     this.commit(change.room, room)
+    if (message.type === 'start' && change.room.lobby !== undefined) {
+      return this.startWorld(socketId, change.room)
+    }
     if (message.type === 'rematch' && change.room.house !== undefined) {
       this.host.report({
         kind: 'started',
@@ -174,6 +194,25 @@ export class RoomSession {
         playing: playingTokens(change.room),
       })
     }
+  }
+
+  /**
+   * The one who made a room for a world said "start", and the lobby is closed: the world is made
+   * with the people as they are now, and everybody is told its id. When it can't be made the lobby
+   * opens again and the one who asked hears `world-failed`.
+   */
+  private async startWorld(socketId: string, room: RoomState): Promise<void> {
+    const settings = sharedWorldOf(room)
+    const world = settings === null ? null : await this.host.makeWorld(settings)
+    // The room was saved before the world was asked for, and nothing changes a closed lobby.
+    const after = this.host.load()
+    if (after === null) return
+    if (world === null) {
+      this.commit(worldFailed(after), after)
+      this.error(socketId, 'world-failed')
+      return
+    }
+    this.commit(worldMade(after, world), after)
   }
 
   /**

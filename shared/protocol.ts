@@ -11,6 +11,7 @@ import {
 import { BOT_CHARACTERS, BOT_LEVELS, OUTLINE_IDS } from './game/index.ts'
 import { HOUSE_CODE_PATTERN } from './house.ts'
 import { SHAPE_IDS } from './shapes.ts'
+import { WORLD_PLAYERS, isWorldField } from './world/rules.ts'
 
 /** What goes over the WebSocket between a player and a room: JSON, validated on both sides. */
 
@@ -65,11 +66,27 @@ export const fieldSchema = fieldShape.refine(isValidField, { error: FIELD_MESSAG
  * more than the field takes (`maxPlayers`).
  */
 export const roomSettingsSchema = fieldShape
-  .extend({ players: z.number().int().min(PLAYER_LIMITS.min).max(PLAYER_LIMITS.max).optional() })
-  .refine(isValidField, { error: FIELD_MESSAGE })
-  .refine(({ players, ...field }) => (players ?? DEFAULT_PLAYERS) <= maxPlayers(field), {
-    error: 'no more players than the field takes',
+  .extend({
+    players: z.number().int().min(PLAYER_LIMITS.min).max(PLAYER_LIMITS.max).optional(),
+    /**
+     * The room is for a world its people play together (docs/architecture/world.md, A world from a
+     * room): a field a world takes, and no more players than a world has.
+     */
+    world: z.literal(true).optional(),
   })
+  .refine(isValidField, { error: FIELD_MESSAGE })
+  .refine(
+    ({ players, world: _world, ...field }) => (players ?? DEFAULT_PLAYERS) <= maxPlayers(field),
+    { error: 'no more players than the field takes' },
+  )
+  .refine(
+    ({ players, world, ...field }) =>
+      world !== true || (isWorldField(field) && (players ?? DEFAULT_PLAYERS) <= WORLD_PLAYERS.max),
+    { error: 'a world takes a field of more than 36 cells and at most eight players' },
+  )
+
+/** A country of the world, by its ISO 3166 alpha-3 code; whether it is on the map is the room's to say. */
+const countrySchema = z.string().regex(/^[A-Z]{3}$/)
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
   /** `shape` is the one this browser used last: taken when it is free and none is chosen yet. */
@@ -81,7 +98,14 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   }),
   /** Chooses a shape, or another one, until the game has started. */
   z.object({ type: z.literal('choose'), shape: shapeSchema }),
-  /** Starts the game with the people who are there: only for the one who made the room. */
+  /**
+   * In a room for a world: the country to begin in, or another one, until the world has started.
+   */
+  z.object({ type: z.literal('choose-country'), country: countrySchema }),
+  /**
+   * Starts the game with the people who are there: only for the one who made the room. In a room
+   * for a world it makes the world, once everybody has a shape and a country.
+   */
   z.object({ type: z.literal('start') }),
   z.object({
     type: z.literal('move'),
@@ -124,6 +148,12 @@ export const errorCodeSchema = z.enum([
   'game-started',
   'not-host',
   'not-enough-players',
+  /** In a room for a world: somebody else begins in that country. */
+  'country-taken',
+  /** In a room for a world: somebody has no country yet, so the world can't start. */
+  'country-needed',
+  /** In a room for a world: the world couldn't be made; starting can be tried again. */
+  'world-failed',
   /** A bot was asked for on a seat that somebody has just taken. */
   'seat-taken',
   /** A room holds at most `MAX_BOTS` bots. */
@@ -166,10 +196,7 @@ export const storedPlayerSchema = z.object({
   id: z.string(),
   name: z.string().optional(),
   ai: botSchema.optional(),
-  country: z
-    .string()
-    .regex(/^[A-Z]{3}$/)
-    .optional(),
+  country: countrySchema.optional(),
 })
 export type StoredPlayer = z.infer<typeof storedPlayerSchema>
 
@@ -383,6 +410,14 @@ export const stateMessageSchema = z.object({
   gameId: gameIdSchema.optional(),
   /** The house this room was made from: "Stoppen" goes back to it. */
   house: z.string().regex(HOUSE_CODE_PATTERN).optional(),
+  /**
+   * In a room for a world, before and after its start: the country each seat begins in (a seat
+   * that hasn't chosen is not in it), and the id of the world once the room has made it, which is
+   * where everybody goes.
+   */
+  lobby: z
+    .object({ countries: z.record(z.string(), countrySchema), world: gameIdSchema.optional() })
+    .optional(),
   /** The world this room was made by, for one battle between two of its players: no rematch. */
   world: gameIdSchema.optional(),
   /** The seat that lost this world's battle by being away for a minute: the battle is over. */

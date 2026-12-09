@@ -24,6 +24,15 @@ describe('a message from a player', () => {
     })
   })
 
+  it('can choose a country, by its three capitals', () => {
+    expect(parse({ type: 'choose-country', country: 'NLD' })).toEqual({
+      type: 'choose-country',
+      country: 'NLD',
+    })
+    expect(parse({ type: 'choose-country', country: 'nld' })).toBeNull()
+    expect(parse({ type: 'choose-country' })).toBeNull()
+  })
+
   it('can choose a shape, and join with one', () => {
     expect(parse({ type: 'choose', shape: 'heart' })).toEqual({ type: 'choose', shape: 'heart' })
     expect(parse({ type: 'join', token, shape: 'star' })).toEqual({
@@ -279,6 +288,15 @@ describe('what a room is made with', () => {
     expect(roomSettingsSchema.safeParse(classic).success).toBe(true)
     expect(roomSettingsSchema.safeParse({ ...classic, players: 3 }).success).toBe(true)
     expect(roomSettingsSchema.safeParse({ ...classic, players: 4 }).success).toBe(false)
+  })
+
+  it('can be for a world: a field of more than 36 cells and at most eight people', () => {
+    const world = { width: 7, height: 7, winLength: 5, world: true }
+    expect(roomSettingsSchema.parse({ ...world, players: 8 })).toEqual({ ...world, players: 8 })
+    expect(roomSettingsSchema.safeParse({ ...world, players: 9 }).success).toBe(false)
+    expect(roomSettingsSchema.safeParse({ ...field, players: 9, world: true }).success).toBe(false)
+    expect(roomSettingsSchema.safeParse({ ...world, width: 5, height: 5 }).success).toBe(false)
+    expect(roomSettingsSchema.safeParse({ ...world, world: false }).success).toBe(false)
   })
 
   it('is refused with fewer than two or more than twelve people, or half a person', () => {
