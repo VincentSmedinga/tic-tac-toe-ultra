@@ -44,6 +44,8 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - The house keeps the SHA-256 of the token of every browser that joins it, the newest 200 (`known` in its storage), and forgets one that is removed; a room of the house asks `House.knows` before it lets somebody watch (`house-session.test.ts`).
 - The played games are in the archive under the house's own id (`archiveId` in `house.ts`, made the first time it is asked for and kept as `archive-id`), never under its code.
 - The lobby of a world is not among the `games` and has no guests: there is no game in it to watch.
+- The state has `worlds`: the worlds the house's people started (a game with `worldId`), newest first and at most ten (`WORLDS_SHOWN`), each with its id, its field and its players' names and shapes as the house knew them (`house-session.test.ts`).
+- The house doesn't know how a world goes: the app asks each world (`GET /api/worlds/:id`, without a token) when the list of ids changes (`HouseDeps.worlds`, `HousePage.test.tsx`).
 
 ## Inviting to a world
 
@@ -87,7 +89,8 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - Who made or said yes to an invitation goes to the room as soon as the state has `room`; somebody who comes into the house during their round gets "Naar je spel" instead.
 - The problems about an invitation (`NOTICES` in `useHouse.ts`) are news: the house stays, and the next message the person sends puts them away.
 - The shape can only be changed while free.
-- "Spellen in het huis" (`HouseGames.tsx`) shows the games being played, with "Kijk mee" for somebody free, and the played ones as on Spellen, each with its link; it is not there while there is neither.
+- "Spellen in het huis" (`HouseGames.tsx`) shows the games being played, with "Kijk mee" for somebody free, the worlds, and the played ones as on Spellen, each with its link; it is not there while there is none of these.
+- A world is a row under "Werelden": its players, "Wereld · <veld>" with "Bezig", "<naam> heeft gewonnen" or "Voorbij" once the world has answered, and "Bekijk" (named "Bekijk de wereld van <namen>") to `/wereld/<id>`, for everybody (`HouseGames.test.tsx`).
 - In a room of a house a guest sees the game with "Je kijkt mee." and "Stoppen met kijken", which goes back to the house; the room is not remembered as the browser's room (`RoomPage.test.tsx`).
 - The players see "<naam> kijkt mee" for five seconds (`ARRIVAL_MS`) and the row of guests (`Guests.tsx`), also in full screen mode; the owner has "Uitnodigen" next to a guest who can get a seat.
 - An invited guest sees "<naam> vraagt of je meespeelt" under the board; after yes, "Je speelt mee vanaf de volgende ronde."

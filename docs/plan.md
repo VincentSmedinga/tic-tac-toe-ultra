@@ -758,6 +758,10 @@ How it works is in [architecture/house.md](architecture/house.md), Inviting to a
   Why: the rules of a world (`WORLD_PLAYERS`, `isWorldField`); the message is refused otherwise, as for a field's most.
   Alternative: leaving it to the room, which would refuse only after the invitation had run.
 
+- **The house lists the worlds its people started, and the app asks each world how it goes** (2026-12-09, #160).
+  Why: the house knows a world's id, field and players from its invitation, but a world goes on for days without the house; asking `GET /api/worlds/:id`, which anybody with the id may, needs no new report from the world to the house.
+  Alternatives: the world reporting its end to the house that started it (a new call between Durable Objects and a house id kept in every world); the house asking the archive's summaries.
+
 ## The world screen
 
 Issue #155, part of #151. How it works is in [architecture/world.md](architecture/world.md), The world screen.
