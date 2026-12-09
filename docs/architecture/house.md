@@ -34,6 +34,16 @@ The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on th
 - The state of somebody in an invitation has `invitation` (who invited, the field, and each invited person's answer), and of somebody playing `room`, the code of their room.
 - A room of the house reports `over` and `started` (`roomReport` on the Durable Object): who plays is `playing` until the round is over, and again after a rematch; a round the house hasn't heard of for a day counts as over.
 
+## Inviting to a world
+
+- `invite` takes `world: true` for a world its people play together (#160, [world.md](world.md)) instead of one game: the field must be one a world is played on (`isWorldField`: more than 36 cells) and at most eight play, the one who invites counted (`WORLD_PLAYERS`); both are checked by the schema (`house-protocol.test.ts`).
+- Bots are never part of it: the countries are the bots.
+- The invitation keeps `world`, and the state's `invitation` says it, to the one who invites and to the invited.
+- When it is over (the same rules as above) the house makes the room with `createForHouse(…, world)`: the lobby of a world with every seat taken and its shape (`newHouseLobbyRoom` in `room-logic.ts`); the first seat is the one who invited.
+- In that lobby everybody chooses a country, and the first seat starts the world, see [world.md](world.md), Together.
+- The room tells the house the world's id when it has made it (`RoomReport` `world`): the game of the house keeps it as `worldId`, and from then on its people are `free` again and the state names no room for them, since the world, not the house, is where they play.
+- A world that isn't started keeps its people `playing` like a round does, until a day without news.
+
 ## Removing somebody
 
 - `remove` names a person by their id; everybody who has joined may say it (otherwise `not-joined`).
@@ -59,9 +69,11 @@ The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on th
 - The start screen's "Maak een huis" makes one; its code field takes four letters or, once a digit is typed, six digits.
 - "Een spel beginnen" (`Invite.tsx`) is for somebody free with a shape: the free people with a shape as checkboxes, the `FieldPicker` (starting from the field of the last room), and "Nodig uit".
 - The checkboxes stop at what the field takes; people ticked for a bigger field stay ticked, and "Nodig uit" then says "Op dit veld kunnen hooguit {count} spelers." where it says "Kies wie er meespeelt." when nobody is ticked, and sends nothing.
+- "Een spel beginnen" starts with the choice "Eén spel" or "Wereld" (`Choices`, as on the start screen); Wereld offers only fields of more than 36 cells (`allowed: isWorldField`), puts 7 × 7 with five in a row in place of a smaller field, and stops the checkboxes at eight people, saying "In een wereld kunnen hooguit 8 spelers." when more are ticked.
+- An invitation to a world shows "<naam> nodigt je uit voor een wereld", and the line after a yes says the world starts.
 - An invitation shows "<naam> nodigt je uit" with "Speel mee" and "Nee, dank je"; after yes, and for the one who invited, a line says the house waits for the others.
 - Next to the others in your invitation the list says "ook uitgenodigd" (to the one who invited just "uitgenodigd"), "uitnodiging geaccepteerd" or "uitnodiging afgeslagen", instead of their status.
 - Who made or said yes to an invitation goes to the room as soon as the state has `room`; somebody who comes into the house during their round gets "Naar je spel" instead.
 - The problems about an invitation (`NOTICES` in `useHouse.ts`) are news: the house stays, and the next message the person sends puts them away.
 - The shape can only be changed while free.
-- Tests: `HousePage.test.tsx` (in Dutch, English and Frisian), `StartScreen.test.tsx`, `e2e/house.spec.ts` (two browsers in one house; three where one invites two, one says yes, they play and "Stoppen" goes back; three where one removes another); stories: `HousePage.stories.tsx`.
+- Tests: `HousePage.test.tsx` (in Dutch, English and Frisian), `StartScreen.test.tsx`, `e2e/house.spec.ts` (two browsers in one house; three where one invites two, one says yes, they play and "Stoppen" goes back; three where one removes another), `e2e/world-house.spec.ts` (two where one invites to a world, they choose countries, start it and come back); stories: `HousePage.stories.tsx`.

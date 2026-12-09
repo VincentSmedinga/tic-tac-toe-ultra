@@ -43,6 +43,8 @@ export interface Person {
 export interface Invitation {
   from: Person
   field: FieldSettings
+  /** A world its people play together: the room is made for its lobby. */
+  world?: true
   invited: (Person & { answer: Answer })[]
   /** When it is over by itself, in milliseconds since 1970. */
   lapses: number
@@ -52,6 +54,10 @@ export interface Invitation {
 export interface HouseGame {
   room: string
   field: FieldSettings
+  /** The room is the lobby of a world its people play together. */
+  world?: true
+  /** Set once that world has been made: its id. The people are free again, the world is theirs. */
+  worldId?: string
   round: number
   /** Who plays this round, the one who invited first. */
   players: Person[]
@@ -80,7 +86,9 @@ export type Changed = { ok: true; data: HouseData } | { ok: false; error: HouseE
  * something within a day (a room nobody plays in is gone after a day).
  */
 function isRunning(game: HouseGame, now: number): boolean {
-  return game.over === undefined && now - game.heard < EXPIRES_AFTER_MS
+  return (
+    game.over === undefined && game.worldId === undefined && now - game.heard < EXPIRES_AFTER_MS
+  )
 }
 
 /** The people an invitation still holds: the one who invited, and those who didn't say no. */
@@ -208,6 +216,7 @@ export function invite(
   ids: readonly string[],
   field: FieldSettings,
   now: number,
+  world = false,
 ): Changed {
   const people: Present[] = []
   for (const id of ids) {
@@ -229,7 +238,13 @@ export function invite(
     if (typeof found === 'string') return { ok: false, error: found }
     invited.push({ ...found, answer: 'open' })
   }
-  const invitation: Invitation = { from: inviter, field, invited, lapses: now + INVITATION_MS }
+  const invitation: Invitation = {
+    from: inviter,
+    field,
+    ...(world ? { world: true as const } : {}),
+    invited,
+    lapses: now + INVITATION_MS,
+  }
   return { ok: true, data: { ...data, invitations: [...data.invitations, invitation] } }
 }
 
@@ -313,6 +328,7 @@ export function gameMade(
   const game: HouseGame = {
     room,
     field: invitation.field,
+    ...(invitation.world === true ? { world: true as const } : {}),
     round: 0,
     players: playersOf(invitation),
     heard: now,
@@ -334,9 +350,11 @@ export function reported(
       if (report.kind === 'over') {
         return { ...game, round: report.round, over: { winner: report.winner }, heard: now }
       }
+      if (report.kind === 'world') return { ...game, worldId: report.world, heard: now }
       return {
         room: game.room,
         field: game.field,
+        ...(game.world === true ? { world: true as const } : {}),
         round: report.round,
         players: game.players.filter((player) => report.playing.includes(player.token)),
         heard: now,
@@ -393,6 +411,7 @@ export function stateFor(
           invitation: {
             from: idOf(invitation.from),
             field: { ...invitation.field },
+            ...(invitation.world === true ? { world: true as const } : {}),
             people: invitation.invited.map((person) => ({
               id: idOf(person),
               answer: person.answer,

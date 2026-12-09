@@ -28,6 +28,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - `POST /api/houses`, `GET /api/houses/:code` and `GET /api/houses/:code/ws`: the same for a house, see [house.md](house.md).
 - A house makes a room itself, through the room's `createForHouse` (no route): every seat taken, with its name and shape, so the game is on at once and `join` from anybody else answers `room-full`.
 - A room made by a house keeps its code (`house` in `RoomState`, sent in the state) and tells it about its rounds (`RoomReport`: `over` with the winner and the game's id, `started` with the players of a rematch) through `Host.report`; a room without a house or a world tells nothing (`room-session.test.ts`).
+- A house makes the lobby of a world with `createForHouse(…, world)`, for people it invited to a world; the room tells the house the world's id when it has made it (`RoomReport` `world`), see [house.md](house.md).
 - A world makes a room the same way, through `createForWorld`, for a battle between two of its players, see Worlds, Together.
 - `GET /api/games/:id`: a `StoredGame` for anyone who has the id.
 - `GET /api/games`: the games of one browser, as `GameSummary`s, newest first, a page at a time.

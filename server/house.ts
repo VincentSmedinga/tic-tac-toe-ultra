@@ -103,12 +103,16 @@ export class House extends DurableObject<Env> {
   }
 
   /** Makes a room for the people of an invitation, with a code that is free. */
-  private async makeRoom(field: FieldSettings, seats: HouseSeat[]): Promise<string | null> {
+  private async makeRoom(
+    field: FieldSettings,
+    seats: HouseSeat[],
+    world: boolean,
+  ): Promise<string | null> {
     const house = String(this.ctx.storage.kv.get(CODE_KEY) ?? '')
     try {
       for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
         const code = newRoomCode()
-        if (await this.env.ROOM.getByName(code).createForHouse(code, field, seats, house)) {
+        if (await this.env.ROOM.getByName(code).createForHouse(code, field, seats, house, world)) {
           return code
         }
       }
@@ -146,7 +150,7 @@ export class House extends DurableObject<Env> {
         this.ctx.storage.kv.put(DATA_KEY, data)
         this.schedule()
       },
-      makeRoom: (field, seats) => this.makeRoom(field, seats),
+      makeRoom: (field, seats, world) => this.makeRoom(field, seats, world),
     }
     return new HouseSession(host)
   }

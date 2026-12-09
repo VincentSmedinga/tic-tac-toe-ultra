@@ -295,6 +295,96 @@ describe('inviting in the house', () => {
     })
   })
 
+  it('invites to a world: only fields of more than 36 cells, 7 × 7 first', async () => {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(house([free('a', 'Anna', 'heart'), free('b', 'Bas', 'star')]))
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    // One game is the choice until another one is made.
+    expect(form.getByRole('button', { name: 'Eén spel' })).toHaveAttribute('aria-pressed', 'true')
+    expect(form.getByRole('button', { name: /^Klassiek/ })).toBeVisible()
+    await user.click(form.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(form.getByRole('button', { name: 'Wereld' }))
+    expect(form.getByRole('button', { name: 'Wereld' })).toHaveAttribute('aria-pressed', 'true')
+    // 3 × 3 is no field for a world: it becomes 7 × 7 with five in a row, and the small ones go.
+    expect(form.queryByRole('button', { name: /^Klassiek/ })).not.toBeInTheDocument()
+    expect(form.getByRole('button', { name: /^Groter/ })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toEqual({
+      type: 'invite',
+      people: ['b'],
+      field: { width: 7, height: 7, winLength: 5 },
+      world: true,
+    })
+    // Back to one game sends no world, and the small fields are there again.
+    socket.receive(house([free('a', 'Anna', 'heart'), free('b', 'Bas', 'star')]))
+    await user.click(form.getByRole('button', { name: 'Eén spel' }))
+    expect(form.getByRole('button', { name: /^Klassiek/ })).toBeVisible()
+    await user.click(form.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).not.toHaveProperty('world')
+  })
+
+  it('invites at most eight to a world, the one who invites counted', async () => {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    const others = ['star', 'moon', 'bolt', 'square', 'diamond', 'plus', 'cross', 'circle'] as const
+    socket.receive(
+      house([
+        free('a', 'Anna', 'heart'),
+        ...others.map((shape, index) =>
+          free(`p${index.toString()}`, `Speler ${index.toString()}`, shape),
+        ),
+      ]),
+    )
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    await user.click(form.getByRole('button', { name: /^Groter/ }))
+    // 7 × 7 takes nine players in one game.
+    for (const box of form.getAllByRole('checkbox')) await user.click(box)
+    expect(form.getAllByRole('checkbox').every((box) => (box as HTMLInputElement).checked)).toBe(
+      true,
+    )
+    await user.click(form.getByRole('button', { name: 'Wereld' }))
+    const sent = socket.sent.length
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('In een wereld kunnen hooguit 8 spelers.')
+    expect(socket.sent).toHaveLength(sent)
+    await user.click(form.getByRole('checkbox', { name: 'Speler 7' }))
+    // Seven others and the one who invites are eight; nobody else can be ticked.
+    expect(form.getByRole('checkbox', { name: 'Speler 7' })).toBeDisabled()
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    const message = socket.sent.at(-1) as { people: string[]; world: boolean }
+    expect(message.world).toBe(true)
+    expect(message.people).toHaveLength(7)
+  })
+
+  it('shows an invitation to a world, and says the world waits for the others', async () => {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    const invited = (answer: 'open' | 'yes'): HouseState => ({
+      ...house([
+        { id: 'a', name: 'Anna', shape: 'heart', status: 'invited' },
+        { id: 'b', name: 'Bas', shape: 'star', status: 'inviting' },
+      ]),
+      invitation: {
+        from: 'b',
+        field: { width: 7, height: 7, winLength: 5 },
+        world: true,
+        people: [{ id: 'a', answer }],
+      },
+    })
+    socket.receive(invited('open'))
+    const card = within(screen.getByRole('region', { name: 'Bas nodigt je uit voor een wereld' }))
+    expect(card.getByText(/Voor een wereld op 7 × 7/)).toBeVisible()
+    await user.click(card.getByRole('button', { name: 'Speel mee' }))
+    expect(socket.sent.at(-1)).toEqual({ type: 'answer', yes: true })
+    socket.receive(invited('yes'))
+    expect(screen.getByRole('status')).toHaveTextContent('Na een minuut begint de wereld')
+  })
+
   it('asks for a shape before inviting, and says so when nobody is free', async () => {
     const { sockets } = setup()
     await enter()
@@ -744,6 +834,11 @@ describe.each([
     bigger: /^Bigger/,
     classic: /^Classic/,
     limit: 'This field takes at most 3 players.',
+    world: 'World',
+    invitedWorld: 'Bas invites you to a world',
+    worldBody: /To a world on/,
+    worldLimit: 'A world takes at most 8 players.',
+    worldWaits: /the world starts/,
   },
   {
     language: 'fy',
@@ -765,6 +860,11 @@ describe.each([
     bigger: /^Grutter/,
     classic: /^Klassyk/,
     limit: 'Op dit fjild kinne op syn meast 3 spilers.',
+    world: 'Wrâld',
+    invitedWorld: 'Bas noeget dy út foar in wrâld',
+    worldBody: /Foar in wrâld op/,
+    worldLimit: 'Yn in wrâld kinne op syn heechst 8 spilers.',
+    worldWaits: /begjint de wrâld/,
   },
 ] as const)(
   'the house in $language',
@@ -788,6 +888,11 @@ describe.each([
     bigger,
     classic,
     limit,
+    world,
+    invitedWorld,
+    worldBody,
+    worldLimit,
+    worldWaits,
   }) => {
     afterEach(() => {
       vi.useRealTimers()
@@ -902,6 +1007,73 @@ describe.each([
       expect(card.getByRole('button', { name: no })).toBeVisible()
       const list = within(screen.getByRole('region', { name: people }))
       expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual(invitedRows)
+      expect(dutchLeaks(language)).toEqual([])
+    })
+
+    it('invites to a world and is invited to one in the language', async () => {
+      setLanguage(language)
+      setName('Anna')
+      const { sockets } = setup()
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: button }))
+      const socket = await connected(sockets)
+      const others = [
+        'star',
+        'moon',
+        'bolt',
+        'square',
+        'diamond',
+        'plus',
+        'cross',
+        'circle',
+      ] as const
+      socket.receive(
+        house([
+          { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
+          ...others.map((shape, index) => ({
+            id: `p${index.toString()}`,
+            name: `Speler ${index.toString()}`,
+            shape,
+            status: 'free' as const,
+          })),
+        ]),
+      )
+      const form = within(screen.getByRole('form', { name: invite }))
+      await user.click(form.getByRole('button', { name: bigger }))
+      for (const box of form.getAllByRole('checkbox')) await user.click(box)
+      await user.click(form.getByRole('button', { name: world }))
+      await user.click(form.getByRole('button', { name: inviteButton }))
+      expect(screen.getByRole('alert')).toHaveTextContent(worldLimit)
+      expect(dutchLeaks(language)).toEqual([])
+
+      socket.receive({
+        ...house([
+          { id: 'a', name: 'Anna', shape: 'heart', status: 'invited' },
+          { id: 'b', name: 'Bas', shape: 'star', status: 'inviting' },
+        ]),
+        invitation: {
+          from: 'b',
+          field: { width: 7, height: 7, winLength: 5 },
+          world: true,
+          people: [{ id: 'a', answer: 'open' }],
+        },
+      })
+      const card = within(screen.getByRole('region', { name: invitedWorld }))
+      expect(card.getByText(worldBody)).toBeVisible()
+      await user.click(card.getByRole('button', { name: yes }))
+      socket.receive({
+        ...house([
+          { id: 'a', name: 'Anna', shape: 'heart', status: 'invited' },
+          { id: 'b', name: 'Bas', shape: 'star', status: 'inviting' },
+        ]),
+        invitation: {
+          from: 'b',
+          field: { width: 7, height: 7, winLength: 5 },
+          world: true,
+          people: [{ id: 'a', answer: 'yes' }],
+        },
+      })
+      expect(screen.getByRole('status')).toHaveTextContent(worldWaits)
       expect(dutchLeaks(language)).toEqual([])
     })
   },

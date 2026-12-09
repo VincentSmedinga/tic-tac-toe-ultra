@@ -37,9 +37,10 @@ export interface HouseHost {
   save(data: HouseData): void
   /**
    * Makes a room of this house on the field, with these seats (the first one is its owner), and
-   * answers its code; null when no room could be made. Must not throw.
+   * answers its code (with `world`, the lobby of a world the seats play together); null when no
+   * room could be made. Must not throw.
    */
-  makeRoom(field: Invitation['field'], seats: HouseSeat[]): Promise<string | null>
+  makeRoom(field: Invitation['field'], seats: HouseSeat[], world: boolean): Promise<string | null>
 }
 
 /** The house is full: every shape is somebody's. The same code as a full room. */
@@ -126,7 +127,7 @@ export class HouseSession {
 
     const changed =
       message.type === 'invite'
-        ? invite(present, data, self, message.people, message.field, now)
+        ? invite(present, data, self, message.people, message.field, now, message.world === true)
         : answer(data, self.member.token, message.yes)
     if (!changed.ok) {
       this.error(socketId, changed.error)
@@ -155,6 +156,7 @@ export class HouseSession {
       const room = await this.host.makeRoom(
         invitation.field,
         players.map(({ token, name, shape }) => ({ token, name, shape })),
+        invitation.world === true,
       )
       if (room === null) {
         this.tell(players, 'no-room')

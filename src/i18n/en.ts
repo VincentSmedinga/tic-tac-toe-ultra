@@ -326,6 +326,11 @@ export const en: Dictionary = {
   'house.invited.no': 'No, thanks',
   'house.waiting':
     'Waiting for everybody to answer. After a minute the game starts with whoever said yes.',
+  'house.invited.titleWorld': '{name} invites you to a world',
+  'house.invited.bodyWorld':
+    'To a world on {field}. You choose your country next. You have a minute to answer.',
+  'house.waitingWorld':
+    'Waiting for everybody to answer. After a minute the world starts with whoever said yes.',
   'house.playing.title': 'You are playing a game',
   'house.playing.link': 'Go to your game',
 

@@ -179,7 +179,9 @@ async function clickAll(canvas: HTMLElement, ...selectors: string[]): Promise<vo
   }
 }
 
-const presets = '.house-invite .field-presets button'
+// The choice between one game and a world comes first; the fields are in the last fieldset.
+const presets = '.house-invite .field-picker:last-of-type .field-presets button'
+const worldMode = '.house-invite fieldset:nth-of-type(2) .field-presets button:nth-child(2)'
 const box = (n: number) => `.house-invite-person:nth-of-type(${n.toString()}) input`
 
 /** Classic 3 × 3 takes three players: with two ticked, the others can't be ticked. */
@@ -206,6 +208,43 @@ export const InviteTooMany: Story = {
       '.house-invite button[type="submit"]',
     )
   },
+}
+
+/** "Wereld" chosen: only fields of more than 36 cells, 7 × 7 first, and at most eight people. */
+export const InviteWorld: Story = {
+  name: 'Uitnodigen: een wereld',
+  render: () => <HouseView state={many} send={nothing} />,
+  play: async ({ canvasElement }) => {
+    await clickAll(canvasElement, worldMode, box(1), box(2))
+  },
+}
+
+/** Opa invites to a world: "nodigt je uit voor een wereld", and the room opens in its lobby. */
+export const InvitedToWorld: Story = {
+  name: 'Uitgenodigd voor een wereld',
+  render: () => (
+    <HouseView state={{ ...invited, invitation: { ...invitation, world: true } }} send={nothing} />
+  ),
+}
+
+/** You said yes to a world: waiting for the others, or for the minute to be over. */
+export const WaitingForWorld: Story = {
+  name: 'Wachten op de anderen (wereld)',
+  render: () => (
+    <HouseView
+      state={{
+        ...invited,
+        invitation: {
+          ...invitation,
+          world: true,
+          people: invitation.people.map((person) =>
+            person.id === 'a' ? { ...person, answer: 'yes' } : person,
+          ),
+        },
+      }}
+      send={nothing}
+    />
+  ),
 }
 
 /** Somebody took you out of the house: only the way back to the start. */

@@ -74,6 +74,30 @@ describe('a message from a person in a house', () => {
     expect(parse({ type: 'invite', people: people(9), field })).toBeNull()
   })
 
+  it('invites to a world on a field of more than 36 cells, at most eight people in all', () => {
+    const people = (count: number) =>
+      Array.from({ length: count }, (_, index) => `p${index.toString()}`)
+    const field = { width: 7, height: 7, winLength: 5 }
+    expect(parse({ type: 'invite', people: ['b'], field, world: true })).toEqual({
+      type: 'invite',
+      people: ['b'],
+      field,
+      world: true,
+    })
+    // Never on 3 × 3, or any other field of 36 cells or fewer; a game on it is no problem.
+    const classic = { width: 3, height: 3, winLength: 3 }
+    expect(parse({ type: 'invite', people: ['b'], field: classic, world: true })).toBeNull()
+    expect(parse({ type: 'invite', people: ['b'], field: classic })).not.toBeNull()
+    const six = { width: 6, height: 6, winLength: 4 }
+    expect(parse({ type: 'invite', people: ['b'], field: six, world: true })).toBeNull()
+    // Eight in all with the one who invites, though the field takes more.
+    const big = { width: 15, height: 15, winLength: 5 }
+    expect(parse({ type: 'invite', people: people(7), field: big, world: true })).not.toBeNull()
+    expect(parse({ type: 'invite', people: people(8), field: big, world: true })).toBeNull()
+    expect(parse({ type: 'invite', people: people(8), field: big })).not.toBeNull()
+    expect(parse({ type: 'invite', people: ['b'], field, world: false })).toBeNull()
+  })
+
   it('answers yes or no', () => {
     expect(parse({ type: 'answer', yes: true })).toEqual({ type: 'answer', yes: true })
     expect(parse({ type: 'answer', yes: 'maybe' })).toBeNull()
