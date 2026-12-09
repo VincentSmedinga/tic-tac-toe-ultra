@@ -1,6 +1,6 @@
 # Room server and archive
 
-Read this before changing `server/`, `shared/protocol.ts` or how games are stored.
+Read this before changing `server/`, `shared/protocol.ts`, `shared/world-protocol.ts` or how games are stored.
 The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (rooms, archive, who may see a game).
 
 ## Rooms
@@ -31,6 +31,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - `GET /api/games/:id`: a `StoredGame` for anyone who has the id.
 - `GET /api/games`: the games of one browser, as `GameSummary`s, newest first, a page at a time.
 - `GET /api/stats` and `GET /api/stats/mine`: see [stats.md](stats.md).
+- `/api/worlds`: see Worlds below.
 - The Worker also answers the pages of the app, see [pwa.md](pwa.md).
 - The server stays language-free: errors and close reasons are codes, and the app has the words (`problem.*`).
 
@@ -97,3 +98,37 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - A plain token in `owners` is how a room queued a game before bots: `save` still takes it as the player at its position, when there are as many owners as players.
 - A bot is a stored player with `ai: { level, character }` (`storedPlayerSchema`) and no name; games from before have none and read as before.
 - A bot has no owner and no token, so nothing about it is in the `players` table; an owner handed over as a bot's player gets no `player_id`.
+- A battle of a world is stored with its `world_id` next to it (`archive-store.ts`), as a room's `room_id` is, never inside the stored game.
+- `GET /api/games` leaves the battles of a world out: they are shown in their world; the statistics count them like every game with bots (`archive-store.test.ts`).
+- The bot of a world's battle is a stored player with `ai` and its `country` (the code); games from before have none and read as before.
+
+## Worlds
+
+- A world is a Durable Object of its own (`server/world.ts`, SQLite storage), bound as `WORLD` (migration `v4` in `wrangler.jsonc`); the rules of a world are in [world.md](world.md).
+- It only connects Cloudflare to `world-session.ts`, which is tested with a fake host (`world-session.test.ts`), on the map of `shared/world/europe.ts` or a small one.
+- A world's id is random, 16 URL-safe characters like a game's (`newGameId`), so `/wereld/<id>` can't be guessed; knowing it lets you look.
+- It keeps the state of the rules (`World` in `shared/world/rules.ts`), the SHA-256 of each player's token and the attacks going on; a world is never deleted.
+- The player of a world played alone has the id `1`; for now nobody else is there, so only bot countries can be attacked (#158 shares a world).
+- The messages are zod schemas in `shared/world-protocol.ts`; every refusal is a code, and the app has the words.
+
+### Routes
+
+- `POST /api/worlds` with a token and `{ field, country, shape }`: makes a world for one player and answers `{ id }`.
+- A field of 36 cells or fewer, a field the engine doesn't play, an unknown country or shape is `bad-world`; no token is `no-token`.
+- `GET /api/worlds/:id`: the world (`worldViewSchema`) for anyone with the id, never a token; with a token it also says which player you are (`you`) and is then `private, no-store`.
+- An unknown id, or something that is no id, is `no-world` (404).
+- `POST /api/worlds/:id/attacks` with a token and `{ country }`: checks the attack with the rules and answers its id, the country, the bot country that defends it with its level and character, and the shapes of the battle (`attackSchema`).
+- The attacker plays their own shape and moves first; the bot plays the first shape in the order of `SHAPE_IDS` that the attacker doesn't have (`botShape`).
+- A refusal is the rules' code (`world-over`, `out`, `own`, `not-neighbour`, `busy`, `locked`, 409), or `not-player` (403) for a token that isn't in the world.
+- A new attack by the same player replaces one of theirs that was never handed in; handing that one in is `no-battle` and changes nothing.
+- `POST /api/worlds/:id/attacks/:attack` with a token and `{ moves }`: the world builds the config itself (its field, the attacker's shape first) and replays the moves with the engine's `applyMove`.
+- It accepts only a finished game of legal moves that ends on its last move; anything else is `bad-game` (400) and changes nothing.
+- Then it applies the result with `finishBattle`, gives the game an id, queues it for the archive and answers the world as it is now with the game's id (`battleAnswerSchema`).
+- An attack that was replaced, handed in already, or ended with the world is `no-battle` (409).
+
+### Battles in the archive
+
+- A world hands its battles to the archive through its own `ArchiveQueue`, kept in its storage, and its alarm tries again after 30 seconds when that fails.
+- The answer to a battle waits for one try, so the game can mostly be watched again at once.
+- A world keeps no token, so it hands the archive the hash, and the archive keeps it as it is (`Archive.saveHashed`).
+- A battle's `startedAt` is when its attack began.

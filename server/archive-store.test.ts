@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { replayGame } from '../shared/game/index.ts'
 import { storedGameSchema } from '../shared/protocol.ts'
-import { computeOwnStats } from '../shared/stats.ts'
+import { computeOwnStats, computeStats } from '../shared/stats.ts'
 import { ArchiveStore } from './archive-store.ts'
 import type { NewGame, Sql } from './archive-store.ts'
 
@@ -329,6 +329,71 @@ describe('the archive store', () => {
       expect(upgraded.get(WON.id)?.finishedAt).toBe(5)
       upgraded.save({ ...WON, id: 'newer-newer-newe', roomId: 'room-one' }, 6)
       expect(new ArchiveStore(sqlOver(old)).roomCounts()).toEqual({ made: 0, rounds: [1] })
+    })
+  })
+
+  describe('a battle of a world', () => {
+    /** Anna (cross) wins Belgium from its bot (circle), in the world `world-one`. */
+    const BATTLE: NewGame = {
+      ...WON,
+      id: 'battle-battle-ba',
+      config: { ...WON.config, players: ['cross', 'circle'] },
+      moves: WON.moves.map((move) => ({
+        ...move,
+        player: move.player === 'X' ? 'cross' : 'circle',
+      })),
+      players: [
+        { id: 'cross' },
+        { id: 'circle', ai: { level: 'easy', character: 'balanced' }, country: 'BEL' },
+      ],
+      result: { kind: 'won', winner: 'cross' },
+      owners: [{ token: 'hash-anna', player: 'cross' }],
+      worldId: 'world-one',
+    }
+
+    it('is kept with its world next to it, never in it, and its bot with its country', () => {
+      store.save(BATTLE, 1)
+      const [row] = database.prepare('SELECT world_id, room_id FROM games').all()
+      expect({ ...row }).toEqual({ world_id: 'world-one', room_id: null })
+      const kept = store.get(BATTLE.id)
+      expect(kept?.players[1]).toEqual({
+        id: 'circle',
+        ai: { level: 'easy', character: 'balanced' },
+        country: 'BEL',
+      })
+      expect(JSON.stringify(kept)).not.toContain('world-one')
+      expect(storedGameSchema.safeParse(kept).success).toBe(true)
+    })
+
+    it('is left out of the games of a browser, which are shown in their world', () => {
+      store.save(BATTLE, 1)
+      store.save(
+        { ...WON, id: 'not-world-not-wo', owners: [{ token: 'hash-anna', player: 'X' }] },
+        2,
+      )
+      expect(store.list('hash-anna', 10).games.map(({ id }) => id)).toEqual(['not-world-not-wo'])
+    })
+
+    it('counts in the statistics like every game with a bot', () => {
+      store.save(BATTLE, 1)
+      const stats = computeStats(store.all(), 2)
+      expect(stats).toMatchObject({ games: 1, won: 1, drawn: 0 })
+      expect(stats.shapes).toEqual([{ shape: 'cross', games: 1, won: 1, drawn: 0 }])
+      expect(computeOwnStats(store.ownGames('hash-anna'))).toMatchObject({ games: 1, won: 1 })
+    })
+
+    it('takes over an archive from before worlds, and opens again', () => {
+      const old = new DatabaseSync(':memory:')
+      old.exec(
+        'CREATE TABLE games (id TEXT PRIMARY KEY, finished_at INTEGER NOT NULL, data TEXT NOT NULL, room_id TEXT)',
+      )
+      old
+        .prepare('INSERT INTO games (id, finished_at, data) VALUES (?, ?, ?)')
+        .run(WON.id, 5, JSON.stringify({ ...WON, finishedAt: 5, owners: undefined }))
+      new ArchiveStore(sqlOver(old)).save(BATTLE, 6)
+      const again = new ArchiveStore(sqlOver(old))
+      expect(again.get(WON.id)?.finishedAt).toBe(5)
+      expect(again.get(BATTLE.id)?.players[1]?.country).toBe('BEL')
     })
   })
 
