@@ -331,6 +331,23 @@ export const nl = {
     'Wachten tot iedereen heeft geantwoord. Na een minuut begint het spel met wie ja zei.',
   'house.playing.title': 'Je speelt een spel',
   'house.playing.link': 'Naar je spel',
+  'house.games.title': 'Spellen in het huis',
+  'house.games.playing': 'Nu bezig',
+  'house.games.played': 'Gespeeld',
+  'house.games.watch': 'Kijk mee',
+  'house.games.watchLabel': 'Kijk mee met {names}',
+  'house.games.watchers': { one: '{count} kijkt mee', other: '{count} kijken mee' },
+  'house.games.failed': 'De gespeelde spellen zijn nu niet op te halen.',
+  'guests.title': 'Kijken mee:',
+  'guests.arrived': '{name} kijkt mee',
+  'guests.you': 'Je kijkt mee.',
+  'guests.stop': 'Stoppen met kijken',
+  'guests.invite': 'Uitnodigen',
+  'guests.inviteLabel': 'Nodig {name} uit voor de volgende ronde',
+  'guests.next': '{name} speelt mee vanaf de volgende ronde.',
+  'guests.youNext': 'Je speelt mee vanaf de volgende ronde.',
+  'guests.invitation.title': '{name} vraagt of je meespeelt',
+  'guests.invitation.body': 'Vanaf de volgende ronde. Je hebt een minuut om te antwoorden.',
 
   // What the server's error codes (shared/protocol.ts) are called; the server itself has no words.
   'problem.unknownRoom':

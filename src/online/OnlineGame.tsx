@@ -16,6 +16,8 @@ import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
 import type { KeptPlayer, PlayerNames } from '../play/players.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
+import { GuestArrivals, GuestInvitation, Guests } from './Guests.tsx'
+import { isGuest } from './guest-state.ts'
 import type { StartedState } from './started.ts'
 import { useScrollToTop } from './scroll.ts'
 import '../play/Game.css'
@@ -170,6 +172,21 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
         ],
   )
   const leaving = leavingRound === state.round
+  // A guest watches: no move, no rematch, and stopping is possible at any time.
+  const guest = isGuest(state)
+  const stopWatching = (
+    <button
+      type="button"
+      className="rematch rematch-quiet"
+      disabled={!connected}
+      onClick={() => {
+        closeMode()
+        send({ type: 'leave' })
+      }}
+    >
+      {t('guests.stop')}
+    </button>
+  )
 
   const toPlay = game.status.kind === 'playing' ? game.status.next : undefined
 
@@ -206,6 +223,9 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
           )}
         </div>
 
+        <Guests state={state} send={send} />
+        <GuestArrivals state={state} />
+
         {away.length > 0 && !forfeited && (
           <p className="message" role="status">
             {t('online.away', {
@@ -235,6 +255,7 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
           <span>{statusText(t, names, state, game)}</span>
         </p>
 
+        {guest && <p className="field-label">{t('guests.you')}</p>}
         <p className="field-label">{fieldLabel(t, state.field)}</p>
         {botLabels.map(({ shape, label }) => (
           <p key={shape} className="field-label">
@@ -254,9 +275,15 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
 
       {battle && (game.status.kind !== 'playing' || forfeited) && battle.end}
 
+      <GuestInvitation state={state} send={send} />
+
+      {guest && game.status.kind === 'playing' && (
+        <div className="game-actions">{stopWatching}</div>
+      )}
+
       {!battle && game.status.kind !== 'playing' && !leaving && (
         <div className="game-actions">
-          {!roomOver && (
+          {!roomOver && !guest && (
             <button
               type="button"
               className="rematch"
@@ -288,16 +315,20 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
           >
             {t('summary.show')}
           </button>
-          <button
-            type="button"
-            className="rematch rematch-quiet"
-            disabled={!connected}
-            onClick={() => {
-              setLeavingRound(state.round)
-            }}
-          >
-            {t('play.leave')}
-          </button>
+          {guest ? (
+            stopWatching
+          ) : (
+            <button
+              type="button"
+              className="rematch rematch-quiet"
+              disabled={!connected}
+              onClick={() => {
+                setLeavingRound(state.round)
+              }}
+            >
+              {t('play.leave')}
+            </button>
+          )}
         </div>
       )}
 

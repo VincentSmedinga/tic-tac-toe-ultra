@@ -25,6 +25,7 @@ import {
 import { CopyLink } from './CopyLink.tsx'
 import { Link } from './Link.tsx'
 import { OnlineGame } from './OnlineGame.tsx'
+import { isGuest } from './guest-state.ts'
 import { housePath, navigate, replaceWith, roomPath, worldPath } from './route.ts'
 import { WorldLobby } from './WorldLobby.tsx'
 import { useScrollToTop } from './scroll.ts'
@@ -87,7 +88,8 @@ export function RoomPage({ code, deps = browserDeps }: RoomPageProps) {
   // Remember the room once there is a seat in it, so that the start screen can lead back to it;
   // forget it when it is gone or full, or when this player has left it, since going back would
   // only show that.
-  const seated = state !== null
+  // A guest has no seat: there is nothing to come back to.
+  const seated = state !== null && !isGuest(state)
   useEffect(() => {
     if (problem === 'you-left') clearLastRoom()
     else if (seated && world === undefined) setLastRoom(code)

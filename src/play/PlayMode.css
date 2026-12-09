@@ -193,3 +193,9 @@ html[data-play-mode] body {
     align-items: stretch;
   }
 }
+
+/* The guests of a room stay in view, under the players and as small (#97). */
+.game[data-play-mode] .guests {
+  flex: 1 0 100%;
+  order: 4;
+}
