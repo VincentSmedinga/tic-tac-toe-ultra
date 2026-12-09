@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COUNTRIES, COUNTRY_CODES } from './countries.ts'
 import type { CountryCode } from './countries.ts'
-import { EASY_BELOW_KM2, HARD_ABOVE_KM2, levelOf, neighboursOf } from './country.ts'
+import { EUROPE_LEVELS, levelOf, neighboursOf } from './country.ts'
 import type { Country } from './country.ts'
 
 const byCode = new Map<CountryCode, Country>(COUNTRIES.map((country) => [country.code, country]))
@@ -58,7 +58,7 @@ describe('the countries of the world (made by scripts/world-map.ts)', () => {
   })
 
   it('have a level from their land: 16 easy, 16 medium and 15 hard', () => {
-    for (const c of COUNTRIES) expect(c.level, c.code).toBe(levelOf(c.km2))
+    for (const c of COUNTRIES) expect(c.level, c.code).toBe(levelOf(c.km2, EUROPE_LEVELS))
     const count = (level: string) => COUNTRIES.filter((c) => c.level === level).length
     expect([count('easy'), count('medium'), count('hard')]).toEqual([16, 16, 15])
   })
@@ -79,13 +79,12 @@ describe('the countries of the world (made by scripts/world-map.ts)', () => {
   })
 })
 
-describe('levelOf', () => {
+describe('levelOf in Europe', () => {
   it('is easy under 55,000 km², medium up to 250,000 km² and hard above', () => {
-    expect(EASY_BELOW_KM2).toBe(55_000)
-    expect(HARD_ABOVE_KM2).toBe(250_000)
-    expect(levelOf(54_999)).toBe('easy')
-    expect(levelOf(55_000)).toBe('medium')
-    expect(levelOf(250_000)).toBe('medium')
-    expect(levelOf(250_001)).toBe('hard')
+    expect(EUROPE_LEVELS).toEqual({ easyBelow: 55_000, hardAbove: 250_000 })
+    expect(levelOf(54_999, EUROPE_LEVELS)).toBe('easy')
+    expect(levelOf(55_000, EUROPE_LEVELS)).toBe('medium')
+    expect(levelOf(250_000, EUROPE_LEVELS)).toBe('medium')
+    expect(levelOf(250_001, EUROPE_LEVELS)).toBe('hard')
   })
 })

@@ -1,16 +1,16 @@
 /**
- * The map of the world mode: `node scripts/world-map.ts` (or `pnpm world-map`) writes
- * `shared/world/countries.ts` (the 47 countries, their land, level and neighbours) and
- * `shared/world/map.topo.json` (their land and sea and the land outside the world, to draw).
+ * The maps of the world mode: `node scripts/world-map.ts` (or `pnpm world-map`) writes, for each
+ * map (Europe and Asia), its countries' module in `shared/world/` (the countries, their land, level
+ * and neighbours) and its map to draw (their land and sea and the land outside the map).
  *
  * It downloads one pinned release of Natural Earth (public domain) into `node_modules/.cache/`,
- * checks it, and builds everything from it in about five seconds; the same input gives the same
- * files. The decisions behind it are in docs/plan.md, World; how it works, and the rules the tests
- * check, in docs/architecture/world.md.
+ * checks it, and builds everything from it in a few seconds; the same input gives the same files.
+ * Each map is one `MapConfig`; the method is the same for every map. The decisions behind it are in
+ * docs/plan.md, World; how it works, and the rules the tests check, in docs/architecture/world.md.
  *
  * 1. The countries of Natural Earth's Dutch point-of-view file, with the small ones merged into
- *    their neighbour (`MERGED`), Russia cut at 60° E, and everything else in the frame as the land
- *    outside the world (`OUT`). Projected to Lambert azimuthal equal-area, so areas are true.
+ *    their neighbour (`merged`), far islands left out, and everything else in the frame as the land
+ *    outside the map (`OUT`). Projected to Lambert azimuthal equal-area, so areas are true.
  * 2. The sea: a point every 4 km along every coast (simplified to 2 km), a Voronoi diagram of the
  *    points, and each cell to the owner of its point. So every country takes the sea nearest to it.
  * 3. The neighbours: two countries whose land plus sea share an edge (a point doesn't count), from
@@ -21,57 +21,169 @@ import { Delaunay } from 'd3-delaunay'
 import mapshaper from 'mapshaper'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { brotliCompressSync } from 'node:zlib'
 import prettier from 'prettier'
 import { neighbors } from 'topojson-client'
 import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from 'geojson'
 import type { GeometryCollection, Topology } from 'topojson-specification'
-import { levelOf, OUTSIDE } from '../shared/world/country.ts'
+import { ASIA_LEVELS, EUROPE_LEVELS, levelOf, OUTSIDE } from '../shared/world/country.ts'
+import type { Levels } from '../shared/world/country.ts'
+import type { MapId } from '../shared/world/maps.ts'
 
-/** Natural Earth 1:10m admin 0, the Dutch point of view, of release v5.1.2 (2022-05-13). */
+/** Natural Earth 1:10m admin 0, of release v5.1.2 (2022-05-13), each file pinned by its SHA-256. */
 const NATURAL_EARTH = {
   release: 'v5.1.2',
   commit: 'f1890d9f152c896d250a77557a5751a93d494776',
-  file: 'geojson/ne_10m_admin_0_countries_nld.geojson',
-  sha256: '9a8327cdff482625ffdb17b982203e23f90ef97a4265becc3c98dc66c145539f',
+  /** The Dutch point of view: the one every map is made from. */
+  dutch: {
+    file: 'geojson/ne_10m_admin_0_countries_nld.geojson',
+    sha256: '9a8327cdff482625ffdb17b982203e23f90ef97a4265becc3c98dc66c145539f',
+  },
+  /** The default (de facto) view: only for the Golan Heights, which the Dutch file leaves out. */
+  default: {
+    file: 'geojson/ne_10m_admin_0_countries.geojson',
+    sha256: '239eec57ac17f100a11e2536cffc56752c318b50ae765b0918ff7aab4ce8f255',
+  },
+} as const
+
+type SourceFile = (typeof NATURAL_EARTH)['dutch' | 'default']
+/** [west, south, east, north] in degrees, or in metres once projected. */
+type Box = readonly [number, number, number, number]
+
+/** Everything that makes one map; the method (the sea, the neighbours, the detail) is shared. */
+interface MapConfig {
+  readonly id: MapId
+  /** Its countries, by ISO 3166 alpha-3, after `renamed`. */
+  readonly countries: readonly string[]
+  /** Natural Earth's code where it isn't the ISO code. */
+  readonly renamed: Readonly<Record<string, string>>
+  /** What Natural Earth draws on its own and the map counts as part of a neighbour. */
+  readonly merged: Readonly<Record<string, string>>
+  /** What Natural Earth draws on its own and the map leaves out altogether, drawn as sea. */
+  readonly leftOut: readonly string[]
+  /** Islands of a country left out, drawn as sea: its polygons that lie wholly inside the box. */
+  readonly islandsLeftOut: readonly { readonly code: string; readonly box: Box }[]
+  /** A country split at a meridian: the part west of `east` is in the map, the rest outside. */
+  readonly split?: { readonly code: string; readonly east: number }
+  /** The Golan Heights, cut from the default file, go to this country. */
+  readonly golan?: string
+  /** Snap the countries' vertices together on import (in degrees), so the Golan shares its edges. */
+  readonly snap?: number
+  /** The countries' land is clipped to this, and what falls off is left out (the Azores). */
+  readonly clip?: Box
+  /** The land outside the map is clipped to this before it is projected. */
+  readonly outside: Box
+  /** The centre of the Lambert azimuthal equal-area projection: [longitude, latitude]. */
+  readonly centre: readonly [number, number]
+  readonly levels: Levels
+  /** The countries' module, in `shared/world/`, and the names it exports. */
+  readonly module: {
+    readonly file: string
+    readonly codes: string
+    readonly type: string
+    readonly countries: string
+    readonly codesDoc: string
+    readonly countriesDoc: string
+  }
+  /** The map to draw, in `shared/world/`. */
+  readonly map: string
 }
 
-/** The 47 countries, by ISO 3166 alpha-3 (Natural Earth's `ADM0_A3`, which has `KOS` for Kosovo). */
+/** Europe and North Africa: 47 countries from Iceland to Turkey and from Morocco to the Urals. */
 // prettier-ignore
-export const WORLD = [
-  'ALB', 'AUT', 'BEL', 'BGR', 'BIH', 'BLR', 'CHE', 'CYP', 'CZE', 'DEU', 'DNK', 'DZA',
-  'EGY', 'ESP', 'EST', 'FIN', 'FRA', 'GBR', 'GRC', 'HRV', 'HUN', 'IRL', 'ISL', 'ITA',
-  'KOS', 'LBY', 'LTU', 'LUX', 'LVA', 'MAR', 'MDA', 'MKD', 'MLT', 'MNE', 'NLD', 'NOR',
-  'POL', 'PRT', 'ROU', 'RUS', 'SRB', 'SVK', 'SVN', 'SWE', 'TUN', 'TUR', 'UKR',
-] as const
-
-/** What Natural Earth draws on its own and the world counts as part of a neighbour. */
-const MERGED: Readonly<Record<string, (typeof WORLD)[number]>> = {
-  VAT: 'ITA', // Vatican City
-  SMR: 'ITA', // San Marino
-  MCO: 'FRA', // Monaco
-  LIE: 'CHE', // Liechtenstein
-  AND: 'ESP', // Andorra
-  GIB: 'ESP', // Gibraltar
-  JEY: 'GBR', // Jersey
-  GGY: 'GBR', // Guernsey
-  IMN: 'GBR', // Isle of Man
-  ALD: 'FIN', // Åland
-  FRO: 'DNK', // the Faroes
-  CYN: 'CYP', // Northern Cyprus
-  CNM: 'CYP', // the UN buffer zone
-  ESB: 'CYP', // Dhekelia, a British base
-  WSB: 'CYP', // Akrotiri, a British base
-  SAH: 'MAR', // Western Sahara
+const EUROPE: MapConfig = {
+  id: 'europe',
+  countries: [
+    'ALB', 'AUT', 'BEL', 'BGR', 'BIH', 'BLR', 'CHE', 'CYP', 'CZE', 'DEU', 'DNK', 'DZA',
+    'EGY', 'ESP', 'EST', 'FIN', 'FRA', 'GBR', 'GRC', 'HRV', 'HUN', 'IRL', 'ISL', 'ITA',
+    'KOS', 'LBY', 'LTU', 'LUX', 'LVA', 'MAR', 'MDA', 'MKD', 'MLT', 'MNE', 'NLD', 'NOR',
+    'POL', 'PRT', 'ROU', 'RUS', 'SRB', 'SVK', 'SVN', 'SWE', 'TUN', 'TUR', 'UKR',
+  ],
+  // Kosovo has no ISO code and keeps Natural Earth's `KOS`.
+  renamed: {},
+  merged: {
+    VAT: 'ITA', // Vatican City
+    SMR: 'ITA', // San Marino
+    MCO: 'FRA', // Monaco
+    LIE: 'CHE', // Liechtenstein
+    AND: 'ESP', // Andorra
+    GIB: 'ESP', // Gibraltar
+    JEY: 'GBR', // Jersey
+    GGY: 'GBR', // Guernsey
+    IMN: 'GBR', // Isle of Man
+    ALD: 'FIN', // Åland
+    FRO: 'DNK', // the Faroes
+    CYN: 'CYP', // Northern Cyprus
+    CNM: 'CYP', // the UN buffer zone
+    ESB: 'CYP', // Dhekelia, a British base
+    WSB: 'CYP', // Akrotiri, a British base
+    SAH: 'MAR', // Western Sahara
+  },
+  leftOut: [],
+  islandsLeftOut: [],
+  split: { code: 'RUS', east: 60 },
+  // From 25° W (without the Azores) to 60° E (Russia cut there).
+  clip: [-25, 15, 60, 85],
+  outside: [-40, 15, 80, 85],
+  centre: [10, 52],
+  levels: EUROPE_LEVELS,
+  module: {
+    file: 'countries.ts',
+    codes: 'COUNTRY_CODES',
+    type: 'CountryCode',
+    countries: 'COUNTRIES',
+    codesDoc: 'The countries of the world, by ISO 3166 alpha-3 code (and `KOS` for Kosovo).',
+    countriesDoc:
+      'The 47 countries, their land in km², their level and their neighbours over land and over sea.',
+  },
+  map: 'map.topo.json',
 }
 
-/** The world's edges in degrees: from 25° W (without the Azores) to 60° E (Russia cut there). */
-const WEST = -25
-const EAST = 60
-
-/** Lambert azimuthal equal-area centred on 10° E 52° N, as Europe's EPSG:3035, in metres. */
-const PROJECTION = '+proj=laea +lat_0=52 +lon_0=10 +x_0=0 +y_0=0 +ellps=GRS80 +units=m'
+/** Asia: 48 countries from Turkey and the Caucasus to Japan and Timor-Leste, without Russia. */
+// prettier-ignore
+const ASIA: MapConfig = {
+  id: 'asia',
+  countries: [
+    'AFG', 'ARE', 'ARM', 'AZE', 'BGD', 'BHR', 'BRN', 'BTN', 'CHN', 'CYP', 'GEO', 'IDN',
+    'IND', 'IRN', 'IRQ', 'ISR', 'JOR', 'JPN', 'KAZ', 'KGZ', 'KHM', 'KOR', 'KWT', 'LAO',
+    'LBN', 'LKA', 'MMR', 'MNG', 'MYS', 'NPL', 'OMN', 'PAK', 'PHL', 'PRK', 'PSE', 'QAT',
+    'SAU', 'SGP', 'SYR', 'THA', 'TJK', 'TKM', 'TLS', 'TUR', 'TWN', 'UZB', 'VNM', 'YEM',
+  ],
+  renamed: { PSX: 'PSE' }, // Palestine
+  merged: {
+    HKG: 'CHN', // Hong Kong
+    MAC: 'CHN', // Macau
+    CYN: 'CYP', // Northern Cyprus
+    CNM: 'CYP', // the UN buffer zone
+    ESB: 'CYP', // Dhekelia, a British base
+    WSB: 'CYP', // Akrotiri, a British base
+  },
+  leftOut: [
+    'MDV', // the Maldives
+    'IOT', // Chagos
+    'IOA', // Christmas Island and the Cocos Islands
+    'PGA', // the Spratly Islands
+    'SCR', // Scarborough Reef
+  ],
+  // Japan's Ogasawara and Volcano Islands and Minamitorishima, far out in the Pacific.
+  islandsLeftOut: [{ code: 'JPN', box: [132, 0, 180, 30] }],
+  golan: 'SYR',
+  snap: 0.0001,
+  outside: [0, -30, 175, 70],
+  centre: [86, 30],
+  levels: ASIA_LEVELS,
+  module: {
+    file: 'asia-countries.ts',
+    codes: 'ASIA_COUNTRY_CODES',
+    type: 'AsiaCountryCode',
+    countries: 'ASIA_COUNTRIES',
+    codesDoc: 'The countries of Asia, by ISO 3166 alpha-3 code.',
+    countriesDoc:
+      'The 48 countries of Asia, their land in km², their level and their neighbours over land and over sea.',
+  },
+  map: 'asia-map.topo.json',
+}
 
 /** Sea around the land, in metres, on every side of the frame. */
 const MARGIN = 150_000
@@ -89,16 +201,18 @@ const MAP_QUANTIZATION = 20_000
 const ROOT = join(import.meta.dirname, '..')
 const OUT_DIR = join(ROOT, 'shared/world')
 
-type Owner = (typeof WORLD)[number] | typeof OUTSIDE
+/** A country's code, or `OUT` for the land outside the map. */
+type Owner = string
 type Shape = Polygon | MultiPolygon
 type Collection = FeatureCollection<Shape, { code: Owner }>
+type Source = FeatureCollection<Shape, { ADM0_A3: string }>
 
-/** The source file, from the cache or downloaded, after checking it is exactly the pinned one. */
-async function naturalEarth(): Promise<FeatureCollection<Shape, { ADM0_A3: string }>> {
-  const cache = join(ROOT, 'node_modules/.cache/world-map', `${NATURAL_EARTH.commit}.geojson`)
+/** A file of Natural Earth, from the cache or downloaded, after checking it is the pinned one. */
+async function naturalEarth({ file, sha256 }: SourceFile): Promise<Source> {
+  const cache = join(ROOT, 'node_modules/.cache/world-map', NATURAL_EARTH.commit, basename(file))
   if (!existsSync(cache)) {
-    const url = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${NATURAL_EARTH.commit}/${NATURAL_EARTH.file}`
-    console.log(`Downloading Natural Earth ${NATURAL_EARTH.release}…`)
+    const url = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${NATURAL_EARTH.commit}/${file}`
+    console.log(`Downloading ${basename(file)} of Natural Earth ${NATURAL_EARTH.release}…`)
     const response = await fetch(url)
     if (!response.ok) throw new Error(`${url}: ${response.status}`)
     mkdirSync(dirname(cache), { recursive: true })
@@ -106,12 +220,12 @@ async function naturalEarth(): Promise<FeatureCollection<Shape, { ADM0_A3: strin
   }
   const bytes = readFileSync(cache)
   const hash = createHash('sha256').update(bytes).digest('hex')
-  if (hash !== NATURAL_EARTH.sha256) {
+  if (hash !== sha256) {
     throw new Error(
       `${cache} is not Natural Earth ${NATURAL_EARTH.release}: remove it and run again`,
     )
   }
-  return JSON.parse(bytes.toString('utf8')) as FeatureCollection<Shape, { ADM0_A3: string }>
+  return JSON.parse(bytes.toString('utf8')) as Source
 }
 
 /** Runs mapshaper's commands and gives the one file they write, as JSON. */
@@ -134,42 +248,95 @@ const collection = (features: Feature<Shape, { code: Owner }>[]): Collection => 
 const polygonsOf = (shape: Shape): Position[][][] =>
   shape.type === 'Polygon' ? [shape.coordinates] : shape.coordinates
 
+/** Whether a polygon's outer ring lies wholly inside the box, in degrees. */
+const within = ([outer = []]: Position[][], [w, s, e, n]: Box): boolean =>
+  outer.every(([x = 0, y = 0]) => x >= w && x <= e && y >= s && y <= n)
+
+/**
+ * The Golan Heights, which the Dutch file leaves in no country: Israel of the default file, less
+ * the Dutch file's Israel and the countries around it; slivers under 5 km² along the lines go.
+ */
+async function golanOf(dutch: Source, code: Owner): Promise<Feature<Shape, { code: Owner }>[]> {
+  const around = new Set(['ISR', 'LBN', 'SYR', 'PSX', 'JOR'])
+  const israel = (await naturalEarth(NATURAL_EARTH.default)).features.filter(
+    (f) => f.properties.ADM0_A3 === 'ISR',
+  )
+  // Without attributes, mapshaper writes the dissolved shape as a GeometryCollection.
+  const golan = await run<{ geometries: Shape[] }>(
+    `-i a.json -erase b.json -proj +proj=laea +lat_0=33 +lon_0=36 -explode ` +
+      `-each 'km2=this.area/1e6' -filter 'km2>5' -proj wgs84 -dissolve -o format=geojson g.json`,
+    {
+      'a.json': { type: 'FeatureCollection', features: israel },
+      'b.json': {
+        type: 'FeatureCollection',
+        features: dutch.features.filter((f) => around.has(f.properties.ADM0_A3)),
+      },
+    },
+    'g.json',
+  )
+  if (golan.geometries.length === 0) throw new Error('no Golan Heights in the default file')
+  return golan.geometries.map((geometry) => ({ type: 'Feature', geometry, properties: { code } }))
+}
+
 /** The land of every owner in the frame, projected, and the frame [west, south, east, north]. */
-async function landOf(): Promise<{ land: Collection; frame: number[] }> {
-  const world = new Set<string>(WORLD)
-  const source = await naturalEarth()
-  const features = source.features.map((feature) => {
+async function landOf(config: MapConfig): Promise<{ land: Collection; frame: number[] }> {
+  const world = new Set<string>(config.countries)
+  const leftOut = new Set<string>(config.leftOut)
+  const source = await naturalEarth(NATURAL_EARTH.dutch)
+  const features: Feature<Shape, { code: Owner }>[] = []
+  for (const feature of source.features) {
     const a3 = feature.properties.ADM0_A3
-    const code: Owner = world.has(a3) ? (a3 as Owner) : (MERGED[a3] ?? OUTSIDE)
-    return { ...feature, properties: { code } }
-  })
-  // Russia west of EAST is in the world, the rest of it is outside.
-  const russia = { 'ru.json': collection(features.filter((f) => f.properties.code === 'RUS')) }
-  const rest = features.filter((f) => f.properties.code !== 'RUS')
-  const west = await run<Collection>(
-    `-i ru.json -clip bbox=-40,17,${EAST},84 -o w.json`,
-    russia,
-    'w.json',
-  )
-  const east = await run<Collection>(
-    `-i ru.json -clip bbox=${EAST},17,180,84 -o e.json`,
-    russia,
-    'e.json',
-  )
-  const all = collection([
-    ...rest,
-    ...west.features,
-    ...east.features.map((f) => ({ ...f, properties: { code: OUTSIDE } as const })),
-  ])
-  const dissolve = `-proj ${PROJECTION} -dissolve code copy-fields=code`
+    if (leftOut.has(a3)) continue
+    const iso = config.renamed[a3] ?? a3
+    const code: Owner = world.has(iso) ? iso : (config.merged[a3] ?? OUTSIDE)
+    const islands = config.islandsLeftOut.filter((rule) => rule.code === code)
+    if (islands.length === 0) {
+      features.push({ ...feature, properties: { code } })
+      continue
+    }
+    const kept = polygonsOf(feature.geometry).filter((p) => !islands.some((r) => within(p, r.box)))
+    features.push({
+      ...feature,
+      geometry: { type: 'MultiPolygon', coordinates: kept },
+      properties: { code },
+    })
+  }
+  let all = collection(features)
+  // A country split at a meridian: west of it in the map, the rest outside.
+  if (config.split) {
+    const { code: split, east: cut } = config.split
+    const input = { 'ru.json': collection(features.filter((f) => f.properties.code === split)) }
+    const rest = features.filter((f) => f.properties.code !== split)
+    const west = await run<Collection>(
+      `-i ru.json -clip bbox=-40,17,${cut},84 -o w.json`,
+      input,
+      'w.json',
+    )
+    const east = await run<Collection>(
+      `-i ru.json -clip bbox=${cut},17,180,84 -o e.json`,
+      input,
+      'e.json',
+    )
+    all = collection([
+      ...rest,
+      ...west.features,
+      ...east.features.map((f) => ({ ...f, properties: { code: OUTSIDE } })),
+    ])
+  }
+  if (config.golan) all.features.push(...(await golanOf(source, config.golan)))
+  const [lon, lat] = config.centre
+  const projection = `+proj=laea +lat_0=${lat} +lon_0=${lon} +x_0=0 +y_0=0 +ellps=GRS80 +units=m`
+  const dissolve = `-proj ${projection} -dissolve code copy-fields=code`
   const outside = await run<Collection>(
-    `-i all.json -filter "code==='${OUTSIDE}'" -clip bbox=-40,15,80,85 ${dissolve} -o o.json`,
+    `-i all.json -filter "code==='${OUTSIDE}'" -clip bbox=${config.outside.join(',')} ${dissolve} -o o.json`,
     { 'all.json': all },
     'o.json',
   )
-  // The countries' land west of WEST (the Azores) is left out, not drawn as outside.
+  // The countries' land outside `clip` (the Azores) is left out, not drawn as outside.
+  const snap = config.snap ? ` snap snap-interval=${config.snap}` : ''
+  const clip = config.clip ? ` -clip bbox=${config.clip.join(',')}` : ''
   const inside = await run<Collection>(
-    `-i all.json -filter "code!=='${OUTSIDE}'" -clip bbox=${WEST},15,${EAST},85 ${dissolve} -o i.json`,
+    `-i all.json${snap} -filter "code!=='${OUTSIDE}'"${clip} ${dissolve} -o i.json`,
     { 'all.json': all },
     'i.json',
   )
@@ -314,6 +481,7 @@ function areasOf(land: Collection): Map<Owner, number> {
 
 /** The countries' module, formatted as the repository's Prettier does. */
 async function countriesModule(
+  config: MapConfig,
   land: Collection,
   territories: Collection,
 ): Promise<{ source: string; borders: number }> {
@@ -322,27 +490,30 @@ async function countriesModule(
   const areas = areasOf(land)
   const sorted = (codes: Iterable<Owner>) => [...codes].filter((c) => c !== OUTSIDE).sort()
   let borders = 0
-  const rows = [...WORLD].sort().map((code) => {
+  const rows = [...config.countries].sort().map((code) => {
     const km2 = Math.round(areas.get(code) ?? 0)
+    if (km2 === 0) throw new Error(`${code} has no land in the ${config.id} map`)
     const land = sorted(landBorders.get(code) ?? [])
     const sea = sorted(allBorders.get(code) ?? []).filter((c) => !land.includes(c))
     borders += land.length + sea.length
-    return { code, km2, level: levelOf(km2), land, sea }
+    return { code, km2, level: levelOf(km2, config.levels), land, sea }
   })
+  const { file, codes, type, countries, codesDoc, countriesDoc } = config.module
+  const country = type === 'CountryCode' ? 'Country' : `Country<${type}>`
   const source = `// Made by \`pnpm world-map\` (scripts/world-map.ts) from Natural Earth ${NATURAL_EARTH.release}: don't change it by hand.
 import type { Country } from './country.ts'
 
-/** The countries of the world, by ISO 3166 alpha-3 code (and \`KOS\` for Kosovo). */
-export const COUNTRY_CODES = ${JSON.stringify(rows.map((r) => r.code))} as const
+/** ${codesDoc} */
+export const ${codes} = ${JSON.stringify(rows.map((r) => r.code))} as const
 
-export type CountryCode = (typeof COUNTRY_CODES)[number]
+export type ${type} = (typeof ${codes})[number]
 
-/** The 47 countries, their land in km², their level and their neighbours over land and over sea. */
-export const COUNTRIES: readonly Country[] = ${JSON.stringify(rows)}
+/** ${countriesDoc} */
+export const ${countries}: readonly ${country}[] = ${JSON.stringify(rows)}
 `
-  const config = await prettier.resolveConfig(join(OUT_DIR, 'countries.ts'))
+  const prettierConfig = await prettier.resolveConfig(join(OUT_DIR, file))
   return {
-    source: await prettier.format(source, { ...config, filepath: join(OUT_DIR, 'countries.ts') }),
+    source: await prettier.format(source, { ...prettierConfig, filepath: join(OUT_DIR, file) }),
     borders: borders / 2,
   }
 }
@@ -370,21 +541,26 @@ async function mapOf(land: Collection, claims: Collection): Promise<string> {
   return `${JSON.stringify(topology)}\n`
 }
 
-const { land, frame } = await landOf()
-const claims = await claimsOf(land, frame)
-const territories = await run<Collection>(
-  `-i claims.json land.json combine-files -erase land target=claims + name=sea ` +
-    `-merge-layers target=sea,land force name=all -dissolve2 code copy-fields=code target=all ` +
-    `-o target=all format=geojson all.json`,
-  { 'claims.json': claims, 'land.json': land },
-  'all.json',
-)
-const countries = await countriesModule(land, territories)
-writeFileSync(join(OUT_DIR, 'countries.ts'), countries.source)
-const map = await mapOf(land, claims)
-writeFileSync(join(OUT_DIR, 'map.topo.json'), map)
 const kB = (bytes: number) => `${Math.round(bytes / 1024)} kB`
-console.log(
-  `${WORLD.length} countries, ${countries.borders} borders; map ${kB(Buffer.byteLength(map))}, ` +
-    `${kB(brotliCompressSync(map).length)} with brotli`,
-)
+
+for (const config of [EUROPE, ASIA]) {
+  const { land, frame } = await landOf(config)
+  const claims = await claimsOf(land, frame)
+  const territories = await run<Collection>(
+    `-i claims.json land.json combine-files -erase land target=claims + name=sea ` +
+      `-merge-layers target=sea,land force name=all -dissolve2 code copy-fields=code target=all ` +
+      `-o target=all format=geojson all.json`,
+    { 'claims.json': claims, 'land.json': land },
+    'all.json',
+  )
+  const countries = await countriesModule(config, land, territories)
+  writeFileSync(join(OUT_DIR, config.module.file), countries.source)
+  const map = await mapOf(land, claims)
+  writeFileSync(join(OUT_DIR, config.map), map)
+  const [w = 0, s = 0, e = 0, n = 0] = frame
+  console.log(
+    `${config.id}: ${config.countries.length} countries, ${countries.borders} borders; ` +
+      `frame ${Math.round((e - w) / 1000)} × ${Math.round((n - s) / 1000)} km; ` +
+      `map ${kB(Buffer.byteLength(map))}, ${kB(brotliCompressSync(map).length)} with brotli`,
+  )
+}
