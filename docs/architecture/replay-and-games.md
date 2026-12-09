@@ -19,6 +19,21 @@ The decisions are in [docs/plan.md](../plan.md), Decisions (games can be watched
 - "Speel opnieuw" makes a new room, since every game is still the classic one; once the field and shapes can be chosen it should start a room with the same config.
 - A link to a game that doesn't exist, or can't be read, says so.
 
+## Worlds in Spellen
+
+- `Worlds` (`src/games/Worlds.tsx`) is the part "Werelden" of Spellen, above the played games; it is there only when `GET /api/worlds` lists a world for this browser, and a failure of that call shows nothing and leaves the games as they are.
+- A card per world: the worlds that are going first, then the ones that ended, each in the server's order (changed last first).
+- A world played alone is called by where you began ("Vanuit Nederland"), a shared one by the others ("Met Sanne en Ties") with "Jij vanuit Nederland" under it.
+- A world that is going says your countries and the field ("12 van 47 landen · 7 × 7, vijf op een rij"), your lives (`Hearts`) and "Verder spelen".
+- A world that ended says "Gewonnen!" when you hold every country and "Voorbij" otherwise, also for the others of a shared world somebody won, with your countries, the day it ended and "Bekijk".
+- The whole card is one link to `/wereld/<id>` and its words are its name; "Verder spelen" and "Bekijk" only look like buttons.
+- The small map (`WorldMini`) is `aria-hidden`, has nothing to press, and paints with `paint.ts` and the classes of the world screen, so it has the same colours in every look.
+- The map's file is fetched (`loadWorldMap`) only when there is a world; until it is there, or when it doesn't come, a card shows its words next to an empty frame.
+- On a screen of 64rem or wider two cards sit side by side and the part is wider than the page's column; not in the playful look, where the page is one card.
+- The page of a battle of a world (`worldId` in the `StoredGame`) calls the bot by its country in the list of players ("Frankrijk · Moeilijk · Wildebras"), the replay and the summary (`keptNames`), and links to the world with "Naar de wereld".
+- Stories: "Werelden", "Twee werelden op een telefoon" and "Zonder werelden" in `GamesPage.stories.tsx`, "Potje van een wereld" in `GamePage.stories.tsx`; their worlds are made with the rules and the server's `summaryOf` (`worlds-fixture.ts`).
+- Checked by `GamesPage.test.tsx` and `GamePage.test.tsx` in Dutch, English and Frisian, and by `e2e/world.spec.ts`.
+
 ## Ranks and the summary
 
 Read this before changing how a game is judged or shown; the rules and the reasons are in [docs/plan.md](../plan.md), Decisions (the moves of a finished game are ranked), and the engine part is in [game-engine.md](game-engine.md).

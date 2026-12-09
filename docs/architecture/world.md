@@ -104,6 +104,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - `canGoBack` of `route.ts` is true once the page has been moved around in with `navigate`; ✕ of the map then goes back, and otherwise to Spellen.
 - Somebody who is no player of the world (no `you`) sees the map and the cards without "Val … aan", since the rules answer `out` for them; `setLastWorld` is only called for a player.
 - The browser remembers the world played last (`getLastWorld` in `identity.ts`) and whether "Tegen een bot" is for one game or a world (`getBotMode`).
+- Spellen lists every world of the browser with a small map (`WorldMini.tsx`, painted by `paint.ts` as `WorldMapView` is), see [replay-and-games.md](replay-and-games.md), Worlds in Spellen.
 
 ### A battle
 

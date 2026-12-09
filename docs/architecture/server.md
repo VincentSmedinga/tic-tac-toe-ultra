@@ -102,6 +102,11 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - A battle of a world is stored with its `world_id` next to it (`archive-store.ts`), as a room's `room_id` is, never inside the stored game.
 - `GET /api/games` leaves the battles of a world out: they are shown in their world; the statistics count them like every game with bots (`archive-store.test.ts`).
 - The bot of a world's battle is a stored player with `ai` and its `country` (the code); games from before have none and read as before.
+- `GET /api/games/:id` says the `worldId` of a battle, read from the `world_id` column, so the page of the game can link to its world.
+- The archive also holds a summary per world (`worlds`: the newest `WorldSummary` and when it changed) and who plays in it (`world_players`: the hashed token, the world and the player's id).
+- A world hands its summary over when it is made and whenever the summary changed; it waits in the world's storage (`SummaryQueue` in `archive-queue.ts`, only the newest one) until the archive confirms it, and the world's alarm tries again.
+- `saveWorld` ignores a summary older than the one it has, so a late retry never puts a world back (`archive-store.test.ts`).
+- A world made before the archive kept summaries is listed from its next change on; nothing fills them in.
 
 ## Worlds
 
@@ -116,6 +121,8 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 
 - `POST /api/worlds` with a token and `{ field, country, shape }`: makes a world for one player and answers `{ id }`.
 - A field of 36 cells or fewer, a field the engine doesn't play, an unknown country or shape is `bad-world`; no token is `no-token`.
+- `GET /api/worlds` with a token: the worlds this browser plays in (`worldListSchema`), from the archive, the one changed last first, at most 100 (`MAX_WORLDS`); `private, no-store`, and `no-token` (401) without a token.
+- A listed world is its summary (`worldSummarySchema`: the field, the players with their lives and number of countries, who holds each country, `going`, `won` or `over`, and when it began and ended), with which player you are (`you`) and when it changed; never a token.
 - `GET /api/worlds/:id/ws`: the WebSocket of the world, see Together; from this site only, as a room's.
 - `GET /api/worlds/:id`: the world (`worldViewSchema`) for anyone with the id, never a token; with a token it also says which player you are (`you`) and is then `private, no-store`.
 - An unknown id, or something that is no id, is `no-world` (404).
