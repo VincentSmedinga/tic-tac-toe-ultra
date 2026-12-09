@@ -76,6 +76,7 @@ export const Fight: Story = {
       onAnswer={() => undefined}
       onBack={() => undefined}
       onAgain={() => undefined}
+      onStale={() => undefined}
     />
   ),
 }

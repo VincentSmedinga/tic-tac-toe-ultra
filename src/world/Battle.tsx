@@ -36,6 +36,8 @@ interface BattleProps {
   onBack: () => void
   /** A new attack on the same country, after a draw. */
   onAgain: (country: string) => void
+  /** The world refused the hand-in, so the map the page holds may be out of date: load it again. */
+  onStale: () => void
 }
 
 export type Saved =
@@ -58,6 +60,7 @@ export function Battle({
   onAnswer,
   onBack,
   onAgain,
+  onStale,
 }: BattleProps) {
   const t = useText()
   const [saved, setSaved] = useState<Saved | null>(null)
@@ -113,7 +116,12 @@ export function Battle({
         onRetry={() => {
           if (game.current) void send(game.current)
         }}
-        onBack={onBack}
+        onBack={() => {
+          // A refusal says the world is not as the page thinks it is (the first hand-in may have
+          // arrived with only its answer lost), so the map is asked for again.
+          if (saved?.kind === 'failed' && saved.error !== 'network') onStale()
+          onBack()
+        }}
         onAgain={onAgain}
         onReplay={replay}
       />

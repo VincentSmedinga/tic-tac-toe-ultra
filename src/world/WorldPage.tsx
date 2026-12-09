@@ -145,6 +145,7 @@ export function WorldPage({
           if (endedAt !== null) setLooking(true)
         }}
         onAgain={attack}
+        onStale={reload}
       />
     )
   }

@@ -35,7 +35,10 @@ export function WorldEnd({ view, onLook, onReplay }: WorldEndProps) {
   const days = worldDays(worldOf(view), view.endedAt ?? 0)
   const all = WORLD_MAP.length
   let text: string
-  if (won) {
+  if (view.you === undefined) {
+    // Somebody who looks at a world that isn't theirs: nothing of it is theirs to say.
+    text = t('world.error.over')
+  } else if (won) {
     text = days === 0 ? t('world.end.wonToday', { all }) : t('world.end.won', { all, count: days })
   } else {
     text = t('world.end.over', { country: taker })

@@ -55,6 +55,22 @@ const SPREAD: Cells = [
 ]
 const BOT_WINNING: Cells = [...BOT_LOSING, [7, 5]]
 
+/**
+ * A field on which every cell can be filled without seven in a row, in the pattern of the pairs of
+ * columns: 25 cells for you, 24 for the bot.
+ */
+const DRAW = (() => {
+  const mine: [number, number][] = []
+  const theirs: [number, number][] = []
+  for (let y = 1; y <= 7; y += 1) {
+    for (let x = 1; x <= 7; x += 1) {
+      const owner = (Math.floor((x - 1) / 2) + (y - 1)) % 2
+      ;(owner === 0 ? mine : theirs).push([y, x])
+    }
+  }
+  return { mine, theirs }
+})()
+
 const cell = (y: number, x: number) =>
   screen.getByRole('button', {
     name: new RegExp(`^(Rij|Row|Rige) ${y.toString()}, (kolom|column) ${x.toString()}:`),
@@ -89,6 +105,13 @@ async function opened(fake: FakeWorld, think: Thinker = bot()) {
 function going(own: readonly string[] = ['NLD'], extra: Parameters<typeof worldWith>[1] = {}) {
   return fakeWorld({ world: worldWith(own, extra), token: getToken() })
 }
+
+/** A world on which a game can only end in a draw. */
+const drawing = () =>
+  fakeWorld({
+    world: worldWith(['NLD'], { field: { width: 7, height: 7, winLength: 7 } }),
+    token: getToken(),
+  })
 
 const land = (code: string) => {
   const found = document.querySelector(`path.world-land[data-code="${code}"]`)
@@ -233,20 +256,8 @@ describe('a battle', () => {
   })
 
   it('changes nothing in a draw, and attacks the same country again with Nog een keer', async () => {
-    // A field on which every cell can be filled without seven in a row, in the pattern of the
-    // pairs of columns: 25 cells for you, 24 for the bot.
-    const mine: [number, number][] = []
-    const theirs: [number, number][] = []
-    for (let y = 1; y <= 7; y += 1) {
-      for (let x = 1; x <= 7; x += 1) {
-        const owner = (Math.floor((x - 1) / 2) + (y - 1)) % 2
-        ;(owner === 0 ? mine : theirs).push([y, x])
-      }
-    }
-    const fake = fakeWorld({
-      world: worldWith(['NLD'], { field: { width: 7, height: 7, winLength: 7 } }),
-      token: getToken(),
-    })
+    const { mine, theirs } = DRAW
+    const fake = drawing()
     const { user } = await opened(fake, bot(theirs))
     await attack(user, 'BEL', 'België')
     await screen.findByRole('heading', { name: 'Aanval op België' })
@@ -282,6 +293,38 @@ describe('a battle', () => {
     await user.click(button('Probeer opnieuw'))
     expect(await screen.findByRole('heading', { name: 'België is van jou!' })).toBeVisible()
     expect(fake.calls.filter((call) => call === 'handIn')).toHaveLength(2)
+  })
+
+  it('loads the map again when the world refuses the hand-in, which may have arrived before', async () => {
+    const fake = going()
+    // The first hand-in reaches the world, but its answer is lost; the second is then refused.
+    const real = fake.api.handIn
+    let lost = false
+    const api: FakeWorld['api'] = {
+      ...fake.api,
+      handIn: async (...given) => {
+        const answer = await real(...given)
+        if (lost) return answer
+        lost = true
+        return { ok: false, error: 'network' }
+      },
+    }
+    const { user } = await opened({ ...fake, api }, bot(BOT_LOSING))
+    await attack(user, 'BEL', 'België')
+    await screen.findByRole('heading', { name: 'Aanval op België' })
+    await playOut(user, WIN)
+    await screen.findByRole('button', { name: 'Probeer opnieuw' })
+    await user.click(button('Probeer opnieuw'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'De wereld liet deze aanval niet toe. Op de kaart zie je wat er veranderd is.',
+    )
+    const loads = fake.calls.filter((call) => call === 'getWorld').length
+
+    await user.click(button('Terug naar de kaart'))
+    await waitFor(() => {
+      expect(screen.getByText('2 van 47 landen')).toBeVisible()
+    })
+    expect(fake.calls.filter((call) => call === 'getWorld')).toHaveLength(loads + 1)
   })
 
   it('hands in nothing when you stop halfway, so the world is as it was', async () => {
@@ -384,6 +427,22 @@ describe('the end of a world', () => {
     expect(screen.queryByRole('button', { name: /aan$/ })).toBeNull()
   })
 
+  it('says only that it has ended to somebody who is no player of it', async () => {
+    const fake = fakeWorld({ world: worldWith(nearlyAll), token: getToken() })
+    const first = await opened(fake, bot(BOT_LOSING))
+    await attack(first.user, 'MLT', 'Malta')
+    await screen.findByRole('heading', { name: 'Aanval op Malta' })
+    await playOut(first.user, WIN)
+    await screen.findByRole('heading', { name: /^De wereld is van jou!/ })
+    first.unmount()
+
+    window.localStorage.setItem('tic-tac-toe-ultra.token', 'a-token-of-another-browser')
+    render(<WorldPage id={WORLD_ID} api={fake.api} load={load} />)
+    expect(await screen.findByRole('heading', { name: 'Deze wereld is afgelopen.' })).toBeVisible()
+    expect(screen.queryByText(/levens zijn op/)).toBeNull()
+    expect(screen.queryByText(/van jou/)).toBeNull()
+  })
+
   it('leads to a new world, and to Spellen', async () => {
     const fake = fakeWorld({ world: worldWith(nearlyAll), token: getToken() })
     const first = await opened(fake, bot(BOT_LOSING))
@@ -412,6 +471,8 @@ describe.each([
     lost: 'Belgium wins. You lose a life, but no country.',
     over: 'Your lives are gone. Belgium won the last game and takes all your countries.',
     back: 'Back to the map',
+    draw: 'A draw! Nothing changes',
+    again: 'Once more',
   },
   {
     id: 'fy',
@@ -422,59 +483,76 @@ describe.each([
     lost: 'België wint. Do ferliest in libben, mar gjin lân.',
     over: 'Dyn libbens binne op. België wûn it lêste spul en krijt al dyn lannen.',
     back: 'Werom nei de kaart',
+    draw: 'Gelikspul! Der feroaret neat',
+    again: 'Noch ien kear',
   },
-] as const)('a world in $id', ({ id, title, attack: attackName, won, count, lost, over, back }) => {
-  it('has a battle won without Dutch on it', async () => {
-    setLanguage(id)
-    const { user } = await opened(going(), bot(BOT_LOSING))
-    await user.click(land('BEL'))
-    expect(dutchLeaks(id)).toEqual([])
-    await user.click(button(attackName))
-    expect(await screen.findByRole('heading', { name: title })).toBeVisible()
-    expect(dutchLeaks(id)).toEqual([])
-    await playOut(user, WIN)
-    expect(await screen.findByRole('heading', { name: won })).toBeVisible()
-    expect(screen.getByText(count)).toBeVisible()
-    expect(dutchLeaks(id)).toEqual([])
-    await user.click(button(back))
-    expect(dutchLeaks(id)).toEqual([])
-  })
+] as const)(
+  'a world in $id',
+  ({ id, title, attack: attackName, won, count, lost, over, back, draw, again }) => {
+    it('has a battle won without Dutch on it', async () => {
+      setLanguage(id)
+      const { user } = await opened(going(), bot(BOT_LOSING))
+      await user.click(land('BEL'))
+      expect(dutchLeaks(id)).toEqual([])
+      await user.click(button(attackName))
+      expect(await screen.findByRole('heading', { name: title })).toBeVisible()
+      expect(dutchLeaks(id)).toEqual([])
+      await playOut(user, WIN)
+      expect(await screen.findByRole('heading', { name: won })).toBeVisible()
+      expect(screen.getByText(count)).toBeVisible()
+      expect(dutchLeaks(id)).toEqual([])
+      await user.click(button(back))
+      expect(dutchLeaks(id)).toEqual([])
+    })
 
-  it('has a battle lost without Dutch on it', async () => {
-    setLanguage(id)
-    const { user } = await opened(going(), bot(BOT_WINNING))
-    await user.click(land('BEL'))
-    await user.click(button(attackName))
-    await screen.findByRole('heading', { name: title })
-    await playOut(user, SPREAD)
-    expect(await screen.findByRole('heading', { name: lost })).toBeVisible()
-    expect(dutchLeaks(id)).toEqual([])
-  })
+    it('has a battle drawn without Dutch on it', async () => {
+      setLanguage(id)
+      const { user } = await opened(drawing(), bot(DRAW.theirs))
+      await user.click(land('BEL'))
+      await user.click(button(attackName))
+      await screen.findByRole('heading', { name: title })
+      await playOut(user, DRAW.mine)
+      expect(await screen.findByRole('heading', { name: draw })).toBeVisible()
+      expect(button(again)).toBeVisible()
+      expect(dutchLeaks(id)).toEqual([])
+    }, 20_000)
 
-  it('has a world that is over without Dutch on it', async () => {
-    setLanguage(id)
-    const fake = fakeWorld({ world: worldWith(['NLD', 'DEU'], { lives: 1 }), token: getToken() })
-    const { user } = await opened(fake, bot(BOT_WINNING))
-    await user.click(land('BEL'))
-    await user.click(button(attackName))
-    await screen.findByRole('heading', { name: title })
-    await playOut(user, SPREAD)
-    expect(await screen.findByRole('heading', { name: over })).toBeVisible()
-    expect(dutchLeaks(id)).toEqual([])
-  })
+    it('has a battle lost without Dutch on it', async () => {
+      setLanguage(id)
+      const { user } = await opened(going(), bot(BOT_WINNING))
+      await user.click(land('BEL'))
+      await user.click(button(attackName))
+      await screen.findByRole('heading', { name: title })
+      await playOut(user, SPREAD)
+      expect(await screen.findByRole('heading', { name: lost })).toBeVisible()
+      expect(dutchLeaks(id)).toEqual([])
+    })
 
-  it('has a world that is won without Dutch on it', async () => {
-    setLanguage(id)
-    const nearlyAll = EUROPE.map(({ code }) => code).filter((code) => code !== 'MLT')
-    const fake = fakeWorld({ world: worldWith(nearlyAll), token: getToken() })
-    const { user } = await opened(fake, bot(BOT_LOSING))
-    await user.click(land('MLT'))
-    await user.click(screen.getByRole('button', { name: /^(Attack|Fal) / }))
-    await screen.findByRole('heading', { name: /^(Attack on|Oanfal op) / })
-    await playOut(user, WIN)
-    expect(
-      await screen.findByRole('heading', { name: /^(The world is yours|De wrâld is fan dy)/ }),
-    ).toBeVisible()
-    expect(dutchLeaks(id)).toEqual([])
-  })
-})
+    it('has a world that is over without Dutch on it', async () => {
+      setLanguage(id)
+      const fake = fakeWorld({ world: worldWith(['NLD', 'DEU'], { lives: 1 }), token: getToken() })
+      const { user } = await opened(fake, bot(BOT_WINNING))
+      await user.click(land('BEL'))
+      await user.click(button(attackName))
+      await screen.findByRole('heading', { name: title })
+      await playOut(user, SPREAD)
+      expect(await screen.findByRole('heading', { name: over })).toBeVisible()
+      expect(dutchLeaks(id)).toEqual([])
+    })
+
+    it('has a world that is won without Dutch on it', async () => {
+      setLanguage(id)
+      const nearlyAll = EUROPE.map(({ code }) => code).filter((code) => code !== 'MLT')
+      const fake = fakeWorld({ world: worldWith(nearlyAll), token: getToken() })
+      const { user } = await opened(fake, bot(BOT_LOSING))
+      await user.click(land('MLT'))
+      await user.click(screen.getByRole('button', { name: /^(Attack|Fal) / }))
+      await screen.findByRole('heading', { name: /^(Attack on|Oanfal op) / })
+      await playOut(user, WIN)
+      expect(
+        await screen.findByRole('heading', { name: /^(The world is yours|De wrâld is fan dy)/ }),
+      ).toBeVisible()
+      expect(dutchLeaks(id)).toEqual([])
+    })
+  },
+)

@@ -109,11 +109,13 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - The server decides who plays with which shape and who begins (`attack.shapes`, the attacker first); the bot is called by its country with its level and character ("Frankrijk · Moeilijk · Wildebras"), and thinks in the Web Worker with the pause of `/bot`.
 - When the game is over `onEnd` hands the moves in once; the screen says it is saving, and nothing is said to be won or lost before the world has answered (`BattleEnd`).
 - A lost connection keeps the moves in the page and says so with "Probeer opnieuw"; any other refusal is said in words with a way back to the map.
+- After a refusal of the hand-in the way back to the map loads the world again, because the first hand-in may have arrived with only its answer lost (`WorldPage.test.tsx`).
 - What the world answered sets the result: won (the country, how many you have now, which you border now, easiest first), lost (the lives left; no country), a draw ("Nog een keer" asks for a new attack on the same country), or the end of the world.
 - A result is a polite status whose heading takes the focus; in play mode it takes the place of the buttons under the field.
 - "Kijk terug" is the replay of `/bot`.
 - The end of a world (`WorldEnd`) is won (all countries and the days it took) or over (the bot country that won the last battle takes all your countries), with "Nieuwe wereld" (the Wereld choice of "Tegen een bot"), "Naar Spellen", "Kijk terug" after a battle and "Bekijk de kaart".
 - A world that has ended opens on `WorldEnd`; its map has no attack to offer.
+- To somebody who is no player (no `you`) `WorldEnd` says only that the world has ended, never who won or lost (`WorldPage.test.tsx`).
 - Tests: `WorldPage.test.tsx` plays whole battles against the real `WorldSession` (`testApi.ts`: the server's rules with storage in a variable) in Dutch, English and Frisian, `WorldSetup.test.tsx` the choice of a world, and `e2e/world.spec.ts` a world in a browser against the real Durable Object.
 
 ### Starting a world
