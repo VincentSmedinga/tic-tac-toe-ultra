@@ -1,0 +1,525 @@
+import { describe, expect, it } from 'vitest'
+import type { Move } from '../shared/game/index.ts'
+import type { FieldSettings } from '../shared/room.ts'
+import type { ShapeId } from '../shared/shapes.ts'
+import type { WorldMap } from '../shared/world/rules.ts'
+import {
+  attackAnswerSchema,
+  attackSchema,
+  worldServerMessageSchema,
+} from '../shared/world-protocol.ts'
+import type {
+  Challenge,
+  SharedWorld,
+  WorldServerMessage,
+  WorldState,
+} from '../shared/world-protocol.ts'
+import { AWAY_MS } from './room-logic.ts'
+import type { Finished, HouseSeat } from './room-logic.ts'
+import { ANSWER_MS, CLOSE_UNKNOWN_WORLD, WorldSession } from './world-session.ts'
+import type { WorldData, WorldHost, WorldSocket } from './world-session.ts'
+
+/** A small map: AAA – BBB – CCC over land, and the island DDD over sea from AAA. */
+const MAP: WorldMap = [
+  { code: 'AAA', level: 'easy', character: 'balanced', land: ['BBB'], sea: ['DDD'] },
+  { code: 'BBB', level: 'medium', character: 'defender', land: ['AAA', 'CCC'], sea: [] },
+  { code: 'CCC', level: 'hard', character: 'wild', land: ['BBB'], sea: [] },
+  { code: 'DDD', level: 'easy', character: 'attacker', land: [], sea: ['AAA'] },
+]
+
+const FIELD = { width: 7, height: 7, winLength: 5 }
+const WORLD_ID = 'world00000000001'
+const ANNA = 'token-of-anna-0001'
+const BAS = 'token-of-bas-00002'
+const CEES = 'token-of-cees-0003'
+const STRANGER = 'token-of-somebody-else'
+
+/** Anna (1, the cross) begins in AAA, Bas (2, the heart) in BBB, Cees (3, the circle) in CCC. */
+const THREE: SharedWorld = {
+  field: FIELD,
+  players: [
+    { token: ANNA, name: 'Anna', shape: 'cross', country: 'AAA' },
+    { token: BAS, name: 'Bas', shape: 'heart', country: 'BBB' },
+    { token: CEES, name: 'Cees', shape: 'circle', country: 'CCC' },
+  ],
+}
+
+/** A world's host in memory: sockets in a list, a clock a test moves on, rooms that are written down. */
+class FakeWorldHost implements WorldHost {
+  data: WorldData | null = null
+  time = 1_700_000_000_000
+  wake: number | null = null
+  /** Whether a room can be made: a test makes it fail. */
+  roomsWork = true
+  readonly rooms: { field: FieldSettings; seats: HouseSeat[] }[] = []
+  readonly archived: { id: string; game: Finished }[] = []
+  readonly sent: { id: string; message: WorldServerMessage }[] = []
+  readonly closes: { id: string; code: number; reason: string }[] = []
+  private readonly sockets_ = new Map<string, WorldSocket>()
+  private ids = 0
+
+  load() {
+    return this.data
+  }
+  save(data: WorldData) {
+    this.data = structuredClone(data)
+  }
+  now() {
+    return this.time
+  }
+  hash(token: string) {
+    return Promise.resolve(`hash-of-${token}`)
+  }
+  newId() {
+    return `id${String((this.ids += 1)).padStart(14, '0')}`
+  }
+  archive(id: string, game: Finished) {
+    this.archived.push({ id, game })
+    return Promise.resolve()
+  }
+  sockets() {
+    return [...this.sockets_.values()]
+  }
+  attach(id: string, player: string | null) {
+    const socket = this.sockets_.get(id)
+    if (socket) this.sockets_.set(id, { ...socket, joined: true, player })
+  }
+  send(id: string, message: WorldServerMessage) {
+    // Everything the world says must be what the app reads.
+    expect(worldServerMessageSchema.parse(JSON.parse(JSON.stringify(message)))).toEqual(message)
+    this.sent.push({ id, message })
+  }
+  close(id: string, code: number, reason: string) {
+    this.closes.push({ id, code, reason })
+    this.drop(id)
+  }
+  wakeAt(at: number | null) {
+    this.wake = at
+  }
+  makeRoom(field: FieldSettings, seats: HouseSeat[]) {
+    this.rooms.push({ field, seats })
+    return Promise.resolve(this.roomsWork ? `BCD${'FGHJK'[this.rooms.length - 1] ?? 'Z'}` : null)
+  }
+
+  connect(id: string) {
+    this.sockets_.set(id, { id, open: true, joined: false, player: null })
+  }
+  drop(id: string) {
+    const socket = this.sockets_.get(id)
+    if (socket) this.sockets_.set(id, { ...socket, open: false })
+  }
+  received(id: string): WorldServerMessage[] {
+    return this.sent.filter((entry) => entry.id === id).map(({ message }) => message)
+  }
+  lastState(id: string): WorldState {
+    const last = this.received(id)
+      .filter((message) => message.type === 'state')
+      .at(-1)
+    if (last?.type !== 'state') throw new Error(`${id} got no state`)
+    return last
+  }
+}
+
+async function shared(settings: SharedWorld = THREE) {
+  const host = new FakeWorldHost()
+  const session = new WorldSession(host, MAP)
+  expect(await session.createTogether(WORLD_ID, settings)).toEqual({ ok: true })
+  return { host, session }
+}
+
+/** Opens a socket and joins with a token. */
+async function join(
+  { host, session }: Awaited<ReturnType<typeof shared>>,
+  id: string,
+  token: string,
+) {
+  host.connect(id)
+  await session.message(id, JSON.stringify({ type: 'join', token }))
+}
+
+/** Closes a socket, as when a phone loses its connection. */
+function leave({ host, session }: Awaited<ReturnType<typeof shared>>, id: string) {
+  host.drop(id)
+  session.closed()
+}
+
+async function challenged(
+  world: Awaited<ReturnType<typeof shared>>,
+  token: string,
+  country: string,
+): Promise<Challenge> {
+  const begun = await world.session.attack(token, country)
+  if (!begun.ok) throw new Error(`the attack on ${country} was refused: ${begun.error}`)
+  const answer = attackAnswerSchema.parse(begun.answer)
+  if (!('challenge' in answer)) throw new Error(`the attack on ${country} sent no challenge`)
+  return answer.challenge
+}
+
+async function defend(world: Awaited<ReturnType<typeof shared>>, id: string, challenge: string) {
+  await world.session.message(id, JSON.stringify({ type: 'defend', challenge }))
+}
+
+function movesOf(shapes: readonly [ShapeId, ShapeId], cells: readonly [number, number][]): Move[] {
+  return cells.map(([x, y], index) => ({ player: shapes[index % 2] ?? shapes[0], x, y }))
+}
+
+/** The attacker makes five in a row along the top. */
+const ATTACKER_WINS: [number, number][] = [
+  [0, 0], [0, 6], [1, 0], [1, 6], [2, 0], [2, 6], [3, 0], [3, 6], [4, 0],
+] // prettier-ignore
+
+/** The bot makes five in a row along the bottom. */
+const BOT_WINS: [number, number][] = [
+  [0, 0], [0, 6], [0, 2], [1, 6], [0, 4], [2, 6], [6, 0], [3, 6], [6, 2], [4, 6],
+] // prettier-ignore
+
+/** Anna and Bas are there, each on a socket of their own ("anna", "bas"); Cees isn't. */
+async function annaAndBas() {
+  const world = await shared()
+  await join(world, 'anna', ANNA)
+  await join(world, 'bas', BAS)
+  return world
+}
+
+describe('making a world together', () => {
+  it('takes two to eight players, as 1, 2, …, keeping only the hash of each token', async () => {
+    const { host } = await shared()
+    const data = host.data
+    expect(data?.world.players.map(({ id, name, shape, country, lives }) => [id, name, shape, country, lives])).toEqual([
+      ['1', 'Anna', 'cross', 'AAA', 3],
+      ['2', 'Bas', 'heart', 'BBB', 3],
+      ['3', 'Cees', 'circle', 'CCC', 3],
+    ]) // prettier-ignore
+    expect(data?.tokens).toEqual({
+      '1': `hash-of-${ANNA}`,
+      '2': `hash-of-${BAS}`,
+      '3': `hash-of-${CEES}`,
+    })
+    expect(JSON.stringify(data)).not.toContain(`"${ANNA}"`)
+  })
+
+  it('is bad-world with one player or nine, two with one shape, country or token, or a small field', async () => {
+    const player = (index: number, changes: Partial<SharedWorld['players'][number]> = {}) => ({
+      token: `token-of-player-${String(index).padStart(4, '0')}`,
+      name: `P${String(index)}`,
+      shape: (['cross', 'circle', 'heart', 'square', 'star', 'plus', 'drop', 'eye', 'moon'] as const)[index] ?? 'cross',
+      country: ['AAA', 'BBB', 'CCC', 'DDD'][index] ?? 'AAA',
+      ...changes,
+    }) // prettier-ignore
+    const nine = Array.from({ length: 9 }, (_, index) => player(index, { country: 'AAA' }))
+    const cases: SharedWorld['players'][] = [
+      [player(0)],
+      nine,
+      [player(0), player(1, { shape: 'cross' })],
+      [player(0), player(1, { country: 'AAA' })],
+      [player(0), player(1, { token: player(0).token })],
+      [player(0), player(1, { country: 'ZZZ' })],
+    ]
+    for (const players of cases) {
+      const session = new WorldSession(new FakeWorldHost(), MAP)
+      expect(await session.createTogether(WORLD_ID, { field: FIELD, players })).toEqual({
+        ok: false,
+        error: 'bad-world',
+      })
+    }
+    const small = new WorldSession(new FakeWorldHost(), MAP)
+    const smallField = {
+      field: { width: 5, height: 5, winLength: 4 },
+      players: [player(0), player(1)],
+    }
+    expect(await small.createTogether(WORLD_ID, smallField)).toEqual({
+      ok: false,
+      error: 'bad-world',
+    })
+  })
+
+  it('is taken when the id has a world already', async () => {
+    const { session } = await shared()
+    expect(await session.createTogether(WORLD_ID, THREE)).toEqual({ ok: false, error: 'taken' })
+  })
+})
+
+describe('who is there', () => {
+  it('counts a player while one of their sockets is open, and tells everybody', async () => {
+    const world = await shared()
+    const { host } = world
+    await join(world, 'anna', ANNA)
+    expect(host.lastState('anna')).toMatchObject({ there: ['1'], world: { you: '1' } })
+    await join(world, 'bas', BAS)
+    await join(world, 'bas-phone', BAS)
+    expect(host.lastState('anna').there).toEqual(['1', '2'])
+    leave(world, 'bas')
+    // Bas still has his phone.
+    expect(host.lastState('anna').there).toEqual(['1', '2'])
+    leave(world, 'bas-phone')
+    expect(host.lastState('anna').there).toEqual(['1'])
+    expect(host.data?.away).toMatchObject({ '2': host.time })
+    host.time += 5000
+    await join(world, 'bas', BAS)
+    expect(host.lastState('anna').there).toEqual(['1', '2'])
+    expect(host.data?.away).not.toHaveProperty('2')
+  })
+
+  it('lets anybody else look, without ever counting them as there', async () => {
+    const world = await shared()
+    await join(world, 'look', STRANGER)
+    await join(world, 'anna', ANNA)
+    const seen = world.host.lastState('look')
+    expect(seen.there).toEqual(['1'])
+    expect(seen.world.you).toBeUndefined()
+    expect(seen.world.id).toBe(WORLD_ID)
+    await defend(world, 'look', 'id00000000000001')
+    expect(world.host.received('look').at(-1)).toEqual({ type: 'error', error: 'not-player' })
+  })
+
+  it('refuses a message that is none, a defence before joining, and closes a socket of no world', async () => {
+    const world = await shared()
+    world.host.connect('new')
+    await world.session.message('new', 'not json')
+    await defend(world, 'new', 'id00000000000001')
+    expect(world.host.received('new')).toEqual([
+      { type: 'error', error: 'invalid-message' },
+      { type: 'error', error: 'not-joined' },
+    ])
+    const empty = new FakeWorldHost()
+    empty.connect('lost')
+    await new WorldSession(empty, MAP).message(
+      'lost',
+      JSON.stringify({ type: 'join', token: ANNA }),
+    )
+    expect(empty.closes).toEqual([{ id: 'lost', code: CLOSE_UNKNOWN_WORLD, reason: 'no-world' }])
+  })
+
+  it('locks the countries of a player who is not there', async () => {
+    const world = await shared()
+    await join(world, 'anna', ANNA)
+    expect(await world.session.attack(ANNA, 'BBB')).toEqual({ ok: false, error: 'locked' })
+    // A bot country can still be attacked: it is always there.
+    const begun = await world.session.attack(ANNA, 'DDD')
+    expect(begun.ok && attackSchema.parse(begun.answer).defender.country).toBe('DDD')
+  })
+})
+
+describe('the challenge', () => {
+  it('sends the player who is there a challenge, and keeps the country busy', async () => {
+    const world = await annaAndBas()
+    const { host } = world
+    const challenge = await challenged(world, ANNA, 'BBB')
+    expect(challenge).toEqual({
+      id: challenge.id,
+      country: 'BBB',
+      attacker: '1',
+      defender: '2',
+      until: host.time + ANSWER_MS,
+    })
+    expect(host.lastState('bas').challenges).toEqual([challenge])
+    expect(host.lastState('bas').world.fights).toMatchObject([{ country: 'BBB', attacker: '1' }])
+    expect(host.wake).toBe(challenge.until)
+    await join(world, 'cees', CEES)
+    // Bas is in a battle: nobody else can challenge him, nor he anybody.
+    expect(await world.session.attack(CEES, 'BBB')).toEqual({ ok: false, error: 'busy' })
+    expect(await world.session.attack(BAS, 'CCC')).toEqual({ ok: false, error: 'busy' })
+    // Anna's challenge isn't dropped for a new attack, as a battle against a bot would be.
+    expect(await world.session.attack(ANNA, 'DDD')).toEqual({ ok: false, error: 'busy' })
+  })
+
+  it('makes a room for the two when the defender answers in time, and sends both its code', async () => {
+    const world = await annaAndBas()
+    const { host } = world
+    const challenge = await challenged(world, ANNA, 'BBB')
+    host.time += ANSWER_MS
+    await defend(world, 'bas', challenge.id)
+    expect(host.rooms).toEqual([
+      {
+        field: FIELD,
+        seats: [
+          { token: `hash-of-${ANNA}`, name: 'Anna', shape: 'cross' },
+          { token: `hash-of-${BAS}`, name: 'Bas', shape: 'heart' },
+        ],
+      },
+    ])
+    expect(host.lastState('anna').room).toBe('BCDF')
+    expect(host.lastState('bas').room).toBe('BCDF')
+    expect(host.lastState('bas').challenges).toEqual([])
+    expect(host.data?.duels).toEqual([
+      { id: challenge.id, country: 'BBB', attacker: '1', defender: '2', room: 'BCDF' },
+    ])
+    // The minute is over, but nothing waits for it any more.
+    expect(host.wake).toBeNull()
+    world.session.wake()
+    expect(host.lastState('anna').attack).toBeUndefined()
+  })
+
+  it('takes "defend" only from the defender, and only within the minute', async () => {
+    const world = await annaAndBas()
+    const { host } = world
+    const challenge = await challenged(world, ANNA, 'BBB')
+    await defend(world, 'anna', challenge.id)
+    expect(host.received('anna').at(-1)).toEqual({ type: 'error', error: 'no-challenge' })
+    host.time += ANSWER_MS + 1
+    await defend(world, 'bas', challenge.id)
+    expect(host.received('bas').at(-1)).toEqual({ type: 'error', error: 'no-challenge' })
+    expect(host.rooms).toEqual([])
+  })
+
+  it('becomes a battle against a bot at the country level when nobody answers in a minute', async () => {
+    const world = await annaAndBas()
+    const { host, session } = world
+    const challenge = await challenged(world, ANNA, 'BBB')
+    host.time = challenge.until - 1
+    session.wake()
+    expect(host.lastState('anna').attack).toBeUndefined()
+    host.time = challenge.until
+    session.wake()
+    const attack = host.lastState('anna').attack
+    expect(attack).toEqual({
+      id: challenge.id,
+      country: 'BBB',
+      defender: { country: 'BBB', level: 'medium', character: 'defender' },
+      shapes: ['cross', 'circle'],
+    })
+    expect(host.lastState('bas').attack).toBeUndefined()
+    expect(host.lastState('bas').challenges).toEqual([])
+    // Bas stays busy until Anna hands it in; its result counts as if he had played.
+    expect(await session.attack(BAS, 'CCC')).toEqual({ ok: false, error: 'busy' })
+    if (attack === undefined) throw new Error('no attack')
+    const handed = await session.handIn(ANNA, attack.id, movesOf(attack.shapes, ATTACKER_WINS))
+    expect(handed.ok && handed.answer.world.owners.BBB).toEqual({ kind: 'player', id: '1' })
+    expect(handed.ok && handed.answer.world.battles).toMatchObject([
+      { country: 'BBB', attacker: '1', defender: { kind: 'player', id: '2' }, result: 'attacker' },
+    ])
+    expect(host.archived[0]?.game.players).toEqual([
+      { id: 'cross', name: 'Anna' },
+      { id: 'circle', ai: { level: 'medium', character: 'defender' }, country: 'BBB' },
+    ])
+  })
+
+  it('costs the attacker a life, and not the defender the country, when the bot standing in wins', async () => {
+    const world = await annaAndBas()
+    const { host, session } = world
+    const challenge = await challenged(world, ANNA, 'BBB')
+    host.time = challenge.until
+    session.wake()
+    const attack = attackSchema.parse(host.lastState('anna').attack)
+    const handed = await session.handIn(ANNA, attack.id, movesOf(attack.shapes, BOT_WINS))
+    if (!handed.ok) throw new Error(handed.error)
+    expect(handed.answer.world.owners.BBB).toEqual({ kind: 'player', id: '2' })
+    expect(handed.answer.world.players.map(({ lives }) => lives)).toEqual([2, 3, 3])
+  })
+
+  it('becomes a battle against a bot at once when the defender goes away', async () => {
+    const world = await annaAndBas()
+    const { host } = world
+    const challenge = await challenged(world, ANNA, 'BBB')
+    leave(world, 'bas')
+    expect(host.lastState('anna').challenges).toEqual([])
+    expect(host.lastState('anna').attack).toMatchObject({ id: challenge.id, country: 'BBB' })
+  })
+
+  it('becomes a battle against a bot when the room for the two cannot be made', async () => {
+    const world = await annaAndBas()
+    world.host.roomsWork = false
+    const challenge = await challenged(world, ANNA, 'BBB')
+    await defend(world, 'bas', challenge.id)
+    expect(world.host.lastState('anna').attack).toMatchObject({ id: challenge.id })
+    expect(world.host.lastState('anna').room).toBeUndefined()
+  })
+
+  it('lets a battle against a bot that stands in for a player lapse once its attacker is away a minute', async () => {
+    const world = await annaAndBas()
+    const { host, session } = world
+    const challenge = await challenged(world, ANNA, 'BBB')
+    host.time = challenge.until
+    session.wake()
+    leave(world, 'anna')
+    expect(host.wake).toBe(host.time + AWAY_MS)
+    host.time += AWAY_MS - 1
+    session.wake()
+    expect(host.data?.attacks).toHaveLength(1)
+    host.time += 1
+    session.wake()
+    // Changed nothing, and Bas isn't busy any more.
+    expect(host.data?.attacks).toEqual([])
+    expect(host.lastState('bas').world.fights).toEqual([])
+    expect(host.lastState('bas').world.players.map(({ lives }) => lives)).toEqual([3, 3, 3])
+    expect(host.wake).toBeNull()
+  })
+})
+
+describe('a battle between two players', () => {
+  async function inRoom() {
+    const world = await annaAndBas()
+    const challenge = await challenged(world, ANNA, 'BBB')
+    await defend(world, 'bas', challenge.id)
+    return world
+  }
+
+  it('gives the attacker who wins the country', async () => {
+    const { host, session } = await inRoom()
+    session.report('BCDF', { kind: 'over', round: 0, winner: 'cross', gameId: 'game000000000001' })
+    const { world } = host.lastState('bas')
+    expect(world.owners.BBB).toEqual({ kind: 'player', id: '1' })
+    expect(world.battles).toMatchObject([{ result: 'attacker', gameId: 'game000000000001' }])
+    expect(host.lastState('bas').room).toBeUndefined()
+    // Bas lost his only country while defending: he is out, with his lives, and can still look.
+    expect(world.players[1]?.lives).toBe(3)
+    expect(await session.attack(BAS, 'AAA')).toEqual({ ok: false, error: 'out' })
+  })
+
+  it('costs only the attacker a life when the defender wins, and a draw changes nothing', async () => {
+    const world = await inRoom()
+    const { host, session } = world
+    session.report('BCDF', { kind: 'over', round: 0, winner: 'heart', gameId: 'game000000000001' })
+    expect(host.lastState('anna').world.owners.BBB).toEqual({ kind: 'player', id: '2' })
+    expect(host.lastState('anna').world.players.map(({ lives }) => lives)).toEqual([2, 3, 3])
+    const again = await challenged(world, ANNA, 'BBB')
+    await defend(world, 'bas', again.id)
+    session.report('BCDG', { kind: 'over', round: 0, winner: null, gameId: 'game000000000002' })
+    const after = host.lastState('anna').world
+    expect(after.players.map(({ lives }) => lives)).toEqual([2, 3, 3])
+    expect(after.battles.map(({ result }) => result)).toEqual(['defender', 'draw'])
+    expect(after.fights).toEqual([])
+  })
+
+  it('takes a battle lost by being away, with no game kept', async () => {
+    const { host, session } = await inRoom()
+    // The room reports it so: Anna was there, Bas was away for a minute.
+    session.report('BCDF', { kind: 'over', round: 0, winner: 'cross' })
+    expect(host.lastState('anna').world.battles).toMatchObject([
+      { result: 'attacker', gameId: null },
+    ])
+  })
+
+  it('ignores a report of a room it has no battle in, and a round that started', async () => {
+    const { host, session } = await inRoom()
+    const before = host.data
+    session.report('ZZZZ', { kind: 'over', round: 0, winner: 'cross', gameId: 'game000000000001' })
+    session.report('BCDF', { kind: 'started', round: 1, playing: [] })
+    expect(host.data).toEqual(before)
+  })
+
+  it('gives all the countries of a player who loses their last life to the player who took it, and the world goes on', async () => {
+    const world = await annaAndBas()
+    const { host, session } = world
+    await join(world, 'cees', CEES)
+    for (const round of [1, 2, 3]) {
+      const challenge = await challenged(world, ANNA, 'BBB')
+      await defend(world, 'bas', challenge.id)
+      session.report(`BCD${'FGH'[round - 1] ?? ''}`, {
+        kind: 'over',
+        round: 0,
+        winner: 'heart',
+        gameId: `game00000000000${String(round)}`,
+      })
+    }
+    const { world: after } = host.lastState('cees')
+    expect(after.players.map(({ lives }) => lives)).toEqual([0, 3, 3])
+    expect(after.owners).toMatchObject({ AAA: { kind: 'player', id: '2' } })
+    expect(after.endedAt).toBeNull()
+    // Anna is out but can still look; Bas and Cees play on.
+    expect(host.lastState('anna').world.you).toBe('1')
+    expect(await session.attack(ANNA, 'DDD')).toEqual({ ok: false, error: 'out' })
+    const next = await challenged(world, CEES, 'BBB')
+    expect(next).toMatchObject({ attacker: '3', defender: '2' })
+  })
+})
