@@ -44,6 +44,13 @@ function fakeWorld(map: WorldMap = MAP) {
         archived.push({ id, game })
         return Promise.resolve()
       },
+      // Nobody has the world open: worlds played together are in world-together.test.ts.
+      sockets: () => [],
+      attach: () => undefined,
+      send: () => undefined,
+      close: () => undefined,
+      wakeAt: () => undefined,
+      makeRoom: () => Promise.resolve(null),
     },
     map,
   )
@@ -66,7 +73,7 @@ async function madeWorld(map: WorldMap = MAP, settings: NewWorld = NEW) {
 async function attacked(world: ReturnType<typeof fakeWorld>, country: string): Promise<Attack> {
   const begun = await world.session.attack(TOKEN, country)
   if (!begun.ok) throw new Error(`the attack on ${country} was refused: ${begun.error}`)
-  return attackSchema.parse(begun.attack)
+  return attackSchema.parse(begun.answer)
 }
 
 async function refusal(promise: Promise<{ ok: boolean; error?: WorldErrorCode | 'taken' }>) {
@@ -190,7 +197,7 @@ describe('making a world', () => {
     const begun = await world.session.attack(TOKEN, 'BEL')
     expect(begun).toMatchObject({
       ok: true,
-      attack: { defender: { country: 'BEL', level: 'easy', character: 'balanced' } },
+      answer: { defender: { country: 'BEL', level: 'easy', character: 'balanced' } },
     })
   })
 })

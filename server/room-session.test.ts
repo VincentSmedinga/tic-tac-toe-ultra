@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { replayGame } from '../shared/game/index.ts'
 import type { ServerMessage, StateMessage } from '../shared/protocol.ts'
-import { newHouseRoom, newRoom } from './room-logic.ts'
+import { AWAY_MS, newHouseRoom, newRoom, newWorldRoom } from './room-logic.ts'
 import type { Finished, RoomState } from './room-logic.ts'
 import {
   CLOSE_LEFT,
@@ -814,7 +814,7 @@ describe('a room made by a house', () => {
   it('tells the house when a round is over, and when the next one starts', () => {
     const { host, session } = house()
     for (const [id, x, y] of WIN) say(session, id, { type: 'move', x, y })
-    expect(host.reports).toEqual([{ kind: 'over', round: 0, winner: 'cross' }])
+    expect(host.reports).toEqual([{ kind: 'over', round: 0, winner: 'cross', gameId: 'game-1' }])
     say(session, 'b', { type: 'rematch' })
     expect(host.reports.at(-1)).toEqual({
       kind: 'started',
@@ -829,6 +829,128 @@ describe('a room made by a house', () => {
     for (const [id, x, y] of WIN) say(session, id, { type: 'move', x, y })
     say(session, 'a', { type: 'rematch' })
     expect(host.reports).toEqual([])
+  })
+})
+
+describe('a room made by a world', () => {
+  const FIELD = { width: 7, height: 7, winLength: 5 }
+  const WORLD = 'world00000000001'
+  /** The attacker ("a", the cross) gets five in a row while the defender ("b", the heart) plays below. */
+  const ATTACKER_WINS = [0, 1, 2, 3, 4].flatMap((x) => [
+    ['a', x, 0] as const,
+    ...(x < 4 ? [['b', x, 1] as const] : []),
+  ])
+
+  /** A world's room for Anna, who attacks with the cross, and Bas, who defends with the heart. */
+  function battle(join = true) {
+    const host = new FakeHost()
+    host.room = newWorldRoom(
+      FIELD,
+      [
+        { token: TOKEN_X, name: 'Anna', shape: 'cross' },
+        { token: TOKEN_O, name: 'Bas', shape: 'heart' },
+      ],
+      WORLD,
+      host.time,
+    )
+    const session = new RoomSession(host)
+    if (join) {
+      host.connect('a')
+      host.connect('b')
+      say(session, 'a', { type: 'join', token: TOKEN_X })
+      say(session, 'b', { type: 'join', token: TOKEN_O })
+    }
+    return { host, session }
+  }
+
+  it('seats both with their world shapes, the attacker first, and tells the world who won', () => {
+    const { host, session } = battle()
+    const state = host.lastState('b')
+    expect(state.world).toBe(WORLD)
+    expect(state.house).toBeUndefined()
+    expect(state.config?.players).toEqual(['cross', 'heart'])
+    expect(state.players.map(({ name, shape }) => [name, shape])).toEqual([
+      ['Anna', 'cross'],
+      ['Bas', 'heart'],
+    ])
+    expect(host.room?.away).toEqual({})
+    for (const [id, x, y] of ATTACKER_WINS) say(session, id, { type: 'move', x, y })
+    expect(host.reports).toEqual([{ kind: 'over', round: 0, winner: 'cross', gameId: 'game-1' }])
+    expect(host.archived.map(({ id }) => id)).toEqual(['game-1'])
+    expect(host.room?.away).toBeUndefined()
+  })
+
+  it('offers no rematch: a new battle is a new attack', () => {
+    const { host, session } = battle()
+    for (const [id, x, y] of ATTACKER_WINS) say(session, id, { type: 'move', x, y })
+    host.sent.length = 0
+    say(session, 'b', { type: 'rematch' })
+    expect(host.received('b')).toEqual([{ type: 'error', error: 'room-over' }])
+    expect(host.room?.round).toBe(0)
+  })
+
+  it('gives the battle to the one who is there when the other is away for a minute', () => {
+    const { host, session } = battle()
+    say(session, 'a', { type: 'move', x: 3, y: 3 })
+    host.drop('b')
+    session.closed()
+    expect(host.room?.away).toEqual({ O: host.time })
+    expect(host.lastState('a').players.map(({ connected }) => connected)).toEqual([true, false])
+    host.time += AWAY_MS - 1
+    session.wake()
+    expect(host.reports).toEqual([])
+    host.time += 1
+    session.wake()
+    // The heart was away for a minute: the cross wins, and the game, unfinished, isn't kept.
+    expect(host.reports).toEqual([{ kind: 'over', round: 0, winner: 'cross' }])
+    expect(host.archived).toEqual([])
+    expect(host.lastState('a')).toMatchObject({
+      lost: 'O',
+      moves: [{ player: 'cross', x: 3, y: 3 }],
+    })
+    host.sent.length = 0
+    say(session, 'a', { type: 'move', x: 4, y: 4 })
+    expect(host.received('a')).toEqual([{ type: 'error', error: 'game-over' }])
+    // Once it is over, nobody is away and nothing more is reported.
+    host.time += AWAY_MS
+    session.wake()
+    expect(host.reports).toHaveLength(1)
+    say(session, 'a', { type: 'leave' })
+    expect(host.closes.at(-1)).toMatchObject({ id: 'a', code: CLOSE_LEFT })
+  })
+
+  it('is not lost by someone who comes back within the minute', () => {
+    const { host, session } = battle()
+    host.drop('a')
+    session.closed()
+    host.time += AWAY_MS / 2
+    host.connect('c')
+    say(session, 'c', { type: 'join', token: TOKEN_X })
+    expect(host.room?.away).toEqual({})
+    host.time += AWAY_MS
+    session.wake()
+    expect(host.reports).toEqual([])
+  })
+
+  it('is lost by the attacker when both are away, also when nobody ever came', () => {
+    const { host, session } = battle(false)
+    expect(host.room?.away).toEqual({ X: host.time, O: host.time })
+    host.time += AWAY_MS
+    session.wake()
+    expect(host.reports).toEqual([{ kind: 'over', round: 0, winner: 'heart' }])
+    expect(host.room?.lost).toBe('X')
+  })
+
+  it('is lost by the defender alone when only the defender has been away a minute', () => {
+    const { host, session } = battle()
+    host.drop('b')
+    session.closed()
+    host.time += AWAY_MS / 2
+    host.drop('a')
+    session.closed()
+    host.time += AWAY_MS / 2
+    session.wake()
+    expect(host.reports).toEqual([{ kind: 'over', round: 0, winner: 'cross' }])
   })
 })
 
