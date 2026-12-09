@@ -32,6 +32,7 @@ function fakeHouseApi(overrides: Partial<HouseApi> = {}): HouseApi {
   return {
     createHouse: vi.fn(() => Promise.resolve('123456')),
     houseExists: vi.fn(() => Promise.resolve(true)),
+    houseGames: vi.fn(() => Promise.resolve([])),
     ...overrides,
   }
 }

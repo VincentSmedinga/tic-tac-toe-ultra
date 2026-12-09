@@ -42,6 +42,9 @@ export const botSchema = z.object({ level: z.enum(BOT_LEVELS), character: z.enum
 /** A seat of a room, `X`, `O`, `3` … `12` (`seatId` in shared/room.ts). */
 export const seatIdSchema = z.string().regex(/^(?:X|O|[3-9]|1[0-2])$/)
 
+/** A guest of a room, who watches: `g1`, `g2`, … in the order they came in (`guestId` in shared/room.ts). */
+export const guestIdSchema = z.string().regex(/^g[1-9]\d{0,5}$/)
+
 /**
  * The name of a field that is not a rectangle. A name this version doesn't know makes the whole
  * message or game unreadable, which is better than reading it as a rectangle.
@@ -130,6 +133,13 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   }),
   /** Takes the bot off this seat, before the game starts. */
   z.object({ type: z.literal('remove-bot'), seat: seatIdSchema }),
+  /**
+   * In a room made by a house: the one who made the room invites a guest (by its id in the state)
+   * to play from the next round on. The guest has a minute to answer.
+   */
+  z.object({ type: z.literal('invite-guest'), guest: guestIdSchema }),
+  /** A guest answers the invitation to play from the next round: yes ("Speel mee") or no. */
+  z.object({ type: z.literal('answer'), yes: z.boolean() }),
 ])
 export type ClientMessage = z.infer<typeof clientMessageSchema>
 
@@ -158,6 +168,10 @@ export const errorCodeSchema = z.enum([
   'seat-taken',
   /** A room holds at most `MAX_BOTS` bots. */
   'too-many-bots',
+  /** The guest to invite is not in the room (any more). */
+  'no-guest',
+  /** An answer from a guest who has no invitation to play (any more). */
+  'no-invitation',
   'game-over',
   'game-not-over',
   'not-your-turn',
@@ -427,6 +441,21 @@ export const stateMessageSchema = z.object({
   world: gameIdSchema.optional(),
   /** The seat that lost this world's battle by being away for a minute: the battle is over. */
   lost: z.string().optional(),
+  /**
+   * In a room made by a house: who watches, in the order they came in. A guest sees the room as
+   * everybody does, with `you` its own id here, and can't play; `invited` is a guest the one who made
+   * the room has invited to play from the next round, who hasn't answered yet.
+   */
+  guests: z
+    .array(
+      z.object({
+        id: guestIdSchema,
+        name: z.string().optional(),
+        shape: shapeSchema.optional(),
+        invited: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
 })
 export type StateMessage = z.infer<typeof stateMessageSchema>
 

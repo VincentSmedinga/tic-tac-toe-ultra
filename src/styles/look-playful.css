@@ -58,6 +58,7 @@ html[data-look='playful'] legend {
 
 html[data-look='playful'] .choice,
 html[data-look='playful'] .game-item,
+html[data-look='playful'] .house-game,
 html[data-look='playful'] .message,
 html[data-look='playful'] .share,
 html[data-look='playful'] .shape-picker-grid,

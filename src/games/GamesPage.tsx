@@ -156,7 +156,8 @@ export function GamesPage({ api = gamesApi, ownStats, loadMap }: GamesPageProps)
   )
 }
 
-function GameItem({ game }: { game: GameSummary }) {
+/** A played game in a list: when, on which field, who played and how it ended, linking to it. */
+export function GameItem({ game }: { game: GameSummary }) {
   const t = useText()
   const { dateTime } = useFormat()
   const { labelOf } = usePlayerNames()

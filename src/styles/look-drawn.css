@@ -61,6 +61,7 @@ html[data-look='drawn'] legend {
 
 html[data-look='drawn'] .choice,
 html[data-look='drawn'] .game-item,
+html[data-look='drawn'] .house-game,
 html[data-look='drawn'] .message,
 html[data-look='drawn'] .shape-picker-grid,
 html[data-look='drawn'] .share {

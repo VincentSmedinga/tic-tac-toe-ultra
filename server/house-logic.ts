@@ -4,7 +4,7 @@ import type { HouseErrorCode, HouseState } from '../shared/house-protocol.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
 import { EXPIRES_AFTER_MS } from './room-expiry.ts'
-import type { RoomReport } from './room-session.ts'
+import type { ReportedPerson, RoomReport } from './room-session.ts'
 
 /**
  * The rules of a house, as functions on the people who have it open and on what the house keeps
@@ -39,6 +39,17 @@ export interface Person {
   shape: ShapeId
 }
 
+/**
+ * Somebody who watches a game of the house as a guest, as its room told the house: the id is the
+ * one they had in the list when the house first heard of them.
+ */
+export interface Watcher {
+  token: string
+  id: string
+  name: string
+  shape?: ShapeId
+}
+
 /** An invitation to a game: from one person to others, who answer within a minute. */
 export interface Invitation {
   from: Person
@@ -63,6 +74,8 @@ export interface HouseGame {
   players: Person[]
   /** Set once the round is over: the winner (a shape), or null for a draw. */
   over?: { winner: string | null }
+  /** Who watches as a guest; a game kept before guests has none. */
+  guests?: Watcher[]
   /** When the house last heard from the room. */
   heard: number
 }
@@ -71,6 +84,8 @@ export interface HouseGame {
 export interface HouseData {
   invitations: Invitation[]
   games: HouseGame[]
+  /** How many games of its rooms the archive told the house it has (`kept`). */
+  played?: number
 }
 
 export const EMPTY_HOUSE: HouseData = { invitations: [], games: [] }
@@ -86,9 +101,17 @@ export type Changed = { ok: true; data: HouseData } | { ok: false; error: HouseE
  * something within a day (a room nobody plays in is gone after a day).
  */
 function isRunning(game: HouseGame, now: number): boolean {
-  return (
-    game.over === undefined && game.worldId === undefined && now - game.heard < EXPIRES_AFTER_MS
-  )
+  return game.over === undefined && game.worldId === undefined && isAlive(game, now)
+}
+
+/** Whether the room may still be there: the house has heard from it within a day. */
+function isAlive(game: HouseGame, now: number): boolean {
+  return now - game.heard < EXPIRES_AFTER_MS
+}
+
+/** Who watches the games of the house whose room may still be there. */
+function watchers(data: HouseData, now: number): Watcher[] {
+  return data.games.filter((game) => isAlive(game, now)).flatMap((game) => game.guests ?? [])
 }
 
 /** The people an invitation still holds: the one who invited, and those who didn't say no. */
@@ -96,11 +119,15 @@ function bound(invitation: Invitation): Person[] {
   return [invitation.from, ...invitation.invited.filter(({ answer }) => answer !== 'no')]
 }
 
-/** The people the house keeps besides those who have it open: invited, inviting or playing. */
-function kept(data: HouseData, now: number): Person[] {
+/**
+ * The people the house keeps besides those who have it open: invited, inviting, playing or
+ * watching.
+ */
+function kept(data: HouseData, now: number): Watcher[] {
   return [
     ...data.invitations.flatMap(bound),
     ...data.games.filter((game) => isRunning(game, now)).flatMap(({ players }) => players),
+    ...watchers(data, now),
   ]
 }
 
@@ -119,6 +146,7 @@ export function statusOf(data: HouseData, token: string, now: number): MemberSta
     (game) => isRunning(game, now) && game.players.some((player) => player.token === token),
   )
   if (playing) return 'playing'
+  if (watchers(data, now).some((watcher) => watcher.token === token)) return 'watching'
   if (data.invitations.some(({ from }) => from.token === token)) return 'inviting'
   const invited = data.invitations.some(({ invited }) =>
     invited.some((person) => person.token === token && person.answer !== 'no'),
@@ -336,30 +364,76 @@ export function gameMade(
   return { ...data, games: [...data.games, game].slice(-GAMES_KEPT) }
 }
 
-/** A room of the house says a round is over, or that the next one has started. */
+/**
+ * A room of the house says a round is over, that the next one has started, who watches it, that a
+ * guest has a seat from the next round, or that the archive has one of its games. A guest or a new
+ * player gets the id they have in the list (`idOf`, from the people who have the house open), or
+ * keeps the one they had as a guest; a guest's shape counts only when nobody else in the house has
+ * it, since the shapes of a house are unique.
+ */
 export function reported(
   data: HouseData,
   room: string,
   report: RoomReport,
   now: number,
+  present: readonly Present[] = [],
+  idOf: (token: string) => string = (token) => token,
 ): HouseData {
+  if (report.kind === 'kept') return { ...data, played: (data.played ?? 0) + 1 }
+  const game = data.games.find((candidate) => candidate.room === room)
+  if (!game) return data
+  const guests = game.guests ?? []
+  const named = (person: ReportedPerson): Watcher => {
+    const before = [...guests, ...game.players].find(({ token }) => token === person.token)
+    const others = occupants(present, data, now).filter(({ token }) => token !== person.token)
+    const shape =
+      person.shape !== undefined && !others.some((other) => other.shape === person.shape)
+        ? person.shape
+        : undefined
+    return {
+      token: person.token,
+      id: before?.id ?? idOf(person.token),
+      name: person.name,
+      ...(shape === undefined ? {} : { shape }),
+    }
+  }
+  const changed = ((): HouseGame => {
+    switch (report.kind) {
+      case 'over':
+        return { ...game, round: report.round, over: { winner: report.winner }, heard: now }
+      case 'world':
+        return { ...game, worldId: report.world, heard: now }
+      case 'started':
+        return {
+          room: game.room,
+          field: game.field,
+          ...(game.world === true ? { world: true as const } : {}),
+          round: report.round,
+          players: game.players.filter((player) => report.playing.includes(player.token)),
+          guests,
+          heard: now,
+        }
+      case 'guests':
+        return { ...game, guests: report.guests.map(named), heard: now }
+      case 'seated': {
+        const { shape, ...person } = named(report.person)
+        // Without a shape that is theirs in the house they can't sit down in a game of it.
+        if (shape === undefined) return game
+        return {
+          ...game,
+          players: [
+            ...game.players.filter(({ token }) => token !== person.token),
+            { ...person, shape },
+          ],
+          guests: guests.filter(({ token }) => token !== person.token),
+          heard: now,
+        }
+      }
+    }
+  })()
   return {
     ...data,
-    games: data.games.map((game): HouseGame => {
-      if (game.room !== room) return game
-      if (report.kind === 'over') {
-        return { ...game, round: report.round, over: { winner: report.winner }, heard: now }
-      }
-      if (report.kind === 'world') return { ...game, worldId: report.world, heard: now }
-      return {
-        room: game.room,
-        field: game.field,
-        ...(game.world === true ? { world: true as const } : {}),
-        round: report.round,
-        players: game.players.filter((player) => report.playing.includes(player.token)),
-        heard: now,
-      }
-    }),
+    games: data.games.map((candidate) => (candidate === game ? changed : candidate)),
   }
 }
 
@@ -378,7 +452,7 @@ export function stateFor(
   const people = everyone(present, data, now)
   const mine = present.find(({ id }) => id === you)?.member.token
   const numbers = nameNumbers(people.map(({ name }) => name))
-  const idOf = (person: Person) =>
+  const idOf = (person: Watcher) =>
     people.find(({ token }) => token === person.token)?.id ?? person.id
 
   const invitation = data.invitations.find(
@@ -419,5 +493,16 @@ export function stateFor(
           },
         }),
     ...(room === undefined ? {} : { room }),
+    // The lobby of a world has no game to watch.
+    games: data.games
+      .filter((game) => isRunning(game, now) && game.world !== true)
+      .toReversed()
+      .map((game) => ({
+        room: game.room,
+        field: { ...game.field },
+        players: game.players.map(idOf),
+        guests: (game.guests ?? []).map(idOf),
+      })),
+    played: data.played ?? 0,
   }
 }

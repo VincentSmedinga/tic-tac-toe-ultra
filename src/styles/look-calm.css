@@ -51,6 +51,7 @@ html[data-look='calm'] .choice {
 }
 
 html[data-look='calm'] .game-item,
+html[data-look='calm'] .house-game,
 html[data-look='calm'] .message,
 html[data-look='calm'] .share {
   border: 0;

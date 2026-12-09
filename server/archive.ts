@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import type { GamesPage, OwnStats, Stats, StoredGame } from '../shared/protocol.ts'
+import type { GameSummary, GamesPage, OwnStats, Stats, StoredGame } from '../shared/protocol.ts'
 import type { WorldList, WorldSummary } from '../shared/world-protocol.ts'
 import { computeOwnStats, computeStats } from '../shared/stats.ts'
 import { ArchiveStore } from './archive-store.ts'
@@ -78,6 +78,11 @@ export class Archive extends DurableObject<Env> {
   /** The games of the browser with this token, counted: how many it played, won, lost and drew. */
   async ownStats(token: string): Promise<OwnStats> {
     return computeOwnStats(this.store.ownGames(await hashToken(token)))
+  }
+
+  /** The newest games of the rooms of a house, by the id the house gave its rooms. */
+  houseGames(houseId: string): GameSummary[] {
+    return this.store.houseList(houseId)
   }
 
   /** The games of the browser with this token, newest first (see `ArchiveStore.list`). */

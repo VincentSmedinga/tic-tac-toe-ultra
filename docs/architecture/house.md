@@ -1,7 +1,7 @@
 # The house
 
 Read this before changing a house: its server, its messages or its screen.
-The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on this.
+The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are in [server.md](server.md), Guests.
 
 ## Server
 
@@ -17,7 +17,7 @@ The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on th
 - The house answers with the whole `state` or an `error`, which only the sender hears.
 - `join` sent again on the same socket changes the name and keeps the place in the list.
 - A shape is unique in a house: `join` gives the shape asked for only when nobody else has it, `choose` answers `shape-taken`.
-- The state lists the people in the order they came in, each with an id (the socket's), the typed name, `number` (2, 3, …) for a name somebody before them has (`nameNumbers` in `shared/house.ts`, capitals don't count), the shape and a status (`statusOf`: `free`, `inviting`, `invited`, `playing`; `watching` comes with #97).
+- The state lists the people in the order they came in, each with an id (the socket's), the typed name, `number` (2, 3, …) for a name somebody before them has (`nameNumbers` in `shared/house.ts`, capitals don't count), the shape and a status (`statusOf`: `free`, `inviting`, `invited`, `playing`, `watching`).
 - After those who have the house open, the list holds the people of a running invitation and of a round being played in a room of the house, also when they have the house closed, with the id they had when they were invited.
 - A shape is held by everybody in that list, so nobody takes the shape of someone who is playing with the house closed.
 
@@ -33,6 +33,17 @@ The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on th
 - With two players or more (the one who invited first, then those who said yes) the house makes the room (`createForHouse` on a free room code) and keeps the game; with fewer it sends `invitation-off` to the one who invited and whoever said yes, and `no-room` when the room could not be made.
 - The state of somebody in an invitation has `invitation` (who invited, the field, and each invited person's answer), and of somebody playing `room`, the code of their room.
 - A room of the house reports `over` and `started` (`roomReport` on the Durable Object): who plays is `playing` until the round is over, and again after a rematch; a round the house hasn't heard of for a day counts as over.
+
+## Games and guests
+
+- A room also reports `guests` (who watches), `seated` (a guest who got a seat, and plays from then on) and `kept` (a round is in the archive); `reported` in `house-logic.ts` applies them.
+- A guest of a room is `watching` in the house while that game runs, with the id it has in the house, or a new one (`HouseHost.newId`) for somebody who isn't in it (`house-session.test.ts`).
+- A guest's shape is held in the house only when nobody else there has it.
+- The state has `games`: the running games of the house, newest first, with the room, the field, the players' ids and the guests' ids.
+- The state has `played`, the rounds the rooms of the house have stored; the app fetches `GET /api/houses/<code>/games` again when it grows.
+- The house keeps the SHA-256 of the token of every browser that joins it, the newest 200 (`known` in its storage), and forgets one that is removed; a room of the house asks `House.knows` before it lets somebody watch (`house-session.test.ts`).
+- The played games are in the archive under the house's own id (`archiveId` in `house.ts`, made the first time it is asked for and kept as `archive-id`), never under its code.
+- The lobby of a world is not among the `games` and has no guests: there is no game in it to watch.
 
 ## Inviting to a world
 
@@ -76,4 +87,8 @@ The decisions are in [docs/plan.md](../plan.md), House; guests (#97) build on th
 - Who made or said yes to an invitation goes to the room as soon as the state has `room`; somebody who comes into the house during their round gets "Naar je spel" instead.
 - The problems about an invitation (`NOTICES` in `useHouse.ts`) are news: the house stays, and the next message the person sends puts them away.
 - The shape can only be changed while free.
-- Tests: `HousePage.test.tsx` (in Dutch, English and Frisian), `StartScreen.test.tsx`, `e2e/house.spec.ts` (two browsers in one house; three where one invites two, one says yes, they play and "Stoppen" goes back; three where one removes another), `e2e/world-house.spec.ts` (two where one invites to a world, they choose countries, start it and come back); stories: `HousePage.stories.tsx`.
+- "Spellen in het huis" (`HouseGames.tsx`) shows the games being played, with "Kijk mee" for somebody free, and the played ones as on Spellen, each with its link; it is not there while there is neither.
+- In a room of a house a guest sees the game with "Je kijkt mee." and "Stoppen met kijken", which goes back to the house; the room is not remembered as the browser's room (`RoomPage.test.tsx`).
+- The players see "<naam> kijkt mee" for five seconds (`ARRIVAL_MS`) and the row of guests (`Guests.tsx`), also in full screen mode; the owner has "Uitnodigen" next to a guest who can get a seat.
+- An invited guest sees "<naam> vraagt of je meespeelt" under the board; after yes, "Je speelt mee vanaf de volgende ronde."
+- Tests: `HousePage.test.tsx`, `HouseGames.test.tsx` and `Guests.test.tsx` (in Dutch, English and Frisian), `StartScreen.test.tsx`, `e2e/house.spec.ts` (two browsers in one house; three where one invites two, one says yes, they play and "Stoppen" goes back; three where one removes another), `e2e/house-guests.spec.ts` (a third browser watches a game of two, then plays the next round), `e2e/world-house.spec.ts` (two where one invites to a world, they choose countries, start it and come back); stories: `HousePage.stories.tsx`, `Guests.stories.tsx`.

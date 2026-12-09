@@ -24,6 +24,14 @@ export function seatIndex(id: string): number {
   return /^\d+$/.test(id) && Number(id) >= 3 ? Number(id) - 1 : Number.NaN
 }
 
+/**
+ * A guest of a room made by a house, who watches and has no seat: `g1`, `g2`, … in the order the
+ * guests came in, counted from 1 and never given twice in a room.
+ */
+export function guestId(number: number): string {
+  return `g${number.toString()}`
+}
+
 export function isValidPlayerCount(count: number): boolean {
   return Number.isInteger(count) && count >= PLAYER_LIMITS.min && count <= PLAYER_LIMITS.max
 }

@@ -35,7 +35,15 @@ export type NewGame = Omit<StoredGame, 'finishedAt'> & {
    * world is shown in its world, so the list of games leaves it out.
    */
   worldId?: string
+  /**
+   * Which house the room it was played in was made by: kept next to the game like `roomId`, never in
+   * it, so that a house can list its games.
+   */
+  houseId?: string
 }
+
+/** How many games of a house are listed: the newest ones. */
+export const HOUSE_GAMES = 20
 
 /** How many worlds a browser is told about at most: the ones changed last. */
 export const MAX_WORLDS = 100
@@ -55,15 +63,16 @@ export class ArchiveStore {
       finished_at INTEGER NOT NULL,
       data TEXT NOT NULL
     )`)
-    // A table from before rooms were counted, or before worlds, has no column for them: add them,
-    // once.
-    for (const column of ['room_id', 'world_id']) {
+    // A table from before rooms were counted, or before worlds or houses, has no column for them:
+    // add them, once.
+    for (const column of ['room_id', 'world_id', 'house_id']) {
       try {
         sql.exec(`ALTER TABLE games ADD COLUMN ${column} TEXT`)
       } catch (error) {
         if (!/duplicate column/i.test(String(error))) throw error
       }
     }
+    sql.exec('CREATE INDEX IF NOT EXISTS games_by_house ON games (house_id, finished_at DESC)')
     sql.exec(`CREATE TABLE IF NOT EXISTS rooms (
       id TEXT PRIMARY KEY,
       made_at INTEGER NOT NULL,
@@ -145,7 +154,7 @@ export class ArchiveStore {
   }
 
   /** Keeps a game. Keeping the same id again changes nothing, so a repeated call is harmless. */
-  save({ owners, roomId, worldId, ...game }: NewGame, finishedAt: number): void {
+  save({ owners, roomId, worldId, houseId, ...game }: NewGame, finishedAt: number): void {
     const stored: StoredGame = { ...game, finishedAt }
     const columns: [string, string | number][] = [
       ['id', stored.id],
@@ -153,6 +162,7 @@ export class ArchiveStore {
       ['data', JSON.stringify(stored)],
       ...(roomId === undefined ? [] : [['room_id', roomId] as [string, string]]),
       ...(worldId === undefined ? [] : [['world_id', worldId] as [string, string]]),
+      ...(houseId === undefined ? [] : [['house_id', houseId] as [string, string]]),
     ]
     this.sql.exec(
       `INSERT OR IGNORE INTO games (${columns.map(([name]) => name).join(', ')})
@@ -230,6 +240,21 @@ export class ArchiveStore {
       .flatMap(({ data, player_id: player }) => {
         const game = typeof data === 'string' ? parseGame(data) : null
         return game ? [{ game, player: typeof player === 'string' ? player : null }] : []
+      })
+  }
+
+  /** The newest games played in the rooms of a house, newest first, at most `HOUSE_GAMES`. */
+  houseList(houseId: string): GameSummary[] {
+    return this.sql
+      .exec(
+        'SELECT data FROM games WHERE house_id = ? ORDER BY finished_at DESC, id DESC LIMIT ?',
+        houseId,
+        HOUSE_GAMES,
+      )
+      .toArray()
+      .flatMap(({ data }) => {
+        const game = typeof data === 'string' ? parseGame(data) : null
+        return game ? [summaryOf(game)] : []
       })
   }
 

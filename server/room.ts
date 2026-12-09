@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { parseClientMessage } from '../shared/protocol.ts'
+import type { ServerMessage } from '../shared/protocol.ts'
 import { ARCHIVE_NAME, hashToken } from './archive.ts'
 import { ArchiveQueue } from './archive-queue.ts'
 import type { Pending } from './archive-queue.ts'
@@ -10,16 +11,18 @@ import { newGameId } from './game-id.ts'
 import { EXPIRES_AFTER_MS, mayGo } from './room-expiry.ts'
 import {
   awayUntil,
+  invitationUntil,
   newHouseLobbyRoom,
   newHouseRoom,
   newLobbyRoom,
   newRoom,
+  newToHouseRoom,
   newWorldRoom,
   seatCountOf,
   upgradeRoom,
 } from './room-logic.ts'
 import type { HouseSeat, RoomState } from './room-logic.ts'
-import { RoomSession } from './room-session.ts'
+import { CLOSE_ROOM_FULL, RoomSession } from './room-session.ts'
 import type { Host } from './room-session.ts'
 
 const ROOM_KEY = 'room'
@@ -28,6 +31,8 @@ const ROOM_ID_KEY = 'room-id'
 const TOUCHED_KEY = 'touched'
 const PENDING_KEY = 'pending-archive'
 const REMOVE_KEY = 'remove'
+/** The id the archive knows the house of this room by, if a house made it. */
+const HOUSE_ID_KEY = 'house-id'
 /** How often a new id is tried for the world of a room before giving up, as the Worker does. */
 const CREATE_ATTEMPTS = 10
 /** A game the archive couldn't keep is tried again after this long. */
@@ -54,9 +59,15 @@ export class Room extends DurableObject<Env> {
     },
     save: ({ id, finishedAt, game }) => {
       const roomId = this.ctx.storage.kv.get<string>(ROOM_ID_KEY)
+      const houseId = this.ctx.storage.kv.get<string>(HOUSE_ID_KEY)
       const worldId = this.ctx.storage.kv.get<RoomState>(ROOM_KEY)?.world
       const archive = this.env.ARCHIVE.getByName(ARCHIVE_NAME)
-      const kept = { id, ...(roomId === undefined ? {} : { roomId }), ...game }
+      const kept = {
+        id,
+        ...(roomId === undefined ? {} : { roomId }),
+        ...(houseId === undefined ? {} : { houseId }),
+        ...game,
+      }
       // A world's room seats its players by the hash of their token, as the world keeps them.
       return worldId === undefined
         ? archive.save(kept, finishedAt)
@@ -80,7 +91,8 @@ export class Room extends DurableObject<Env> {
   /**
    * Makes the room with this code for a house (`house` is its code), with every seat taken by the
    * people who said yes to an invitation; false when it already exists. With `world` the room is
-   * the lobby of a world they play together. Called by the house.
+   * the lobby of a world they play together. Called by the house, which also gives the id the
+   * archive knows it by (`houseId`), kept next to every game of the room.
    */
   async createForHouse(
     code: string,
@@ -88,11 +100,14 @@ export class Room extends DurableObject<Env> {
     seats: HouseSeat[],
     house: string,
     world = false,
+    houseId?: string,
   ): Promise<boolean> {
-    return this.make(
+    const made = await this.make(
       code,
       world ? newHouseLobbyRoom(field, seats, house) : newHouseRoom(field, seats, house),
     )
+    if (made && houseId !== undefined) this.ctx.storage.kv.put(HOUSE_ID_KEY, houseId)
+    return made
   }
 
   /**
@@ -143,7 +158,31 @@ export class Room extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (!(await this.mayCome(message))) {
+      // As full as a room is to anybody else who has no seat in it.
+      ws.send(JSON.stringify({ type: 'error', error: 'room-full' } satisfies ServerMessage))
+      ws.close(CLOSE_ROOM_FULL, 'room-full')
+      return
+    }
     await this.session().message(attachmentOf(ws).id, await this.withHashedToken(message))
+  }
+
+  /**
+   * Somebody new to a room of a house watches only when the house knows their browser: the family's
+   * names are not for whoever guesses a room's four letters (docs/plan.md, House). A house that is
+   * gone or doesn't answer knows nobody.
+   */
+  private async mayCome(raw: string | ArrayBuffer): Promise<boolean> {
+    const room = this.ctx.storage.kv.get<RoomState>(ROOM_KEY)
+    if (room?.house === undefined) return true
+    const message = parseClientMessage(raw)
+    if (message?.type !== 'join' || !newToHouseRoom(room, message.token)) return true
+    try {
+      return await this.env.HOUSE.getByName(room.house).knows(message.token)
+    } catch (error) {
+      console.error('could not ask the house who it knows', error)
+      return false
+    }
   }
 
   /**
@@ -168,8 +207,8 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * Runs for three reasons: a bot whose pause is over plays its move, a game the archive couldn't
-   * keep is tried again, and a room that nobody has touched for a day, or that everybody has left,
+   * Runs for four reasons: a bot whose pause is over plays its move, the invitation of a guest runs
+   * out, a game the archive couldn't keep is tried again, and a room that nobody has touched for a day, or that everybody has left,
    * is deleted. The room is kept for as long as a game is waiting for the archive, so that a game is
    * never lost with the room.
    */
@@ -194,8 +233,9 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * The next alarm, the earliest of four: when a bot plays, when a player of a world's battle has
-   * been away for a minute, soon when a game is waiting for the archive, else when the room expires.
+   * The next alarm, the earliest of five: when a bot plays, when a player of a world's battle has
+   * been away for a minute, when the invitation of a guest runs out, soon when a game is waiting for
+   * the archive, else when the room expires.
    */
   private schedule(): void {
     const later =
@@ -203,9 +243,11 @@ export class Room extends DurableObject<Env> {
         ? Date.now() + RETRY_AFTER_MS
         : (this.ctx.storage.kv.get<number>(TOUCHED_KEY) ?? Date.now()) + EXPIRES_AFTER_MS
     const room = this.ctx.storage.kv.get<RoomState>(ROOM_KEY)
-    const soon = [room?.botAt, room === undefined ? undefined : awayUntil(room)].filter(
-      (at): at is number => at !== undefined,
-    )
+    const soon = [
+      room?.botAt,
+      room === undefined ? undefined : awayUntil(room),
+      room === undefined ? undefined : invitationUntil(room),
+    ].filter((at): at is number => at !== undefined)
     void this.ctx.storage.setAlarm(Math.min(later, ...soon))
   }
 

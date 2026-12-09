@@ -1,11 +1,11 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { replayGame } from '../shared/game/index.ts'
-import { storedGameSchema } from '../shared/protocol.ts'
+import { gameSummarySchema, storedGameSchema } from '../shared/protocol.ts'
 import { computeOwnStats, computeStats } from '../shared/stats.ts'
 import { worldListSchema } from '../shared/world-protocol.ts'
 import type { WorldSummary } from '../shared/world-protocol.ts'
-import { ArchiveStore, MAX_WORLDS } from './archive-store.ts'
+import { ArchiveStore, HOUSE_GAMES, MAX_WORLDS } from './archive-store.ts'
 import type { NewGame, Sql } from './archive-store.ts'
 
 // This file runs on Node, with its built-in SQLite standing in for the Durable Object's.
@@ -331,6 +331,37 @@ describe('the archive store', () => {
       expect(upgraded.get(WON.id)?.finishedAt).toBe(5)
       upgraded.save({ ...WON, id: 'newer-newer-newe', roomId: 'room-one' }, 6)
       expect(new ArchiveStore(sqlOver(old)).roomCounts()).toEqual({ made: 0, rounds: [1] })
+    })
+  })
+
+  describe('the games of a house', () => {
+    it('keeps the house next to the game, never in it, and lists its games newest first', () => {
+      store.save({ ...WON, id: 'house-one-first-', houseId: 'house-one-house-' }, 1)
+      store.save({ ...WON, id: 'house-one-second', houseId: 'house-one-house-' }, 3)
+      store.save({ ...WON, id: 'house-two-game--', houseId: 'house-two-house-' }, 2)
+      store.save({ ...WON, id: 'no-house-game---' }, 4)
+      expect(store.houseList('house-one-house-').map(({ id }) => id)).toEqual([
+        'house-one-second',
+        'house-one-first-',
+      ])
+      expect(gameSummarySchema.safeParse(store.houseList('house-one-house-')[0]).success).toBe(true)
+      const [{ data } = { data: '' }] = database
+        .prepare("SELECT data FROM games WHERE id = 'house-one-first-'")
+        .all()
+      expect(data).not.toContain('house-one-house')
+      expect(store.get('house-one-first-')).not.toHaveProperty('houseId')
+    })
+
+    it('lists no more than the newest twenty', () => {
+      for (let index = 0; index < HOUSE_GAMES + 2; index++) {
+        store.save(
+          { ...WON, id: `house-game-${index.toString().padStart(5, '0')}`, houseId: 'h' },
+          index,
+        )
+      }
+      const listed = store.houseList('h')
+      expect(listed).toHaveLength(HOUSE_GAMES)
+      expect(listed[0]?.id).toBe(`house-game-${(HOUSE_GAMES + 1).toString().padStart(5, '0')}`)
     })
   })
 

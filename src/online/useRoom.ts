@@ -115,7 +115,12 @@ function reduce(previous: HookState, action: HookAction): HookState {
     case 'problem':
       // Somebody who is in the room already plays: a bot changed just as the game started was
       // too late, and the game on the screen says enough.
-      if (action.problem === 'game-started' && previous.state !== null) return previous
+      // So is a guest's seat that the field had no room for any more.
+      if (
+        (action.problem === 'game-started' || action.problem === 'room-full') &&
+        previous.state !== null
+      )
+        return previous
       return { ...previous, problem: action.problem }
     case 'refused':
       return previous.refused === action.refused

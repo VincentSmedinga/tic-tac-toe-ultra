@@ -586,6 +586,31 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
   A guest can leave at any time, also in the middle of a round, and is never in the stored game or the statistics.
 - **The owner of a room can invite a guest for the next round.** A guest who says yes gets a seat from the next round on, with the shape it has in the house (which is free, since the shapes of a house are unique), up to the room's twelve.
   This is the one way to sit down in a room whose game has started (see the seats under Decisions).
+  _Later (2026-12-09, #97):_ up to what the field takes (`maxPlayers`), not twelve on every field; see the guest's seat below. The rest stays.
+- **A room takes as many guests as want to watch, up to the size of a house** (2026-12-09, #97).
+  The cap is the 36 of a house (`HOUSE_LIMIT`), so a full house fits in one room.
+  The lobby of a world made from a house (#160) has no guests and isn't among the house's games: there is no game in it to watch.
+  Why: watching costs a room nothing but a socket.
+  Alternative: a fixed small number of guests.
+- **Only the people of the house watch its games** (2026-12-09, #97).
+  Somebody without a seat who comes into a room of a house is a guest only when the house knows their browser: it came into the house and wasn't taken out since. Anybody else finds the room full, also with its code or link; a guest also needs a name, which the house always has.
+  The house keeps the SHA-256 of the token of the last 200 browsers that came in, and the room asks it (`House.knows`) before it lets a stranger in.
+  Why: a house's code is six digits because a house shows the family's names, and a room's four letters are quickly guessed; somebody watching would also be in the house's list, where nobody could take them out.
+  Alternatives: anybody with the room's code (the names for whoever guesses four letters); a pass the house hands out for one room when "Kijk mee" is tapped (a message and a step more, for the same people).
+- **A guest is somebody on an open socket, nothing more** (2026-12-09, #97).
+  When the socket closes the guest is gone; coming back is coming in as a guest again. A guest's shape is the one it brings from the house when no player or other guest has it, and otherwise none.
+  Why: a seat is kept for a player who is only away because the turns wait for them; nothing waits for a guest.
+  Alternative: keeping guests for a while, as seats are.
+- **A guest's seat goes at the end of the turn order, from the next round** (2026-12-09, #97).
+  The owner taps "Uitnodigen" next to a guest; the guest has a minute to answer, as in a house (`INVITATION_MS`), and a yes gives a seat after the last one, which plays from the next round on; the round being played stays as it is.
+  The owner can only invite a guest with a shape nobody at the table has, while the room has fewer seats than the field takes (`maxPlayers`); a seat that was left still counts. When a yes takes the last seat, the other guests' invitations end.
+  Why: the turn order is the order of the seats, so a seat at the end changes nobody else's place; and a field holds only as many players as its rules can make winnable (see Against the computer).
+  Alternatives: the first seat that was left (the person who left would be replaced in the replay of earlier rounds); twelve on every field.
+- **The played games of a house come from the archive, by an id of the house** (2026-12-09, #97).
+  A house gives itself an id the first time it needs one (`archive-id` in its storage), the room keeps it, and every round it hands over carries it in a `house_id` column next to `room_id`; `GET /api/houses/<code>/games` gives the newest 20.
+  The house counts the rounds its rooms have stored (`played` in its state), and the app asks for the list again when that number grows.
+  Why: a code is used again once a house is gone, so it can't name the games of one house; the archive already keeps the games and their ranks, and the house would only keep a copy.
+  Alternatives: the code as the id; the house keeping its played games itself.
 - **Not now:** a chat and sending emoji; a ban, a "leave the house" button, and removing somebody who isn't free.
 
 ## World

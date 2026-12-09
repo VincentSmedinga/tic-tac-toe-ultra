@@ -4,6 +4,7 @@ import {
   MAX_MESSAGE_LENGTH,
   MAX_NAME_LENGTH,
   fieldSchema,
+  gameSummarySchema,
   roomCodeSchema,
   shapeSchema,
   toldFieldSchema,
@@ -127,9 +128,32 @@ export const houseStateSchema = z.object({
     .optional(),
   /** The room of the round the one who receives this is playing, made by the house. */
   room: roomCodeSchema.optional(),
+  /**
+   * The games being played in rooms of the house, the newest first: the room (where a guest goes
+   * to watch), its field, and who plays this round and who watches, by their ids in `members`.
+   */
+  games: z
+    .array(
+      z.object({
+        room: roomCodeSchema,
+        field: toldFieldSchema,
+        players: z.array(z.string()),
+        guests: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  /**
+   * How many games of the house's rooms the archive has: when it grows, the app asks for the played
+   * games again (`GET /api/houses/:code/games`).
+   */
+  played: z.number().int().min(0).optional(),
 })
 export type HouseState = z.infer<typeof houseStateSchema>
 export type HouseMember = HouseState['members'][number]
+
+/** What `GET /api/houses/:code/games` answers: the newest games played in the house's rooms. */
+export const houseGamesSchema = z.object({ games: z.array(gameSummarySchema) })
+export type HouseGames = z.infer<typeof houseGamesSchema>
 
 export const houseServerMessageSchema = z.discriminatedUnion('type', [
   houseStateSchema,

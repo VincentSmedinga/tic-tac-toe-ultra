@@ -1,14 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { HouseState } from '../../shared/house-protocol.ts'
+import type { GameSummary } from '../../shared/protocol.ts'
 import { Lost } from '../online/RoomPage.tsx'
 import { Screen } from '../styleguide/Screen.tsx'
 import { HouseEnter, HouseStopped, HouseView } from './HousePage.tsx'
 
 /**
- * A house (issues #95, #96 and #104): who you are before you come in, and the house from the
+ * A house (issues #95, #96, #97 and #104): who you are before you come in, and the house from the
  * inside, with who is there, the numbers after names that people share, what you can do with
  * somebody who is free, the shapes the others have, starting a game, an invitation and how the
- * others invited with you answered, and what somebody sees who was taken out. Use the toolbar's
+ * others invited with you answered, the games of the house with "Kijk mee", and what somebody sees
+ * who was taken out. Use the toolbar's
  * Thema, Licht of donker and Taal, and a phone's viewport, to see it in every look and language.
  */
 const meta = {
@@ -265,4 +267,64 @@ export const ConnectionLost: Story = {
   render: () => (
     <HouseView state={family} send={nothing} banner={<Lost onRetry={nothing} connecting />} />
   ),
+}
+
+/** Opa and Anna (2) play on 7 × 7 and Bas watches; below, the games played in the house. */
+const withGames: HouseState = {
+  ...family,
+  members: [
+    { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
+    { id: 'b', name: 'Opa', shape: 'fort', status: 'playing' },
+    { id: 'c', name: 'Anna', number: 2, shape: 'star', status: 'playing' },
+    { id: 'd', name: 'Bas', shape: 'moon', status: 'watching' },
+  ],
+  games: [
+    {
+      room: 'BCDF',
+      field: { width: 7, height: 7, winLength: 5 },
+      players: ['b', 'c'],
+      guests: ['d'],
+    },
+  ],
+  played: 2,
+}
+
+const PLAYED: GameSummary[] = [
+  {
+    id: 'playedplayedpla1',
+    finishedAt: Date.UTC(2026, 11, 9, 19, 42),
+    players: [
+      { id: 'fort', name: 'Opa' },
+      { id: 'heart', name: 'Anna' },
+    ],
+    result: { kind: 'won', winner: 'heart' },
+    width: 3,
+    height: 3,
+    moves: 7,
+  },
+  {
+    id: 'playedplayedpla2',
+    finishedAt: Date.UTC(2026, 11, 9, 19, 31),
+    players: [
+      { id: 'fort', name: 'Opa' },
+      { id: 'star', name: 'Anna' },
+      { id: 'moon', name: 'Bas' },
+    ],
+    result: { kind: 'draw' },
+    width: 5,
+    height: 5,
+    moves: 25,
+  },
+]
+
+/** The games of the house: one being played, with "Kijk mee", and the ones played before. */
+export const Games: Story = {
+  name: 'Spellen in het huis',
+  render: () => <HouseView state={withGames} send={nothing} played={PLAYED} />,
+}
+
+/** The played games could not be fetched: the game being played is still there. */
+export const GamesFailed: Story = {
+  name: 'Spellen in het huis: niet op te halen',
+  render: () => <HouseView state={withGames} send={nothing} played={null} playedFailed />,
 }
