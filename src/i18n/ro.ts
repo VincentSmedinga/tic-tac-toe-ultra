@@ -1,4 +1,5 @@
 import type { Dictionary } from './types.ts'
+import { roCountries } from './countries.ts'
 
 /**
  * The texts of the game in Romanian (română): a first version written by Claude. It has not been
@@ -8,6 +9,7 @@ import type { Dictionary } from './types.ts'
  * which takes "de": "20 de jocuri").
  */
 export const ro: Dictionary = {
+  ...roCountries,
   'app.title': 'X și 0 Ultra',
   'common.retry': 'Încearcă din nou',
   'common.createRoomFailed':
@@ -564,4 +566,52 @@ export const ro: Dictionary = {
   'ownStats.favourite': 'Forma ta preferată este {shape} ({games}).',
   'ownStats.unknown':
     'Pentru {games} nu se mai știe dacă ai câștigat; ele contează doar ca jucate.',
+
+  // The world (docs/architecture/world.md): the map screen.
+  'world.title': 'Lume',
+  'world.choose.title': 'Alege-ți țara',
+  'world.count': '{have} din {all} de țări',
+  'world.close': 'Închide',
+  'world.lives': '{left} din {total} vieți rămase',
+  'world.list.open': 'Listă',
+  'world.zoom.in': 'Mărește',
+  'world.zoom.out': 'Micșorează',
+  'world.zoom.mine': 'La țările tale',
+  'world.map.label': 'Tu ai {have}. Poți ataca {attack}.',
+  'world.map.labelNone': 'Tu ai {have}. Acum nu poți ataca nicio țară.',
+  'world.map.labelChoose': 'Harta Europei și a Africii de Nord. Alege țara în care începi.',
+  'world.loading': 'Harta se încarcă…',
+  'world.failed': 'Lumea nu a putut fi încărcată. Progresul tău nu s-a pierdut.',
+  'world.retry': 'Încearcă din nou',
+  'world.card.label': 'Țara aleasă',
+  'world.card.close': 'Închide cartonașul',
+  'world.card.level': '{level} · {character}: {hint}',
+  'world.card.borders': 'Se învecinează cu {countries} · {field}',
+  'world.card.neighbours': 'Se învecinează cu {countries}',
+  'world.card.notNeighbour': 'Încă nu te învecinezi cu {country}. Cucerește mai întâi {first}.',
+  'world.card.notNeighbourOnly': 'Încă nu te învecinezi cu {country}.',
+  'world.card.attack': 'Atacă {country}',
+  'world.card.start': 'Începe în {country}',
+  'world.card.own': 'A ta',
+  'world.card.ownedBy': 'A lui {name}',
+  'world.card.takenBy': 'Aleasă de {name}',
+  'world.card.noAttack': 'Acum nu poți ataca această țară.',
+  'world.list.attack.title': 'Atacă',
+  'world.list.attack.intro': {
+    one: 'Te învecinezi cu {count} țară, cea mai ușoară prima.',
+    few: 'Te învecinezi cu {count} țări, cea mai ușoară prima.',
+    other: 'Te învecinezi cu {count} de țări, cea mai ușoară prima.',
+  },
+  'world.list.none': 'Acum nu poți ataca nicio țară.',
+  'world.list.close': 'Închide lista',
+  'world.list.key': 'Culorile de pe hartă',
+  'world.key.own': 'A ta',
+  'world.key.open': 'Poți ataca',
+  'world.key.taken': 'Alese',
+  'world.list.attackButton': 'Atacă',
+  'world.list.chooseButton': 'Alege',
+  'world.list.row': '{level} · {character}',
+  'world.list.mine': 'A ta',
+  'world.list.all': 'Toate țările',
+  'world.list.allIntro': 'Alege țara în care începi, în ordine alfabetică.',
 }

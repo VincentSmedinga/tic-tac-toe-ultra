@@ -1,4 +1,5 @@
 import type { Dictionary } from './types.ts'
+import { fyCountries } from './countries.ts'
 
 /**
  * The texts of the game in Frisian (Frysk): a first version written by Claude, read through by a
@@ -7,6 +8,7 @@ import type { Dictionary } from './types.ts'
  * twenty-four after them (omega to each) are a first version by Claude that nobody has read yet.
  */
 export const fy: Dictionary = {
+  ...fyCountries,
   'app.title': 'Bûter, Tsiis en Aaien Ultra',
   'common.retry': 'Opnij besykje',
   'common.createRoomFailed': 'It meitsjen fan in keamer slagget no net. Besykje it sa noch ris.',
@@ -539,4 +541,51 @@ export const fy: Dictionary = {
   'ownStats.favourite': 'Dyn favorite foarm is {shape} ({games}).',
   'ownStats.unknown':
     'Fan {games} is net mear bekend oft do wûnst; dy telle allinnich mei as spile.',
+
+  // The world (docs/architecture/world.md): the map screen.
+  'world.title': 'Wrâld',
+  'world.choose.title': 'Kies dyn lân',
+  'world.count': '{have} fan {all} lannen',
+  'world.close': 'Slute',
+  'world.lives': '{left} fan {total} libbens oer',
+  'world.list.open': 'Lyst',
+  'world.zoom.in': 'Ynzoome',
+  'world.zoom.out': 'Utzoome',
+  'world.zoom.mine': 'Nei dyn lannen',
+  'world.map.label': 'Do hast {have}. Do kinst {attack} oanfalle.',
+  'world.map.labelNone': 'Do hast {have}. Do kinst no gjin lân oanfalle.',
+  'world.map.labelChoose': 'De kaart fan Europa en Noard-Afrika. Kies it lân dêr’t do yn begjinst.',
+  'world.loading': 'De kaart wurdt laden…',
+  'world.failed': 'De wrâld koe net laden wurde. Dyn foarútgong is net wei.',
+  'world.retry': 'Besykje it opnij',
+  'world.card.label': 'Keazen lân',
+  'world.card.close': 'Slute de kaart',
+  'world.card.level': '{level} · {character}: {hint}',
+  'world.card.borders': 'Grinzet oan {countries} · {field}',
+  'world.card.neighbours': 'Grinzet oan {countries}',
+  'world.card.notNeighbour': 'Do grinzest noch net oan {country}. Ferovsje earst {first}.',
+  'world.card.notNeighbourOnly': 'Do grinzest noch net oan {country}.',
+  'world.card.attack': 'Fal {country} oan',
+  'world.card.start': 'Begjin yn {country}',
+  'world.card.own': 'Fan dy',
+  'world.card.ownedBy': 'Fan {name}',
+  'world.card.takenBy': 'Keazen troch {name}',
+  'world.card.noAttack': 'Do kinst dit lân no net oanfalle.',
+  'world.list.attack.title': 'Oanfalle',
+  'world.list.attack.intro': {
+    one: 'Do grinzest oan {count} lân, it maklikste earst.',
+    other: 'Do grinzest oan {count} lannen, it maklikste earst.',
+  },
+  'world.list.none': 'Do kinst no gjin lân oanfalle.',
+  'world.list.close': 'Lyst slute',
+  'world.list.key': 'Kleuren op de kaart',
+  'world.key.own': 'Fan dy',
+  'world.key.open': 'Kinst oanfalle',
+  'world.key.taken': 'Keazen',
+  'world.list.attackButton': 'Oanfalle',
+  'world.list.chooseButton': 'Kies',
+  'world.list.row': '{level} · {character}',
+  'world.list.mine': 'Fan dy',
+  'world.list.all': 'Alle lannen',
+  'world.list.allIntro': 'Kies it lân dêr’t do yn begjinst, op alfabet.',
 }

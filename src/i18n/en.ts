@@ -1,4 +1,5 @@
 import type { Dictionary } from './types.ts'
+import { enCountries } from './countries.ts'
 
 /**
  * The texts of the game in English, written by Claude and read through by Vincent, who confirmed
@@ -7,6 +8,7 @@ import type { Dictionary } from './types.ts'
  * nobody has read yet, in all three languages.
  */
 export const en: Dictionary = {
+  ...enCountries,
   'app.title': 'Tic-Tac-Toe Ultra',
   'common.retry': 'Try again',
   'common.createRoomFailed': 'Making a room did not work just now. Please try again in a moment.',
@@ -537,4 +539,51 @@ export const en: Dictionary = {
   'ownStats.favourite': 'Your favourite shape is the {shape} ({games}).',
   'ownStats.unknown':
     'For {games} it is no longer known whether you won; they only count as played.',
+
+  // The world (docs/architecture/world.md): the map screen.
+  'world.title': 'World',
+  'world.choose.title': 'Choose your country',
+  'world.count': '{have} of {all} countries',
+  'world.close': 'Close',
+  'world.lives': '{left} of {total} lives left',
+  'world.list.open': 'List',
+  'world.zoom.in': 'Zoom in',
+  'world.zoom.out': 'Zoom out',
+  'world.zoom.mine': 'To your countries',
+  'world.map.label': 'You have {have}. You can attack {attack}.',
+  'world.map.labelNone': 'You have {have}. You can’t attack a country right now.',
+  'world.map.labelChoose': 'The map of Europe and North Africa. Choose the country you begin in.',
+  'world.loading': 'The map is loading…',
+  'world.failed': 'The world could not be loaded. Your progress is not lost.',
+  'world.retry': 'Try again',
+  'world.card.label': 'Chosen country',
+  'world.card.close': 'Close the card',
+  'world.card.level': '{level} · {character}: {hint}',
+  'world.card.borders': 'Borders {countries} · {field}',
+  'world.card.neighbours': 'Borders {countries}',
+  'world.card.notNeighbour': 'You don’t border {country} yet. Conquer {first} first.',
+  'world.card.notNeighbourOnly': 'You don’t border {country} yet.',
+  'world.card.attack': 'Attack {country}',
+  'world.card.start': 'Begin in {country}',
+  'world.card.own': 'Yours',
+  'world.card.ownedBy': '{name}’s',
+  'world.card.takenBy': 'Chosen by {name}',
+  'world.card.noAttack': 'You can’t attack this country right now.',
+  'world.list.attack.title': 'Attack',
+  'world.list.attack.intro': {
+    one: 'You border {count} country, the easiest first.',
+    other: 'You border {count} countries, the easiest first.',
+  },
+  'world.list.none': 'You can’t attack a country right now.',
+  'world.list.close': 'Close the list',
+  'world.list.key': 'Colours on the map',
+  'world.key.own': 'Yours',
+  'world.key.open': 'You can attack',
+  'world.key.taken': 'Chosen',
+  'world.list.attackButton': 'Attack',
+  'world.list.chooseButton': 'Choose',
+  'world.list.row': '{level} · {character}',
+  'world.list.mine': 'Yours',
+  'world.list.all': 'All countries',
+  'world.list.allIntro': 'Choose the country you begin in, in alphabetical order.',
 }
