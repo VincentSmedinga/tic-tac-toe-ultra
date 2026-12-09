@@ -18,7 +18,7 @@ It is loaded into every session, so it stays short: facts about one area go in `
 
 ## Way of working
 
-- **Planning.** Work is planned as GitHub issues in milestones (`0 · Foundation`, `1 · Playable 3×3`, `2 · Online`, `3 · Big field`, `4 · History`, `5 · Polish`, `6 · Huis`, `7 · Wereld`).
+- **Planning.** Work is planned as GitHub issues in milestones (`0 · Foundation`, `1 · Playable 3×3`, `2 · Online`, `3 · Big field`, `4 · History`, `5 · Polish`, `6 · Huis`, `7 · Wereld`, `8 · Azië`).
   - Labels: `app` (the frontend), `server` (the room server), `game` (the game engine and rules), `ops` (CI, deploys, tooling), `docs` or `bug`.
   - The [project board](https://github.com/users/VincentSmedinga/projects) "Tic-Tac-Toe Ultra" shows them: add a new issue there too and move it along the Status column (Todo, In Progress, Done).
   - Closed issues and merged pull requests move to Done by themselves.
