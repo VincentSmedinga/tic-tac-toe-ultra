@@ -177,6 +177,30 @@ describe('HousePage', () => {
     expect(screen.getByText('Je bent nog alleen. Geef de code aan de anderen.')).toBeVisible()
   })
 
+  it('cannot choose the shape of a bot that plays a game of the house', async () => {
+    const { sockets } = setup()
+    await enter()
+    const socket = await connected(sockets)
+    socket.receive({
+      ...house([
+        { id: 'a', name: 'Anna', status: 'free' },
+        { id: 'b', name: 'Bas', shape: 'star', status: 'playing' },
+        { id: 'c', name: 'Cor', shape: 'moon', status: 'playing' },
+      ]),
+      games: [
+        {
+          room: 'BCDF',
+          field: { width: 7, height: 7, winLength: 5 },
+          players: ['b', 'c'],
+          guests: [],
+          bots: ['cross', 'circle'],
+        },
+      ],
+    })
+    expect(screen.getByRole('button', { name: 'kruis, van Bot 1' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'cirkel, van Bot 2' })).toBeDisabled()
+  })
+
   it('chooses a shape, and the shapes of the others cannot be chosen', async () => {
     const { sockets } = setup()
     const user = await enter()

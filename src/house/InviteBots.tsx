@@ -1,5 +1,4 @@
 import { useId, useRef, useState } from 'react'
-import type { RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { hasCharacters } from '../../shared/bots.ts'
 import type { FieldSettings } from '../../shared/room.ts'
@@ -21,8 +20,6 @@ interface InviteBotsProps {
   full: BotsFull
   /** The most players the field takes, the one who invites counted. */
   fieldMax: number
-  /** The sentence under "+ Bot erbij". */
-  noteRef?: RefObject<HTMLParagraphElement | null>
 }
 
 /**
@@ -30,16 +27,7 @@ interface InviteBotsProps {
  * time to its level, character and shape and "Weghalen"; under them "+ Bot erbij" with how many more
  * can come, or why none can. The form starts without bots, so every bot can go.
  */
-export function InviteBots({
-  bots,
-  onChange,
-  field,
-  held,
-  more,
-  full,
-  fieldMax,
-  noteRef,
-}: InviteBotsProps) {
+export function InviteBots({ bots, onChange, field, held, more, full, fieldMax }: InviteBotsProps) {
   const t = useText()
   const noteId = useId()
   const [open, setOpen] = useState<number | null>(null)
@@ -47,8 +35,7 @@ export function InviteBots({
   const [said, setSaid] = useState('')
   const rows = useRef(new Map<number, HTMLButtonElement>())
   const addButton = useRef<HTMLButtonElement>(null)
-  const ownNote = useRef<HTMLParagraphElement>(null)
-  const note = noteRef ?? ownNote
+  const note = useRef<HTMLParagraphElement>(null)
   const characters = hasCharacters(field)
 
   const add = () => {

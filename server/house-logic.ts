@@ -149,15 +149,27 @@ function occupants(
   return [...present.map(({ member }) => member), ...kept(data, now)]
 }
 
-/** The shapes somebody in the house has: those who have it open and those it keeps. */
+/**
+ * The shapes of the bots of the games being played in the house: nobody in it takes one while that
+ * game runs, since shapes are unique in a house. A bot of an invitation has no shape held yet.
+ */
+function botShapes(data: HouseData, now: number): ShapeId[] {
+  return data.games.filter((game) => isRunning(game, now)).flatMap((game) => game.bots ?? [])
+}
+
+/**
+ * The shapes somebody in the house has: those who have it open, those it keeps, and the bots of
+ * the games being played.
+ */
 export function heldShapes(
   present: readonly Present[],
   data: HouseData,
   now: number,
 ): Set<ShapeId> {
-  return new Set(
-    occupants(present, data, now).flatMap(({ shape }) => (shape === undefined ? [] : [shape])),
-  )
+  return new Set([
+    ...occupants(present, data, now).flatMap(({ shape }) => (shape === undefined ? [] : [shape])),
+    ...botShapes(data, now),
+  ])
 }
 
 /** What this person is doing in the house. */
@@ -192,7 +204,9 @@ export function join(
   if (!before && new Set(rest.map((person) => person.token)).size >= HOUSE_LIMIT) {
     return { ok: false, error: 'house-full' }
   }
-  const holds = (candidate: ShapeId) => rest.some((person) => person.shape === candidate)
+  const bots = botShapes(data, now)
+  const holds = (candidate: ShapeId) =>
+    bots.includes(candidate) || rest.some((person) => person.shape === candidate)
   const had = before?.shape ?? kept(data, now).find((person) => person.token === token)?.shape
   const wanted = shape !== undefined && !holds(shape) ? shape : undefined
   const keptShape = had !== undefined && !holds(had) ? had : undefined
@@ -221,7 +235,9 @@ export function choose(
 ): Joined {
   if (statusOf(data, member.token, now) !== 'free') return { ok: false, error: 'not-free' }
   const rest = occupants(present, data, now).filter((person) => person.token !== member.token)
-  if (rest.some((person) => person.shape === shape)) return { ok: false, error: 'shape-taken' }
+  if (rest.some((person) => person.shape === shape) || botShapes(data, now).includes(shape)) {
+    return { ok: false, error: 'shape-taken' }
+  }
   return { ok: true, member: { ...member, shape } }
 }
 
@@ -440,7 +456,9 @@ export function reported(
     const before = [...guests, ...game.players].find(({ token }) => token === person.token)
     const others = occupants(present, data, now).filter(({ token }) => token !== person.token)
     const shape =
-      person.shape !== undefined && !others.some((other) => other.shape === person.shape)
+      person.shape !== undefined &&
+      !others.some((other) => other.shape === person.shape) &&
+      !botShapes(data, now).includes(person.shape)
         ? person.shape
         : undefined
     return {

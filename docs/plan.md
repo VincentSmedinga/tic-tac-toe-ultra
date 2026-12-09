@@ -623,10 +623,11 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
   A new bot gets the first free shape in the order of the shapes, skipping the house and the other bots; the house refuses a bot with somebody's shape.
   Why: shapes are unique in a house, so a bot with somebody's shape would read as that person on the board and in the games of the house.
   Alternative: free in the room only (more shapes, but confusing).
-- **The house doesn't hold a bot's shape while it invites; a bot whose shape is taken meanwhile moves on** (2026-12-09, #139).
+- **The house holds a bot's shape while its game runs, not while it invites; a bot whose shape is taken during the invitation moves on** (2026-12-09, #139).
   Somebody who is free may take a bot's shape during the minute of an invitation: the house then gives that bot the first shape nobody has when it makes the room, and the form does the same while it is open.
-  Why: a bot isn't in "Wie er is", so a shape held by it would be refused in the shape picker without anybody to see who has it.
-  Alternative: holding the shapes of bots in invitations and games (the picker would need to show them).
+  While the game runs its bots' shapes are held like a player's: nobody chooses them or comes in with them, and the shape picker shows them as "kruis, van Bot 1".
+  Why: the state names the bots of a running game (`games`), so the picker can say whose a shape is; the bots of an invitation are known only to its people, so holding them would refuse a shape with nobody to see who has it.
+  Alternatives: holding the bots' shapes from the invitation on (the state would need to show them to everybody); never holding them (a person and a bot with one shape on the house's list).
 - **An invitation says the number of bots in words**: "met één bot" up to "met vier bots", one text per number (2026-12-07, #139).
   Why: it reads as a sentence and every language says its own numbers; there are only four.
   Alternative: a plural text with a digit.

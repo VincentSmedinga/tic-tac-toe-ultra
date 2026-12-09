@@ -246,6 +246,47 @@ describe('bots in an invitation of a house', () => {
   })
 })
 
+describe('the shapes of bots in a game of the house', () => {
+  const anna = person('a', 'Anna', 'heart', 1)
+  const bas = person('b', 'Bas', 'star', 2)
+  const cor = person('c', 'Cor', 'moon', 3)
+  const field = { width: 7, height: 7, winLength: 5 }
+
+  /** Anna and Bas play with a bot that has the circle. */
+  function playing(): HouseData {
+    const result = invite([anna, bas, cor], EMPTY_HOUSE, anna, ['b'], field, 0, false, [
+      { level: 'medium', character: 'balanced', shape: 'circle' },
+    ])
+    if (!result.ok) throw new Error(result.error)
+    const yes = answer(result.data, 'token-b', true)
+    if (!yes.ok) throw new Error(yes.error)
+    const invitation = yes.data.invitations[0] ?? fail()
+    return gameMade(settle(yes.data, 0).data, invitation, 'BCDF', 0, ['circle'])
+  }
+
+  it('are held while the game runs: nobody chooses one or comes in with it', () => {
+    const data = playing()
+    expect(choose([anna, bas, cor], cor.member, 'circle', data, 1)).toEqual({
+      ok: false,
+      error: 'shape-taken',
+    })
+    expect(joined(join([anna, bas], 'token-d', 'Dirk', 'circle', 1, data)).shape).toBeUndefined()
+    // Nor does a bot of another game.
+    const dirk = person('d', 'Dirk', 'bolt', 4)
+    const again = (shape: ShapeId) =>
+      invite([anna, bas, cor, dirk], data, cor, ['d'], field, 1, false, [
+        { level: 'easy', character: 'wild', shape },
+      ])
+    expect(again('circle')).toEqual({ ok: false, error: 'shape-taken' })
+    expect(again('square').ok).toBe(true)
+  })
+
+  it('are free again once the round is over', () => {
+    const over = reported(playing(), 'BCDF', { kind: 'over', round: 0, winner: null }, 1)
+    expect(choose([anna, bas, cor], cor.member, 'circle', over, 1).ok).toBe(true)
+  })
+})
+
 function fail(): never {
   throw new Error('missing')
 }
