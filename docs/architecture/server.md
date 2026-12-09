@@ -26,8 +26,10 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - `GET /api/rooms/:code`: whether the room exists.
 - `GET /api/rooms/:code/ws`: the WebSocket.
 - `POST /api/houses`, `GET /api/houses/:code` and `GET /api/houses/:code/ws`: the same for a house, see [house.md](house.md).
-- A house makes a room itself, through the room's `createForHouse` (no route): every seat taken, with its name and shape, so the game is on at once and `join` from anybody else answers `room-full`.
-- A room made by a house keeps its code (`house` in `RoomState`, sent in the state) and tells it about its rounds (`RoomReport`: `over` with the winner and the game's id, `started` with the players of a rematch) through `Host.report`; a room without a house or a world tells nothing (`room-session.test.ts`).
+- `GET /api/houses/:code/games`: the played games of a house, as `GameSummary`s (`houseGamesSchema`), newest first, at most 20 (`HOUSE_GAMES`), `no-store`; 404 for a house that doesn't exist (`index.test.ts`).
+- A house makes a room itself, through the room's `createForHouse` (no route): every seat taken, with its name and shape, so the game is on at once and `join` from anybody else makes them a guest, see Guests below.
+- A room made by a house keeps its code (`house` in `RoomState`, sent in the state) and tells it about its rounds through `Host.report`; a room without a house or a world tells nothing (`room-session.test.ts`).
+- `RoomReport` is `over` with the winner and the game's id, `started` with the players of a rematch, `guests` with who watches, `seated` with a guest who got a seat, and `kept` when the archive has a round.
 - A world makes a room the same way, through `createForWorld`, for a battle between two of its players, see Worlds, Together.
 - `GET /api/games/:id`: a `StoredGame` for anyone who has the id.
 - `GET /api/games`: the games of one browser, as `GameSummary`s, newest first, a page at a time.
@@ -61,6 +63,20 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - When nobody is left, the session calls `Host.remove()`: the Durable Object records it and sets its alarm for now, and the alarm deletes the room as soon as no game waits for the archive and no socket is open (`mayGo` in `room-expiry.ts`).
 - Leaving never touches the archive: the game was kept when the round ended and stays in the games of everybody who played it.
 - Tests: `room-logic.test.ts` (leaving after a round), `room-session.test.ts` (leaving the evening), `room-expiry.test.ts` and `e2e/online.spec.ts`.
+
+## Guests
+
+- Only a room made by a house has guests: `join` with a token that has no seat there adds a guest (`Guest` in `room-logic.ts`) instead of answering `room-full`.
+- A guest needs a name (without one: `room-full`) and gets an id of its own (`g1`, `g2`, …, `guestId`), never a seat's.
+- A guest keeps the shape it brings only while no seat or other guest has it.
+- A room holds at most 36 guests (`MAX_GUESTS`, the size of a house); one more is `room-full`.
+- A guest is in the `state` of everybody (`guests`: id, name, shape, `invited` while an invitation runs) and is `you` in its own; its `move`, `choose`, `start` and `rematch` answer `not-joined`.
+- A guest may `leave` at any time, also during a round: it is taken out and its socket closed with `CLOSE_LEFT`.
+- A guest whose last socket closes is gone (`withoutGoneGuests`); nothing is kept for it.
+- The first seat may say `invite-guest` with a guest's id: refused with `no-guest`, `shape-needed`, `shape-taken`, or `room-full` once the room has as many seats as the field takes (`maxPlayers`, a seat that was left counts).
+- The guest answers with `answer` within a minute (`INVITATION_MS`), or `no-invitation`; the room's alarm also wakes for the invitation that lapses first (`invitationUntil`).
+- A yes adds a seat after the last one with `from`, the next round: `playingSeats` leaves it out of the round being played, so its `move` answers `not-your-turn` until then and it isn't in that `finishedGame`.
+- Guests are never in `finishedGame` or the archive (`room-session.test.ts`).
 
 ## Bots in a room
 
@@ -100,6 +116,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - A bot is a stored player with `ai: { level, character }` (`storedPlayerSchema`) and no name; games from before have none and read as before.
 - A bot has no owner and no token, so nothing about it is in the `players` table; an owner handed over as a bot's player gets no `player_id`.
 - A battle of a world is stored with its `world_id` next to it (`archive-store.ts`), as a room's `room_id` is, never inside the stored game.
+- A round of a room made by a house is stored with the house's id (`house_id`, the house's `archive-id`, not its code, which is used again), and `houseList` gives the newest 20 of one house (`archive-store.test.ts`).
 - `GET /api/games` leaves the battles of a world out: they are shown in their world; the statistics count them like every game with bots (`archive-store.test.ts`).
 - The bot of a world's battle is a stored player with `ai` and its `country` (the code); games from before have none and read as before.
 - `GET /api/games/:id` says the `worldId` of a battle, read from the `world_id` column, so the page of the game can link to its world.
