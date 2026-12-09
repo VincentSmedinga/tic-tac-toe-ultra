@@ -17,7 +17,14 @@ import type { ShapeId } from '../shapes/shapes.ts'
 /** Who holds a country. A bot country holds itself, or one it took from somebody. */
 export type Holder =
   | { readonly kind: 'me' }
-  | { readonly kind: 'player'; readonly id: string; readonly shape: ShapeId; readonly name: string }
+  | {
+      readonly kind: 'player'
+      readonly id: string
+      readonly shape: ShapeId
+      readonly name: string
+      /** This player isn't there now: their countries are locked. */
+      readonly away: boolean
+    }
   | { readonly kind: 'bot'; readonly country: CountryCode }
 
 export interface CountryState {
@@ -46,9 +53,20 @@ export interface Taken {
   readonly name: string
 }
 
-function playerHolder(player: WorldPlayer | undefined, me: string, id: string): Holder {
+function playerHolder(
+  player: WorldPlayer | undefined,
+  me: string,
+  id: string,
+  present: ReadonlySet<string>,
+): Holder {
   if (id === me) return { kind: 'me' }
-  return { kind: 'player', id, shape: player?.shape ?? 'cross', name: player?.name ?? '' }
+  return {
+    kind: 'player',
+    id,
+    shape: player?.shape ?? 'cross',
+    name: player?.name ?? '',
+    away: !present.has(id),
+  }
 }
 
 /** The countries of a world played now, from the point of view of the player `me`. */
@@ -69,6 +87,7 @@ export function viewWorld(
             world.players.find(({ id }) => id === owner.id),
             me,
             owner.id,
+            present,
           )
         : { kind: 'bot', country: owner?.country ?? code }
     const checked = checkAttack(world, map, me, code, present)
@@ -97,7 +116,7 @@ export function viewChoice(map: WorldMap, taken: readonly Taken[] = []): WorldVi
       level,
       character,
       holder: by
-        ? { kind: 'player', id: code, shape: by.shape, name: by.name }
+        ? { kind: 'player', id: code, shape: by.shape, name: by.name, away: false }
         : { kind: 'bot', country: code },
       open: !by,
       blocked: by ? 'locked' : null,

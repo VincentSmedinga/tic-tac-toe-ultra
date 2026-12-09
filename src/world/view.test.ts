@@ -54,12 +54,13 @@ describe('the countries of a world', () => {
       owners: { ...world.owners, DEU: { kind: 'player', id: 'ties' } },
     } as const
     const state = viewWorld(together, WORLD_MAP, ME).states.get('DEU')
-    expect(state?.holder).toEqual({ kind: 'player', id: 'ties', shape: 'circle', name: 'Ties' })
+    const ties = { kind: 'player', id: 'ties', shape: 'circle', name: 'Ties' }
+    expect(state?.holder).toEqual({ ...ties, away: false })
     expect(state?.open).toBe(true)
-    // Ties isn't there: the country is locked.
-    expect(viewWorld(together, WORLD_MAP, ME, new Set([ME])).states.get('DEU')?.blocked).toBe(
-      'locked',
-    )
+    // Ties isn't there: the country is locked, and the map draws it as away.
+    const locked = viewWorld(together, WORLD_MAP, ME, new Set([ME])).states.get('DEU')
+    expect(locked?.blocked).toBe('locked')
+    expect(locked?.holder).toEqual({ ...ties, away: true })
   })
 })
 

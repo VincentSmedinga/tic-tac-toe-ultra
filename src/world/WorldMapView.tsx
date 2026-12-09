@@ -16,16 +16,15 @@ import type { CountryState } from './view.ts'
 const LABEL_PX = 12
 const STRIPE_PERIOD_PX = 8
 const STRIPE_WIDTH_PX = 3.5
+const LOCKED_PERIOD_PX = 6
 
 interface WorldMapViewProps {
   geometry: MapGeometry
   view: View
   size: Size
   states: ReadonlyMap<CountryCode, CountryState>
-  /** Your shape, drawn on the country you began in. */
-  shape: ShapeId | null
-  /** The country you began in. */
-  home: CountryCode | null
+  /** The shapes drawn on the map: each on the country its player began in. */
+  homes: readonly Home[]
   chosen: CountryCode | null
   /** The countries that can be reached with the keyboard, in the order of the tab key. */
   targets: readonly CountryCode[]
@@ -35,10 +34,17 @@ interface WorldMapViewProps {
   attachWrapper: (element: HTMLElement | null) => void
 }
 
+/** A shape on the country its player began in. */
+export interface Home {
+  readonly code: CountryCode
+  readonly shape: ShapeId
+}
+
 /** The attributes the stylesheet paints a country with. */
 interface Paint {
   'data-holder'?: string
   'data-level'?: string
+  'data-away'?: string
   style?: CSSProperties
 }
 
@@ -50,7 +56,9 @@ function paint(states: ReadonlyMap<CountryCode, CountryState>, code: CountryCode
   if (holder.kind === 'player') {
     return {
       'data-holder': 'player',
-      style: { ['--fill' as string]: `var(--shape-${holder.shape})` },
+      ...(holder.away ? { 'data-away': '' } : {}),
+      // Away: the stylesheet mixes the colour into grey, so it goes in a name of its own.
+      style: { [holder.away ? '--shape-colour' : '--fill']: `var(--shape-${holder.shape})` },
     }
   }
   // A bot country that has been taken by another one plays, and is drawn, as the one that took it.
@@ -70,8 +78,7 @@ export function WorldMapView({
   view,
   size,
   states,
-  shape,
-  home,
+  homes,
   chosen,
   targets,
   name,
@@ -87,6 +94,10 @@ export function WorldMapView({
   const codes = Object.keys(geometry.land).filter((code) => code !== OUTSIDE)
   const outside = geometry.land[OUTSIDE]
   const outsideSea = geometry.sea[OUTSIDE]
+  const locked = codes.filter((code) => {
+    const holder = states.get(code)?.holder
+    return holder?.kind === 'player' && holder.away
+  })
 
   const select = (event: MouseEvent<SVGSVGElement>) => {
     const target = event.target instanceof Element ? event.target.closest('[data-code]') : null
@@ -128,6 +139,19 @@ export function WorldMapView({
             <rect width={period} height={period} className="world-hatch-ground" />
             <rect width={1.5 * unit} height={period} className="world-hatch-line" />
           </pattern>
+          <pattern
+            id={`locked-${id}`}
+            patternUnits="userSpaceOnUse"
+            width={LOCKED_PERIOD_PX * unit}
+            height={LOCKED_PERIOD_PX * unit}
+            patternTransform="rotate(-45)"
+          >
+            <rect
+              width={1.5 * unit}
+              height={LOCKED_PERIOD_PX * unit}
+              className="world-locked-line"
+            />
+          </pattern>
         </defs>
 
         {outsideSea && <path className="world-sea" data-outside="" d={outsideSea} />}
@@ -158,6 +182,17 @@ export function WorldMapView({
             />
           ) : null
         })}
+
+        {/* The countries of a player who is away: greyed out, with a hatch over their colour. */}
+        {locked.map((code) => (
+          <path
+            key={code}
+            className="world-locked"
+            data-code={code}
+            d={geometry.land[code]?.d}
+            fill={`url(#locked-${id})`}
+          />
+        ))}
 
         <path className="world-border-sea" d={geometry.seaBorders} />
         <path className="world-border-land" d={geometry.landBorders} />
@@ -190,18 +225,23 @@ export function WorldMapView({
           <path className="world-chosen" d={geometry.land[chosen].d} />
         )}
 
-        {shape && home && geometry.land[home] && (
-          // Your shape in the page's colour, so that it shows on your own colour, as big as a button.
-          <g
-            className="world-home"
-            aria-hidden="true"
-            transform={`translate(${geometry.land[home].label.x - 14 * unit} ${geometry.land[home].label.y - 14 * unit}) scale(${(28 * unit) / 64})`}
-          >
-            {PATHS[shape].map((d) => (
-              <path key={d} d={d} />
-            ))}
-          </g>
-        )}
+        {homes.map(({ code, shape }) => {
+          const spot = geometry.land[code]?.label
+          if (!spot) return null
+          // The shape in the page's colour, so that it shows on its own colour, as big as a button.
+          return (
+            <g
+              key={code}
+              className="world-home"
+              aria-hidden="true"
+              transform={`translate(${spot.x - 14 * unit} ${spot.y - 14 * unit}) scale(${(28 * unit) / 64})`}
+            >
+              {PATHS[shape].map((d) => (
+                <path key={d} d={d} />
+              ))}
+            </g>
+          )
+        })}
 
         <g
           className="world-labels"

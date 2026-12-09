@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { gamePath, parseRoute, roomPath, worldPath } from './route.ts'
+import { gamePath, parseRoute, replaceWith, roomPath, worldPath } from './route.ts'
+
+describe('replaceWith', () => {
+  it('puts another address in the place of this one, without a new entry in the history', () => {
+    window.history.pushState(null, '', '/kamer/BCDF')
+    const entries = window.history.length
+    replaceWith('/wereld/abcdefghijklmnop')
+    expect(window.location.pathname).toBe('/wereld/abcdefghijklmnop')
+    expect(window.history.length).toBe(entries)
+    window.history.replaceState(null, '', '/')
+  })
+})
 
 describe('parseRoute', () => {
   it('knows the start screen, and takes anything it does not know for it', () => {

@@ -1146,3 +1146,42 @@ describe.each([
     expect(dutchLeaks(language)).toEqual([])
   })
 })
+
+describe('the room of a world', () => {
+  const field = { width: 7, height: 7, winLength: 5 }
+  const anna = { id: 'X', name: 'Anna', shape: 'cross', connected: true } as const
+  const bo = { id: 'O', name: 'Bo', shape: 'circle', connected: true } as const
+  const lobby = (countries: Record<string, string>, world?: string): StateMessage => ({
+    ...state([anna, bo], 'X', field, 3),
+    lobby: { countries, ...(world === undefined ? {} : { world }) },
+  })
+
+  it('shows the lobby of the world, and says what the room refuses', async () => {
+    const { socket } = await connected()
+    socket.receive(lobby({ O: 'BEL' }))
+    expect(await screen.findByText('Kies het land waar je in begint.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Bot hier/ })).toBeNull()
+    socket.receive({ type: 'error', error: 'country-taken' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Dat land heeft iemand anders net gekozen. Kies een ander land.',
+    )
+  })
+
+  it('goes to the world once the room has made it, in the place of the room in the history', async () => {
+    window.history.pushState(null, '', '/kamer/BCDF')
+    const entries = window.history.length
+    const { socket } = await connected()
+    socket.receive(lobby({ X: 'NLD', O: 'BEL' }))
+    await waitFor(() => {
+      expect(getLastRoom()).toBe('BCDF')
+    })
+    socket.receive(lobby({ X: 'NLD', O: 'BEL' }, 'abcdefghijklmnop'))
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/wereld/abcdefghijklmnop')
+    })
+    expect(window.history.length).toBe(entries)
+    // The room has done its job: the start screen doesn't lead back to it.
+    expect(getLastRoom()).toBeNull()
+    window.history.replaceState(null, '', '/')
+  })
+})
