@@ -24,6 +24,7 @@ function fakeHouse() {
   let data: HouseData = EMPTY_HOUSE
   const rooms: { field: unknown; seats: HouseSeat[] }[] = []
   let roomsFail = false
+  let ids = 0
   const host: HouseHost = {
     code: '123456',
     sockets: () => sockets.map(({ id, member, open }) => ({ id, member, open })),
@@ -52,6 +53,7 @@ function fakeHouse() {
       rooms.push({ field, seats })
       return Promise.resolve(`BCD${'FGHJ'[rooms.length - 1] ?? 'K'}`)
     },
+    newId: () => `new-${(ids += 1).toString()}`,
   }
   const session = new HouseSession(host)
   const connect = (id: string) => {
@@ -366,6 +368,86 @@ describe('the rooms of a house', () => {
     house.session.report('BCDF', { kind: 'started', round: 1, playing: [tokenA] })
     expect(statuses(house.lastState(cor))).toEqual(['Anna playing', 'Bas free', 'Cor free'])
     expect(house.lastState(anna)?.room).toBe('BCDF')
+  })
+
+  it('lists the games being played, with who plays, and leaves out one that is over', async () => {
+    const { house, cor } = await playing()
+    expect(house.lastState(cor)?.games).toEqual([
+      { room: 'BCDF', field: CLASSIC, players: ['1', '2'], guests: [] },
+    ])
+    house.session.report('BCDF', { kind: 'over', round: 0, winner: null })
+    expect(house.lastState(cor)?.games).toEqual([])
+  })
+
+  it('shows a guest as watching while the room says so, with the shape of the house', async () => {
+    const { house, anna, cor } = await playing()
+    house.session.report('BCDF', {
+      kind: 'guests',
+      guests: [{ token: tokenC, name: 'Cor', shape: 'moon' }],
+    })
+    expect(statuses(house.lastState(anna))).toEqual(['Anna playing', 'Bas playing', 'Cor watching'])
+    expect(house.lastState(anna)?.games?.[0]?.guests).toEqual(['3'])
+    // Cor goes to the room, and the house page closes: Cor stays in the list, watching.
+    cor.open = false
+    house.session.closed()
+    expect(statuses(house.lastState(anna))).toEqual(['Anna playing', 'Bas playing', 'Cor watching'])
+    expect(house.lastState(anna)?.members.at(-1)).toEqual({
+      id: '3',
+      name: 'Cor',
+      shape: 'moon',
+      status: 'watching',
+    })
+    // Nobody takes the shape of a guest.
+    const dirk = house.connect('4')
+    await house.say(dirk, { type: 'join', token: 'dddddddddddddddd', name: 'Dirk', shape: 'moon' })
+    expect(house.lastState(dirk)?.members.find(({ id }) => id === '4')).toEqual({
+      id: '4',
+      name: 'Dirk',
+      status: 'free',
+    })
+    house.session.report('BCDF', { kind: 'guests', guests: [] })
+    expect(statuses(house.lastState(anna))).toEqual(['Anna playing', 'Bas playing', 'Dirk free'])
+  })
+
+  it('gives a guest it never saw a new id, and no shape that somebody in the house has', async () => {
+    const { house, anna } = await playing()
+    house.session.report('BCDF', {
+      kind: 'guests',
+      guests: [{ token: 'eeeeeeeeeeeeeeee', name: 'Eva', shape: 'heart' }],
+    })
+    expect(house.lastState(anna)?.members.at(-1)).toEqual({
+      id: 'new-1',
+      name: 'Eva',
+      status: 'watching',
+    })
+  })
+
+  it('makes a guest who got a seat a player of the game, from the next round in the list too', async () => {
+    const { house, anna, cor } = await playing()
+    house.session.report('BCDF', {
+      kind: 'guests',
+      guests: [{ token: tokenC, name: 'Cor', shape: 'moon' }],
+    })
+    cor.open = false
+    house.session.closed()
+    house.session.report('BCDF', {
+      kind: 'seated',
+      person: { token: tokenC, name: 'Cor', shape: 'moon' },
+    })
+    house.session.report('BCDF', { kind: 'guests', guests: [] })
+    expect(statuses(house.lastState(anna))).toEqual(['Anna playing', 'Bas playing', 'Cor playing'])
+    house.session.report('BCDF', { kind: 'over', round: 0, winner: 'heart' })
+    house.session.report('BCDF', { kind: 'started', round: 1, playing: [tokenA, tokenB, tokenC] })
+    expect(house.lastState(anna)?.games).toEqual([
+      { room: 'BCDF', field: CLASSIC, players: ['1', '2', '3'], guests: [] },
+    ])
+  })
+
+  it('counts the games the archive has, so that the app asks for the played ones again', async () => {
+    const { house, cor } = await playing()
+    expect(house.lastState(cor)?.played).toBe(0)
+    house.session.report('BCDF', { kind: 'kept', gameId: 'abcdefghijklmnop' })
+    expect(house.lastState(cor)?.played).toBe(1)
   })
 
   it('pays no attention to a room it did not make', async () => {

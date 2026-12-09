@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { computeOwnStats, computeStats } from '../shared/stats.ts'
 import worker from './index.ts'
 import type { Env } from './env.ts'
+import { houseGamesSchema } from '../shared/house-protocol.ts'
 import { worldListSchema } from '../shared/world-protocol.ts'
 import { WorldSession } from './world-session.ts'
 import type { WorldData } from './world-session.ts'
@@ -14,6 +15,20 @@ const STORED = {
   moves: [],
   players: [{ id: 'X' }, { id: 'O' }],
   result: { kind: 'draw' },
+}
+
+/** A game of a house's room, as the archive lists it. */
+const HOUSE_GAME = {
+  id: 'housegamehousega',
+  finishedAt: 1,
+  players: [
+    { id: 'cross', name: 'Anna' },
+    { id: 'circle', name: 'Bas' },
+  ],
+  result: { kind: 'won', winner: 'cross' },
+  width: 3,
+  height: 3,
+  moves: 5,
 }
 
 /** A battle of a world, as the archive answers it: with its world. */
@@ -87,6 +102,7 @@ function fakeEnv(existing: readonly string[] = []) {
           listed.push({ token, limit, before })
           return Promise.resolve({ games: [] })
         },
+        houseGames: (id: string) => Promise.resolve(id === 'house-of-123456' ? [HOUSE_GAME] : []),
       }),
     },
     HOUSE: {
@@ -97,6 +113,7 @@ function fakeEnv(existing: readonly string[] = []) {
           return Promise.resolve(true)
         },
         exists: () => Promise.resolve(houses.has(code)),
+        archiveId: () => Promise.resolve(houses.has(code) ? `house-of-${code}` : null),
         fetch: (request: Request) => {
           forwarded.push(request)
           return Promise.resolve(new Response(null, { status: houses.has(code) ? 200 : 404 }))
@@ -516,6 +533,16 @@ describe('a house', () => {
     for (const path of ['/api/houses/12345', '/api/houses/BCDF', '/api/houses/123456/other']) {
       expect((await call(path)).status, path).toBe(404)
     }
+  })
+
+  it('lists the games of its rooms from the archive, by its id there, and none of a house that is gone', async () => {
+    const { env } = fakeEnv(['123456'])
+    const response = await call('/api/houses/123456/games', undefined, env)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(houseGamesSchema.parse(await response.json())).toEqual({ games: [HOUSE_GAME] })
+    expect((await call('/api/houses/654321/games', undefined, env)).status).toBe(404)
+    expect((await call('/api/houses/123456/games', { method: 'POST' }, env)).status).toBe(405)
   })
 
   it('hands its WebSocket to the house, from this site only', async () => {

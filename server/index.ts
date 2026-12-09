@@ -8,6 +8,7 @@ import {
   tokenSchema,
 } from '../shared/protocol.ts'
 import { houseCodeSchema } from '../shared/house-protocol.ts'
+import type { HouseGames } from '../shared/house-protocol.ts'
 import {
   attackIdSchema,
   attackRequestSchema,
@@ -48,6 +49,8 @@ const STATS_MAX_AGE = 30
  *   POST /api/houses         make a house, answers { code }, six digits
  *   GET  /api/houses/:code   answers { exists }
  *   GET  /api/houses/:code/ws the WebSocket of the house, which is a Durable Object
+ *   GET  /api/houses/:code/games the newest games played in the rooms of the house, from the
+ *                            archive
  *   GET  /api/games/:id      a finished game as it was kept, for anyone who has the id; a battle
  *                            of a world says which world (worldId)
  *   GET  /api/games          the games of the browser whose token is in the X-Player-Token header
@@ -138,6 +141,16 @@ async function houses(parts: string[], request: Request, env: Env): Promise<Resp
     return Response.json({ exists: await house.exists() })
   }
   if (parts.length === 4 && parts[3] === 'ws') return refusedSocket(request) ?? house.fetch(request)
+  if (parts.length === 4 && parts[3] === 'games') {
+    if (request.method !== 'GET') return methodNotAllowed('GET')
+    const id = await house.archiveId()
+    if (id === null) return notFound()
+    const games = await env.ARCHIVE.getByName(ARCHIVE_NAME).houseGames(id)
+    // The list changes with every game the house's rooms finish.
+    return Response.json({ games } satisfies HouseGames, {
+      headers: { 'Cache-Control': 'no-store' },
+    })
+  }
   return notFound()
 }
 

@@ -91,6 +91,8 @@ describe('the house as somebody sees it', () => {
         { id: 'b', name: 'Bas', shape: 'star', status: 'free' },
         { id: 'c', name: 'anna', number: 2, status: 'free' },
       ],
+      games: [],
+      played: 0,
     })
   })
 

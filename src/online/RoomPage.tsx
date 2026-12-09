@@ -69,6 +69,8 @@ const PROBLEMS: Record<Exclude<RoomProblem, 'you-left'>, PlainKey> = {
   'not-your-turn': 'problem.generic',
   'out-of-bounds': 'problem.generic',
   'cell-taken': 'problem.generic',
+  'no-guest': 'problem.generic',
+  'no-invitation': 'problem.noInvitation',
 }
 
 /** A room: waiting for the other player, and then the two of you together. */

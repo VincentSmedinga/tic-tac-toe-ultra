@@ -40,6 +40,8 @@ export interface HouseHost {
    * answers its code; null when no room could be made. Must not throw.
    */
   makeRoom(field: Invitation['field'], seats: HouseSeat[]): Promise<string | null>
+  /** A fresh id for somebody in the list who has no socket to the house, such as a guest. */
+  newId(): string
 }
 
 /** The house is full: every shape is somebody's. The same code as a full room. */
@@ -165,9 +167,15 @@ export class HouseSession {
     }
   }
 
-  /** A room of this house says how its round is going: the list shows who is playing. */
+  /**
+   * A room of this house says how its round is going, or who watches it: the list shows who is
+   * playing and who is watching, and the house's games are told again.
+   */
   report(room: string, report: RoomReport): void {
-    this.host.save(reported(this.host.load(), room, report, this.host.now()))
+    const present = this.present()
+    const idOf = (token: string) =>
+      present.find(({ member }) => member.token === token)?.id ?? this.host.newId()
+    this.host.save(reported(this.host.load(), room, report, this.host.now(), present, idOf))
     this.broadcast()
   }
 

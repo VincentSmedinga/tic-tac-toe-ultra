@@ -5,6 +5,7 @@ import { EMPTY_HOUSE } from './house-logic.ts'
 import type { HouseData, Member } from './house-logic.ts'
 import { HouseSession } from './house-session.ts'
 import type { HouseHost } from './house-session.ts'
+import { newGameId } from './game-id.ts'
 import { newRoomCode } from './room-code.ts'
 import { EXPIRES_AFTER_MS, mayGo } from './room-expiry.ts'
 import type { HouseSeat } from './room-logic.ts'
@@ -13,6 +14,8 @@ import type { RoomReport } from './room-session.ts'
 const CODE_KEY = 'code'
 const TOUCHED_KEY = 'touched'
 const DATA_KEY = 'data'
+/** The id the archive knows the house by: its games outlive it, and its code is used again. */
+const ARCHIVE_ID_KEY = 'archive-id'
 /** How often a new room code is tried before giving up, as the Worker does. */
 const CREATE_ATTEMPTS = 10
 
@@ -39,6 +42,20 @@ export class House extends DurableObject<Env> {
 
   exists(): boolean {
     return this.ctx.storage.kv.get(CODE_KEY) !== undefined
+  }
+
+  /**
+   * The id the archive keeps next to the games of this house's rooms, made the first time it is
+   * asked for (a house made before this has none yet); null when the house doesn't exist. Not the
+   * code: a code is given again once its house is gone.
+   */
+  archiveId(): string | null {
+    if (!this.exists()) return null
+    const known = this.ctx.storage.kv.get<string>(ARCHIVE_ID_KEY)
+    if (known !== undefined) return known
+    const id = newGameId()
+    this.ctx.storage.kv.put(ARCHIVE_ID_KEY, id)
+    return id
   }
 
   /** A room this house made says how its round is going. Called by the room. */
@@ -105,10 +122,12 @@ export class House extends DurableObject<Env> {
   /** Makes a room for the people of an invitation, with a code that is free. */
   private async makeRoom(field: FieldSettings, seats: HouseSeat[]): Promise<string | null> {
     const house = String(this.ctx.storage.kv.get(CODE_KEY) ?? '')
+    const houseId = this.archiveId() ?? undefined
     try {
       for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
         const code = newRoomCode()
-        if (await this.env.ROOM.getByName(code).createForHouse(code, field, seats, house)) {
+        const room = this.env.ROOM.getByName(code)
+        if (await room.createForHouse(code, field, seats, house, houseId)) {
           return code
         }
       }
@@ -147,6 +166,7 @@ export class House extends DurableObject<Env> {
         this.schedule()
       },
       makeRoom: (field, seats) => this.makeRoom(field, seats),
+      newId: () => crypto.randomUUID(),
     }
     return new HouseSession(host)
   }

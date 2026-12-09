@@ -2,10 +2,13 @@ import { FIRST_BOT, firstFreeShape, MAX_BOTS, playedAs } from '../shared/bots.ts
 import { applyMove, chooseMove, replayGame } from '../shared/game/index.ts'
 import type { Bot, Cell, GameState, Move, Random } from '../shared/game/index.ts'
 import type { ErrorCode, StateMessage, StoredGame, StoredPlayer } from '../shared/protocol.ts'
+import { HOUSE_LIMIT, INVITATION_MS } from '../shared/house.ts'
 import {
   CLASSIC_FIELD,
   DEFAULT_PLAYERS,
   PLAYER_LIMITS,
+  guestId,
+  maxPlayers,
   roomConfig,
   seatId,
   seatIndex,
@@ -40,6 +43,11 @@ export interface PersonSeat {
    * one. The seat stays (its id, its token and its shape), so the other seats keep their ids.
    */
   left?: number
+  /**
+   * The round this person plays from: a guest of a room made by a house who said yes to playing
+   * from the next round. The seat is theirs from then, but not in the round it was given in.
+   */
+  from?: number
   ai?: undefined
 }
 
@@ -54,10 +62,36 @@ export interface BotSeat {
   token?: undefined
   name?: undefined
   left?: undefined
+  from?: undefined
 }
 
 /** The seats of a room are kept in seat order; a seat that isn't in the list is free. */
 export type Seat = PersonSeat | BotSeat
+
+/**
+ * Somebody who watches the game of a room made by a house, without a seat: they see every move,
+ * can't play, and are never in a kept game. A guest is there while they have a socket to the room.
+ */
+export interface Guest {
+  /** `g1`, `g2`, …: how the others name this guest (`guestId`). */
+  id: string
+  /** Who this guest's browser is; never sent to anybody. */
+  token: string
+  name: string
+  /** The shape this guest has in the house, which is theirs when they get a seat. */
+  shape?: ShapeId
+  /**
+   * The one who made the room invited this guest to play from the next round: until when the
+   * invitation runs, in milliseconds since 1970.
+   */
+  invited?: number
+}
+
+/**
+ * How many guests a room takes at once: as many as want to watch, which is never more than a house
+ * holds, one for every shape.
+ */
+export const MAX_GUESTS = HOUSE_LIMIT
 
 export interface RoomState {
   /** How big the field is and how many in a row win; a room stored before this is classic. */
@@ -100,6 +134,10 @@ export interface RoomState {
    * turn comes to a bot, and kept with the room's alarm, so that the room may sleep meanwhile.
    */
   botAt?: number
+  /** In a room made by a house: who watches, in the order they came in. */
+  guests?: Guest[]
+  /** How many guests ever came in, so that a new guest never gets the id of one before. */
+  guestsMade?: number
 }
 
 /** The lobby of a room for a world. */
@@ -288,7 +326,11 @@ export function presentCount(room: RoomState): number {
 
 /** The seats that play the round the room is in: those still there, and those who left after it. */
 function playingSeats(room: RoomState): Seat[] {
-  return room.seats.filter((seat) => seat.left === undefined || seat.left >= room.round)
+  return room.seats.filter(
+    (seat) =>
+      (seat.left === undefined || seat.left >= room.round) &&
+      (seat.from === undefined || seat.from <= room.round),
+  )
 }
 
 /** The field of a room: the one it was made with, or the classic one for a room from before. */
@@ -346,11 +388,152 @@ export function join(
     )
     return ok({ ...room, seats })
   }
+  // Somebody without a seat in a room of a house comes in as a guest, to watch.
+  if (room.house !== undefined) return watch(room, token, name, shape)
   if (room.started === true || isStarting(room)) return fail('game-started')
   const free = freeSeats(room)[0]
   if (free === undefined) return fail('room-full')
   const seat = withShape(withName({ token, id: free }, name), room, shape)
   return ok({ ...room, seats: inSeatOrder([...room.seats, seat]) })
+}
+
+/**
+ * Comes in as a guest of a room made by a house, or says the name again: a guest has a name (the
+ * one of the house) and, when no seat and no other guest has it, the shape asked for (the one of the
+ * house), which is theirs if they get a seat.
+ */
+function watch(
+  room: RoomState,
+  token: string,
+  name: string | undefined,
+  shape: ShapeId | undefined,
+): Change {
+  const guests = room.guests ?? []
+  const known = guests.find((guest) => guest.token === token)
+  if (known) {
+    const renamed = name === undefined ? known : { ...known, name }
+    return ok({ ...room, guests: guests.map((guest) => (guest === known ? renamed : guest)) })
+  }
+  // A name is how the players know who watches: without one the room is as full as it was.
+  if (name === undefined) return fail('room-full')
+  if (guests.length >= MAX_GUESTS) return fail('room-full')
+  const made = (room.guestsMade ?? 0) + 1
+  const held = (candidate: ShapeId) =>
+    room.seats.some((seat) => seat.shape === candidate) ||
+    guests.some((guest) => guest.shape === candidate)
+  const guest: Guest = {
+    id: guestId(made),
+    token,
+    name,
+    ...(shape === undefined || held(shape) ? {} : { shape }),
+  }
+  return ok({ ...room, guests: [...guests, guest], guestsMade: made })
+}
+
+/** The guest of this browser, if it is one. */
+export function guestOf(room: RoomState, token: string): Guest | undefined {
+  return room.guests?.find((guest) => guest.token === token)
+}
+
+/** A guest goes, whenever they want, also in the middle of a round. */
+export function leaveAsGuest(room: RoomState, token: string): Change {
+  if (!guestOf(room, token)) return fail('not-joined')
+  return ok({ ...room, guests: (room.guests ?? []).filter((guest) => guest.token !== token) })
+}
+
+/** The guests without an open socket to the room have gone. */
+export function withoutGoneGuests(room: RoomState, connected: ReadonlySet<string>): RoomState {
+  if (room.guests === undefined || room.guests.every(({ token }) => connected.has(token))) {
+    return room
+  }
+  return { ...room, guests: room.guests.filter(({ token }) => connected.has(token)) }
+}
+
+/** The invitations of guests that ran out by `now` are over. */
+export function withoutLapsedInvitations(room: RoomState, now: number): RoomState {
+  if (!(room.guests ?? []).some(({ invited }) => invited !== undefined && invited <= now)) {
+    return room
+  }
+  return {
+    ...room,
+    guests: (room.guests ?? []).map((guest) => {
+      return guest.invited === undefined || guest.invited > now ? guest : uninvited(guest)
+    }),
+  }
+}
+
+/** A guest without the invitation they had. */
+function uninvited(guest: Guest): Guest {
+  const rest = { ...guest }
+  delete rest.invited
+  return rest
+}
+
+/** When the first invitation of a guest runs out, if a guest has one. */
+export function invitationUntil(room: RoomState): number | undefined {
+  const until = (room.guests ?? []).flatMap(({ invited }) =>
+    invited === undefined ? [] : [invited],
+  )
+  return until.length === 0 ? undefined : Math.min(...until)
+}
+
+/** Why this guest can't get a seat now, or null when they can. */
+function seatRefused(room: RoomState, guest: Guest): ErrorCode | null {
+  if (guest.shape === undefined) return 'shape-needed'
+  const { shape } = guest
+  if (room.seats.some((seat) => seat.shape === shape)) return 'shape-taken'
+  // Those who left keep their seat: the room counts every seat it has given.
+  if (room.seats.length >= maxPlayers(fieldOf(room))) return 'room-full'
+  return null
+}
+
+/**
+ * The one who made a room of a house invites a guest to play from the next round on: the guest has
+ * a minute to answer (`INVITATION_MS`). The guest needs a shape nobody at the table has, and a seat
+ * must be left under what the field takes.
+ */
+export function inviteGuest(room: RoomState, token: string, id: string, now: number): Change {
+  const refused = hostOnly(room, token)
+  if (refused) return fail(refused)
+  const guest = room.guests?.find((candidate) => candidate.id === id)
+  if (!guest) return fail('no-guest')
+  const why = seatRefused(room, guest)
+  if (why) return fail(why)
+  const invited = { ...guest, invited: now + INVITATION_MS }
+  return ok({
+    ...room,
+    guests: (room.guests ?? []).map((candidate) => (candidate === guest ? invited : candidate)),
+  })
+}
+
+/**
+ * A guest answers the invitation to play. No ends it; yes gives them the next seat after the last
+ * one, so that the other seats keep their ids, with the shape they have, from the next round on.
+ */
+export function answerGuest(room: RoomState, token: string, yes: boolean, now: number): Change {
+  const guest = guestOf(room, token)
+  if (guest?.invited === undefined || guest.invited <= now) return fail('no-invitation')
+  const guests = room.guests ?? []
+  if (!yes) {
+    const declined = uninvited(guest)
+    return ok({ ...room, guests: guests.map((other) => (other === guest ? declined : other)) })
+  }
+  const why = seatRefused(room, guest)
+  if (why) return fail(why)
+  const index = Math.max(-1, ...room.seats.map(({ id }) => seatIndex(id))) + 1
+  const seat: PersonSeat = {
+    token,
+    id: seatId(index),
+    name: guest.name,
+    ...(guest.shape === undefined ? {} : { shape: guest.shape }),
+    from: room.round + 1,
+  }
+  return ok({
+    ...room,
+    seatCount: Math.max(seatCountOf(room), index + 1),
+    seats: [...room.seats, seat],
+    guests: guests.filter((other) => other !== guest),
+  })
 }
 
 /** Whether the world of a room for a world is being made or has been: its lobby is closed. */
@@ -570,6 +753,8 @@ export function removeBot(room: RoomState, token: string, seat: string): Change 
 export function play(room: RoomState, token: string, cell: Cell): Change {
   const seat = seatOf(room, token)
   if (!seat) return fail('not-joined')
+  // A seat given to a guest plays from the next round.
+  if (seat.from !== undefined && seat.from > room.round) return fail('not-your-turn')
   return playAt(room, seat, cell)
 }
 
@@ -626,6 +811,8 @@ export function rematch(room: RoomState, token: string): Change {
     seats: room.seats,
     moves: [],
     ...(room.house === undefined ? {} : { house: room.house }),
+    ...(room.guests === undefined ? {} : { guests: room.guests }),
+    ...(room.guestsMade === undefined ? {} : { guestsMade: room.guestsMade }),
   })
 }
 
@@ -703,9 +890,12 @@ export function stateFor(
   token: string,
   code: string,
   connected: ReadonlySet<string>,
+  now = 0,
 ): StateMessage | null {
   const seat = seatOf(room, token)
-  if (!seat) return null
+  // A guest sees what everybody sees, as somebody who has no seat.
+  const you = seat?.id ?? guestOf(room, token)?.id
+  if (you === undefined) return null
   const current = gameOf(room)
   // The game is there once everybody has a shape; a damaged room shows an empty board until
   // someone starts a rematch.
@@ -714,7 +904,7 @@ export function stateFor(
   return {
     type: 'state',
     code,
-    you: seat.id,
+    you,
     field: { ...fieldOf(room) },
     seats: seatCountOf(room),
     round: room.round,
@@ -745,6 +935,16 @@ export function stateFor(
         }),
     ...(room.world === undefined ? {} : { world: room.world }),
     ...(room.lost === undefined ? {} : { lost: room.lost }),
+    ...(room.house === undefined
+      ? {}
+      : {
+          guests: (room.guests ?? []).map(({ id, name, shape, invited }) => ({
+            id,
+            name,
+            ...(shape === undefined ? {} : { shape }),
+            ...(invited !== undefined && invited > now ? { invited: true as const } : {}),
+          })),
+        }),
   }
 }
 

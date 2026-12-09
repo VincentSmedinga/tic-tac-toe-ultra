@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { replayGame } from '../shared/game/index.ts'
 import type { ServerMessage, StateMessage } from '../shared/protocol.ts'
+import { INVITATION_MS } from '../shared/house.ts'
 import type { SharedWorld } from '../shared/world-protocol.ts'
 import { AWAY_MS, newHouseRoom, newLobbyRoom, newRoom, newWorldRoom } from './room-logic.ts'
 import type { Finished, RoomState } from './room-logic.ts'
@@ -834,6 +835,159 @@ describe('a room made by a house', () => {
       playing: [TOKEN_X, TOKEN_O],
     })
     expect(host.lastState('a').house).toBe('123456')
+  })
+
+  it('lets somebody without a seat watch as a guest, who sees every move and plays none', () => {
+    const { host, session } = house()
+    host.connect('g')
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor', shape: 'moon' })
+    expect(host.lastState('g').you).toBe('g1')
+    expect(host.lastState('a').guests).toEqual([{ id: 'g1', name: 'Cor', shape: 'moon' }])
+    expect(host.reports).toEqual([
+      { kind: 'guests', guests: [{ token: TOKEN_Z, name: 'Cor', shape: 'moon' }] },
+    ])
+    say(session, 'a', { type: 'move', x: 0, y: 0 })
+    expect(host.lastState('g').moves).toHaveLength(1)
+    host.sent.length = 0
+    say(session, 'g', { type: 'move', x: 1, y: 1 })
+    say(session, 'g', { type: 'rematch' })
+    expect(host.received('g')).toEqual([
+      { type: 'error', error: 'not-joined' },
+      { type: 'error', error: 'not-joined' },
+    ])
+  })
+
+  it('keeps a guest out of the game it keeps', () => {
+    const { host, session } = house()
+    host.connect('g')
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor', shape: 'moon' })
+    for (const [id, x, y] of WIN) say(session, id, { type: 'move', x, y })
+    const kept = host.archived[0]?.game
+    expect(kept?.players.map(({ name }) => name)).toEqual(['Anna', 'Bas'])
+    expect(kept?.owners.map(({ token }) => token)).toEqual([TOKEN_X, TOKEN_O])
+  })
+
+  it('lets a guest go at any time, also in the middle of a round, and tells the house', () => {
+    const { host, session } = house()
+    host.connect('g')
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor', shape: 'moon' })
+    say(session, 'a', { type: 'move', x: 0, y: 0 })
+    say(session, 'g', { type: 'leave' })
+    expect(host.closes).toEqual([{ id: 'g', code: CLOSE_LEFT, reason: 'left' }])
+    expect(host.lastState('a').guests).toEqual([])
+    expect(host.reports.at(-1)).toEqual({ kind: 'guests', guests: [] })
+  })
+
+  it('lets a guest go when their last socket closes', () => {
+    const { host, session } = house()
+    host.connect('g')
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor', shape: 'moon' })
+    host.drop('g')
+    session.closed()
+    expect(host.lastState('a').guests).toEqual([])
+    expect(host.reports.at(-1)).toEqual({ kind: 'guests', guests: [] })
+  })
+
+  it('gives a guest no shape that a seat has, and no new id when they come back', () => {
+    const { host, session } = house()
+    host.connect('g')
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor', shape: 'cross' })
+    host.connect('h')
+    say(session, 'h', { type: 'join', token: TOKEN_Z, name: 'Cor' })
+    expect(host.closes).toEqual([{ id: 'g', code: CLOSE_REPLACED, reason: 'replaced' }])
+    expect(host.lastState('h').guests).toEqual([{ id: 'g1', name: 'Cor' }])
+  })
+
+  it('lets the owner invite a guest, who gets a seat at the end from the next round on', () => {
+    const { host, session } = house()
+    host.connect('g')
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor', shape: 'moon' })
+    say(session, 'a', { type: 'move', x: 0, y: 0 })
+    host.sent.length = 0
+    say(session, 'b', { type: 'invite-guest', guest: 'g1' })
+    expect(host.received('b')).toEqual([{ type: 'error', error: 'not-host' }])
+    say(session, 'a', { type: 'invite-guest', guest: 'g1' })
+    expect(host.lastState('g').guests).toEqual([
+      { id: 'g1', name: 'Cor', shape: 'moon', invited: true },
+    ])
+    say(session, 'g', { type: 'answer', yes: true })
+    const state = host.lastState('g')
+    expect(state.you).toBe('3')
+    expect(state.guests).toEqual([])
+    expect(state.seats).toBe(3)
+    // This round is played by the two who began it.
+    expect(state.config?.players).toEqual(['cross', 'circle'])
+    expect(host.reports.slice(-2)).toEqual([
+      { kind: 'seated', person: { token: TOKEN_Z, name: 'Cor', shape: 'moon' } },
+      { kind: 'guests', guests: [] },
+    ])
+    host.sent.length = 0
+    say(session, 'g', { type: 'move', x: 1, y: 1 })
+    expect(host.received('g')).toEqual([{ type: 'error', error: 'not-your-turn' }])
+    const rest = WIN.slice(1)
+    for (const [id, x, y] of rest) say(session, id, { type: 'move', x, y })
+    expect(host.archived[0]?.game.players.map(({ id }) => id)).toEqual(['cross', 'circle'])
+    say(session, 'g', { type: 'rematch' })
+    expect(host.lastState('a').config?.players).toEqual(['circle', 'moon', 'cross'])
+    expect(host.reports.at(-1)).toEqual({
+      kind: 'started',
+      round: 1,
+      playing: [TOKEN_X, TOKEN_O, TOKEN_Z],
+    })
+  })
+
+  it('ends the invitation of a guest after a minute, or when they say no', () => {
+    const { host, session } = house()
+    host.connect('g')
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor', shape: 'moon' })
+    say(session, 'a', { type: 'invite-guest', guest: 'g1' })
+    say(session, 'g', { type: 'answer', yes: false })
+    expect(host.lastState('a').guests).toEqual([{ id: 'g1', name: 'Cor', shape: 'moon' }])
+    say(session, 'a', { type: 'invite-guest', guest: 'g1' })
+    host.time += INVITATION_MS
+    session.wake()
+    expect(host.lastState('a').guests).toEqual([{ id: 'g1', name: 'Cor', shape: 'moon' }])
+    host.sent.length = 0
+    say(session, 'g', { type: 'answer', yes: true })
+    expect(host.received('g')).toEqual([{ type: 'error', error: 'no-invitation' }])
+    expect(host.room?.seats).toHaveLength(2)
+  })
+
+  it('invites no guest without a shape, nobody who is gone, and no more than the field takes', () => {
+    const { host, session } = house()
+    host.connect('g')
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor' })
+    host.sent.length = 0
+    say(session, 'a', { type: 'invite-guest', guest: 'g1' })
+    say(session, 'a', { type: 'invite-guest', guest: 'g7' })
+    expect(host.received('a')).toEqual([
+      { type: 'error', error: 'shape-needed' },
+      { type: 'error', error: 'no-guest' },
+    ])
+    // Classic 3 × 3 takes three players.
+    host.connect('h')
+    say(session, 'h', { type: 'join', token: TOKEN_W, name: 'Dirk', shape: 'star' })
+    say(session, 'a', { type: 'invite-guest', guest: 'g2' })
+    say(session, 'h', { type: 'answer', yes: true })
+    host.connect('i')
+    say(session, 'i', { type: 'join', token: 'y'.repeat(20), name: 'Eva', shape: 'heart' })
+    host.sent.length = 0
+    say(session, 'a', { type: 'invite-guest', guest: 'g3' })
+    expect(host.received('a')).toEqual([{ type: 'error', error: 'room-full' }])
+  })
+
+  it('lets nobody watch a room without a house', () => {
+    const { host, session } = started()
+    host.connect('g')
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor' })
+    expect(host.received('g')).toEqual([{ type: 'error', error: 'room-full' }])
+  })
+
+  it('tells the house when the archive has a game, so that it can list it', () => {
+    const { host, session } = house()
+    for (const [id, x, y] of WIN) say(session, id, { type: 'move', x, y })
+    session.archived('game-1')
+    expect(host.reports.at(-1)).toEqual({ kind: 'kept', gameId: 'game-1' })
   })
 
   it('tells nothing for a room without a house', () => {

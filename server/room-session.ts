@@ -2,8 +2,10 @@ import { botPause } from '../shared/bots.ts'
 import { parseClientMessage } from '../shared/protocol.ts'
 import type { ErrorCode, ServerMessage } from '../shared/protocol.ts'
 import type { SharedWorld } from '../shared/world-protocol.ts'
+import type { ShapeId } from '../shared/shapes.ts'
 import {
   addBot,
+  answerGuest,
   awayLoser,
   botToMove,
   changeBot,
@@ -11,10 +13,13 @@ import {
   chooseCountry,
   fieldOf,
   finishedGame,
+  guestOf,
+  inviteGuest,
   isBot,
   isOver,
   join,
   leave,
+  leaveAsGuest,
   loseAway,
   play,
   playBot,
@@ -26,19 +31,33 @@ import {
   startGame,
   stateFor,
   withAway,
+  withoutGoneGuests,
+  withoutLapsedInvitations,
   worldFailed,
   worldMade,
 } from './room-logic.ts'
 import type { Change, Finished, RoomState } from './room-logic.ts'
 
+/** A person of a room as it tells its house about them: who, by name, with which shape. */
+export interface ReportedPerson {
+  token: string
+  name: string
+  shape?: ShapeId
+}
+
 /**
  * What a room made by a house or a world tells it about its rounds: a round started (a rematch)
  * with these people, or the round is over, won by a player (a shape) or drawn (`winner` null), with
  * the id its game is kept under (`gameId`; none for a world's battle lost by being away).
+ * A room of a house also says who watches (`guests`, after every change of them), that a guest got
+ * a seat from the next round (`seated`), and that the archive has a game of it (`kept`).
  */
 export type RoomReport =
   | { kind: 'started'; round: number; playing: string[] }
   | { kind: 'over'; round: number; winner: string | null; gameId?: string }
+  | { kind: 'guests'; guests: ReportedPerson[] }
+  | { kind: 'seated'; person: ReportedPerson }
+  | { kind: 'kept'; gameId: string }
 
 /** What a room needs from Cloudflare, so that the session below can be tested without it. */
 export interface Host {
@@ -134,6 +153,7 @@ export class RoomSession {
         }
       }
       this.commit(change.room, room)
+      this.reportGuests(room, change.room)
       return
     }
 
@@ -144,7 +164,8 @@ export class RoomSession {
     }
 
     if (message.type === 'leave') {
-      this.leave(socketId, room, token)
+      if (guestOf(room, token)) this.leaveAsGuest(room, token)
+      else this.leave(socketId, room, token)
       return
     }
 
@@ -174,6 +195,12 @@ export class RoomSession {
       case 'remove-bot':
         change = removeBot(room, token, message.seat)
         break
+      case 'invite-guest':
+        change = inviteGuest(room, token, message.guest, this.host.now())
+        break
+      case 'answer':
+        change = answerGuest(room, token, message.yes, this.host.now())
+        break
     }
     if (!change.ok) {
       this.error(socketId, change.error)
@@ -184,6 +211,21 @@ export class RoomSession {
       return
     }
     this.commit(change.room, room)
+    if (message.type === 'answer' && message.yes) {
+      // The guest has a seat now, from the next round: the house sees them play, not watch.
+      const seat = change.room.seats.find((candidate) => candidate.token === token)
+      if (seat?.name !== undefined) {
+        this.host.report({
+          kind: 'seated',
+          person: {
+            token,
+            name: seat.name,
+            ...(seat.shape === undefined ? {} : { shape: seat.shape }),
+          },
+        })
+      }
+      this.reportGuests(room, change.room)
+    }
     if (message.type === 'start' && change.room.lobby !== undefined) {
       return this.startWorld(socketId, change.room)
     }
@@ -220,8 +262,11 @@ export class RoomSession {
    * plays, through the same rule as a person. A room that slept meanwhile plays it now.
    */
   wake(): void {
-    const room = this.host.load()
-    if (room === null) return
+    const loaded = this.host.load()
+    if (loaded === null) return
+    // An invitation of a guest that ran out is over: the guest's buttons go.
+    const room = withoutLapsedInvitations(loaded, this.host.now())
+    if (room !== loaded) this.commit(room, loaded)
     const loser = awayLoser(room, this.host.now())
     if (loser !== undefined) {
       this.lostAway(room, loser)
@@ -297,6 +342,8 @@ export class RoomSession {
   /** The archive has the game with this id: from now on the players are told where it is kept. */
   archived(gameId: string): void {
     const room = this.host.load()
+    // The house lists the games of its rooms from the archive: now this one is there.
+    if (room?.house !== undefined) this.host.report({ kind: 'kept', gameId })
     // A rematch may have started in the meantime: then the id belongs to a round that is over.
     if (room?.gameId !== gameId || room.archived === true) return
     this.commit({ ...room, archived: true }, room)
@@ -309,8 +356,37 @@ export class RoomSession {
   closed(): void {
     const room = this.host.load()
     if (!room) return
-    if (room.world !== undefined) this.commit(room, room)
+    // A guest is there while they have a socket: whoever closed the last one has gone.
+    const left = withoutGoneGuests(room, this.connected())
+    if (room.world !== undefined || left !== room) this.commit(left, room)
     else this.broadcast(room)
+    this.reportGuests(room, left)
+  }
+
+  /** A guest leaves: the others see them go, and their socket is closed, as for a player who leaves. */
+  private leaveAsGuest(room: RoomState, token: string): void {
+    const change = leaveAsGuest(room, token)
+    if (!change.ok) return
+    this.commit(change.room, room)
+    for (const socket of this.host.sockets()) {
+      if (socket.token === token) this.host.close(socket.id, CLOSE_LEFT, 'left')
+    }
+    this.reportGuests(room, change.room)
+  }
+
+  /** Tells the house who watches now, when that changed. */
+  private reportGuests(before: RoomState, after: RoomState): void {
+    if (after.house === undefined) return
+    const tokens = (room: RoomState) => (room.guests ?? []).map(({ token }) => token).join(' ')
+    if (tokens(before) === tokens(after)) return
+    this.host.report({
+      kind: 'guests',
+      guests: (after.guests ?? []).map(({ token, name, shape }) => ({
+        token,
+        name,
+        ...(shape === undefined ? {} : { shape }),
+      })),
+    })
   }
 
   /** Saves the room as it is after a change of `before`, and tells everybody. */
@@ -356,7 +432,7 @@ export class RoomSession {
     const connected = this.connected()
     for (const { id, token } of sockets) {
       if (token === null) continue
-      const state = stateFor(room, token, this.host.code, connected)
+      const state = stateFor(room, token, this.host.code, connected, this.host.now())
       if (state) this.host.send(id, state)
     }
   }
