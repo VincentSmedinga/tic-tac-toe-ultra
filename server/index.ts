@@ -171,8 +171,9 @@ function privately(body: unknown, status = 200): Response {
 }
 
 /**
- * /api/worlds: list the ones of this browser, make one, look at one, begin an attack and hand its battle in. Everything but
- * looking needs the browser's token; the world itself checks the rules (world-session.ts).
+ * /api/worlds: list the ones of this browser, make one, look at one, begin an attack and hand its
+ * battle in. Everything but looking needs the browser's token; the world itself checks the rules
+ * (world-session.ts).
  */
 async function worlds(parts: string[], request: Request, env: Env): Promise<Response> {
   const header = request.headers.get('X-Player-Token')

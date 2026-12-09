@@ -33,10 +33,10 @@ interface Attachment {
 /**
  * One world (docs/architecture/world.md): its state, the hashed tokens of its players and its
  * battles going on, in storage (SQLite), the battles and the summary the archive hasn't confirmed
- * yet, and the sockets of who has it open, on the WebSocket Hibernation API. A world is never deleted. What
- * happens on a request is in world-session.ts; this class only connects it to Cloudflare. The
- * Worker calls the methods below, each with the token from the request; a room calls
- * `createTogether` and `roomReport`.
+ * yet, and the sockets of who has it open, on the WebSocket Hibernation API. A world is never
+ * deleted. What happens on a request is in world-session.ts; this class only connects it to
+ * Cloudflare. The Worker calls the methods below, each with the token from the request; a room
+ * calls `createTogether` and `roomReport`.
  */
 export class World extends DurableObject<Env> {
   /** The battles the archive hasn't confirmed yet; they live in this world's storage. */
