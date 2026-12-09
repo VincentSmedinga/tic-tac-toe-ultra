@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { replayGame } from '../shared/game/index.ts'
 import type { ServerMessage, StateMessage } from '../shared/protocol.ts'
 import type { SharedWorld } from '../shared/world-protocol.ts'
-import { AWAY_MS, newHouseRoom, newLobbyRoom, newRoom, newWorldRoom } from './room-logic.ts'
+import {
+  AWAY_MS,
+  newHouseLobbyRoom,
+  newHouseRoom,
+  newLobbyRoom,
+  newRoom,
+  newWorldRoom,
+} from './room-logic.ts'
 import type { Finished, RoomState } from './room-logic.ts'
 import {
   CLOSE_LEFT,
@@ -1230,5 +1237,77 @@ describe('a room for a world', () => {
     host.world = 'world-2'
     await saying(session, 'a', { type: 'start' })
     expect(host.lastState('b').lobby?.world).toBe('world-2')
+  })
+})
+
+describe('a room a house made for a world', () => {
+  const FIELD = { width: 7, height: 7, winLength: 5 }
+
+  function houseLobby() {
+    const host = new FakeHost()
+    host.room = newHouseLobbyRoom(
+      FIELD,
+      [
+        { token: TOKEN_X, name: 'Anna', shape: 'cross' },
+        { token: TOKEN_O, name: 'Bas', shape: 'circle' },
+      ],
+      '123456',
+    )
+    const session = new RoomSession(host)
+    host.connect('a')
+    host.connect('b')
+    say(session, 'a', { type: 'join', token: TOKEN_X, name: 'Anna' })
+    say(session, 'b', { type: 'join', token: TOKEN_O, name: 'Bas' })
+    return { host, session }
+  }
+
+  it('opens in the lobby of a world with every seat taken, and nobody else can sit down', () => {
+    const { host, session } = houseLobby()
+    const state = host.lastState('a')
+    expect(state.house).toBe('123456')
+    expect(state.lobby).toEqual({ countries: {} })
+    expect(state.players.map(({ name, shape }) => [name, shape])).toEqual([
+      ['Anna', 'cross'],
+      ['Bas', 'circle'],
+    ])
+    // No game is played in it.
+    expect(state.config).toBeUndefined()
+    host.connect('z')
+    say(session, 'z', { type: 'join', token: TOKEN_Z })
+    expect(host.received('z')).toEqual([{ type: 'error', error: 'room-full' }])
+  })
+
+  it('starts the world when the first seat says so, and tells the house where it is', async () => {
+    const { host, session } = houseLobby()
+    say(session, 'a', { type: 'choose-country', country: 'NLD' })
+    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    await saying(session, 'b', { type: 'start' })
+    expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'not-host' })
+    expect(host.reports).toEqual([])
+    await saying(session, 'a', { type: 'start' })
+    expect(host.worlds).toHaveLength(1)
+    expect(host.lastState('b').lobby?.world).toBe('world-1')
+    expect(host.reports).toEqual([{ kind: 'world', world: 'world-1' }])
+  })
+
+  it('tells the house nothing while the world is not made, and a room of no house never', async () => {
+    const { host, session } = houseLobby()
+    say(session, 'a', { type: 'choose-country', country: 'NLD' })
+    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    host.world = null
+    await saying(session, 'a', { type: 'start' })
+    expect(host.reports).toEqual([])
+
+    const plain = new FakeHost()
+    plain.room = newLobbyRoom(FIELD, 2)
+    const other = new RoomSession(plain)
+    plain.connect('a')
+    plain.connect('b')
+    say(other, 'a', { type: 'join', token: TOKEN_X, name: 'Anna', shape: 'cross' })
+    say(other, 'b', { type: 'join', token: TOKEN_O, shape: 'circle' })
+    say(other, 'a', { type: 'choose-country', country: 'NLD' })
+    say(other, 'b', { type: 'choose-country', country: 'BEL' })
+    await saying(other, 'a', { type: 'start' })
+    expect(plain.reports).toEqual([])
   })
 })

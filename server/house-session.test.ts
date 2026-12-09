@@ -22,7 +22,7 @@ function fakeHouse() {
   let time = 0
   let touched = 0
   let data: HouseData = EMPTY_HOUSE
-  const rooms: { field: unknown; seats: HouseSeat[] }[] = []
+  const rooms: { field: unknown; seats: HouseSeat[]; world: boolean }[] = []
   let roomsFail = false
   const host: HouseHost = {
     code: '123456',
@@ -47,9 +47,9 @@ function fakeHouse() {
     save: (next) => {
       data = next
     },
-    makeRoom: (field, seats) => {
+    makeRoom: (field, seats, world) => {
       if (roomsFail) return Promise.resolve(null)
-      rooms.push({ field, seats })
+      rooms.push({ field, seats, world })
       return Promise.resolve(`BCD${'FGHJ'[rooms.length - 1] ?? 'K'}`)
     },
   }
@@ -220,6 +220,7 @@ describe('an invitation', () => {
     expect(house.rooms).toEqual([
       {
         field: CLASSIC,
+        world: false,
         seats: [
           { token: tokenA, name: 'Anna', shape: 'heart' },
           { token: tokenB, name: 'Bas', shape: 'star' },
@@ -262,6 +263,72 @@ describe('an invitation', () => {
     expect(anna.sent.at(-1)).toEqual({ type: 'error', error: 'no-room' })
     expect(bas.sent.at(-1)).toEqual({ type: 'error', error: 'no-room' })
     expect(statuses(house.lastState(anna))).toEqual(['Anna free', 'Bas free', 'Cor free'])
+  })
+})
+
+describe('an invitation to a world', () => {
+  const WORLD_FIELD = { width: 7, height: 7, winLength: 5 }
+
+  it('says it is a world, to everybody it is for', async () => {
+    const { house, anna, bas, cor } = await family()
+    await house.say(anna, { type: 'invite', people: ['2', '3'], field: WORLD_FIELD, world: true })
+    for (const socket of [anna, bas, cor]) {
+      expect(house.lastState(socket)?.invitation?.world).toBe(true)
+    }
+    // An invitation to one game says nothing of a world.
+    const other = await family()
+    await other.house.say(other.anna, { type: 'invite', people: ['2'], field: WORLD_FIELD })
+    expect(other.house.lastState(other.bas)?.invitation).not.toHaveProperty('world')
+  })
+
+  it('is refused on a small field, and sends nothing', async () => {
+    const { house, anna, bas } = await family()
+    await house.say(anna, { type: 'invite', people: ['2'], field: CLASSIC, world: true })
+    expect(anna.sent.at(-1)).toEqual({ type: 'error', error: 'invalid-message' })
+    expect(house.lastState(bas)?.invitation).toBeUndefined()
+    expect(statuses(house.lastState(bas))).toEqual(['Anna free', 'Bas free', 'Cor free'])
+  })
+
+  it('makes the room for the lobby of a world, with those who said yes', async () => {
+    const { house, anna, bas, cor } = await family()
+    await house.say(anna, { type: 'invite', people: ['2', '3'], field: WORLD_FIELD, world: true })
+    await house.say(bas, { type: 'answer', yes: true })
+    await house.say(cor, { type: 'answer', yes: true })
+    expect(house.rooms).toEqual([
+      {
+        field: WORLD_FIELD,
+        world: true,
+        seats: [
+          { token: tokenA, name: 'Anna', shape: 'heart' },
+          { token: tokenB, name: 'Bas', shape: 'star' },
+          { token: 'cccccccccccccccc', name: 'Cor', shape: 'moon' },
+        ],
+      },
+    ])
+    expect(house.lastState(anna)?.room).toBe('BCDF')
+    expect(house.data().games[0]?.world).toBe(true)
+  })
+
+  it('is off, like any invitation, when nobody says yes', async () => {
+    const { house, anna, bas } = await family()
+    await house.say(anna, { type: 'invite', people: ['2'], field: WORLD_FIELD, world: true })
+    await house.say(bas, { type: 'answer', yes: false })
+    expect(house.rooms).toEqual([])
+    expect(anna.sent).toContainEqual({ type: 'error', error: 'invitation-off' })
+  })
+
+  it('makes its players free once the world is made, and sends them to the room no more', async () => {
+    const { house, anna, bas, cor } = await family()
+    await house.say(anna, { type: 'invite', people: ['2'], field: WORLD_FIELD, world: true })
+    await house.say(bas, { type: 'answer', yes: true })
+    expect(statuses(house.lastState(cor))).toEqual(['Anna playing', 'Bas playing', 'Cor free'])
+    house.session.report('BCDF', { kind: 'world', world: 'a-world' })
+    expect(statuses(house.lastState(cor))).toEqual(['Anna free', 'Bas free', 'Cor free'])
+    expect(house.lastState(anna)?.room).toBeUndefined()
+    expect(house.data().games[0]?.worldId).toBe('a-world')
+    // They can invite again, to a game or another world.
+    await house.say(anna, { type: 'invite', people: ['2'], field: CLASSIC })
+    expect(statuses(house.lastState(cor))).toEqual(['Anna inviting', 'Bas invited', 'Cor free'])
   })
 })
 

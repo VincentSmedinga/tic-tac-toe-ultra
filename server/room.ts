@@ -10,6 +10,7 @@ import { newGameId } from './game-id.ts'
 import { EXPIRES_AFTER_MS, mayGo } from './room-expiry.ts'
 import {
   awayUntil,
+  newHouseLobbyRoom,
   newHouseRoom,
   newLobbyRoom,
   newRoom,
@@ -78,15 +79,20 @@ export class Room extends DurableObject<Env> {
 
   /**
    * Makes the room with this code for a house (`house` is its code), with every seat taken by the
-   * people who said yes to an invitation; false when it already exists. Called by the house.
+   * people who said yes to an invitation; false when it already exists. With `world` the room is
+   * the lobby of a world they play together. Called by the house.
    */
   async createForHouse(
     code: string,
     field: FieldSettings,
     seats: HouseSeat[],
     house: string,
+    world = false,
   ): Promise<boolean> {
-    return this.make(code, newHouseRoom(field, seats, house))
+    return this.make(
+      code,
+      world ? newHouseLobbyRoom(field, seats, house) : newHouseRoom(field, seats, house),
+    )
   }
 
   /**
