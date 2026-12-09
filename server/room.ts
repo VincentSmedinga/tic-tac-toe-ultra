@@ -4,12 +4,14 @@ import { ARCHIVE_NAME, hashToken } from './archive.ts'
 import { ArchiveQueue } from './archive-queue.ts'
 import type { Pending } from './archive-queue.ts'
 import type { FieldSettings } from '../shared/room.ts'
+import type { SharedWorld } from '../shared/world-protocol.ts'
 import type { Env } from './env.ts'
 import { newGameId } from './game-id.ts'
 import { EXPIRES_AFTER_MS, mayGo } from './room-expiry.ts'
 import {
   awayUntil,
   newHouseRoom,
+  newLobbyRoom,
   newRoom,
   newWorldRoom,
   seatCountOf,
@@ -25,6 +27,8 @@ const ROOM_ID_KEY = 'room-id'
 const TOUCHED_KEY = 'touched'
 const PENDING_KEY = 'pending-archive'
 const REMOVE_KEY = 'remove'
+/** How often a new id is tried for the world of a room before giving up, as the Worker does. */
+const CREATE_ATTEMPTS = 10
 /** A game the archive couldn't keep is tried again after this long. */
 const RETRY_AFTER_MS = 30 * 1000
 
@@ -63,12 +67,13 @@ export class Room extends DurableObject<Env> {
   })
 
   /**
-   * Makes the room with this code; false when it already exists. Called by the Worker. The room
+   * Makes the room with this code, for a game or (`world`) for a world its people play together;
+   * false when it already exists. Called by the Worker. The room
    * gets an id of its own (the code is used again once a room is gone), which the archive uses to
    * count the rooms and the rounds of each.
    */
-  async create(code: string, field: FieldSettings, seats: number): Promise<boolean> {
-    return this.make(code, newRoom(field, seats))
+  async create(code: string, field: FieldSettings, seats: number, world = false): Promise<boolean> {
+    return this.make(code, world ? newLobbyRoom(field, seats) : newRoom(field, seats))
   }
 
   /**
@@ -132,7 +137,7 @@ export class Room extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    this.session().message(attachmentOf(ws).id, await this.withHashedToken(message))
+    await this.session().message(attachmentOf(ws).id, await this.withHashedToken(message))
   }
 
   /**
@@ -198,6 +203,24 @@ export class Room extends DurableObject<Env> {
     void this.ctx.storage.setAlarm(Math.min(later, ...soon))
   }
 
+  /**
+   * Makes the world of a room for a world, with an id that is free; null when it can't be made,
+   * which the one who started it is told.
+   */
+  private async makeWorld(settings: SharedWorld): Promise<string | null> {
+    try {
+      for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
+        const id = newGameId()
+        const made = await this.env.WORLD.getByName(id).createTogether(id, settings)
+        if (made.ok) return id
+        if (made.error !== 'taken') return null
+      }
+    } catch (error) {
+      console.error('could not make the world of the room', error)
+    }
+    return null
+  }
+
   private async keepGames(): Promise<void> {
     await this.queue.flush()
     this.schedule()
@@ -241,6 +264,7 @@ export class Room extends DurableObject<Env> {
         void this.ctx.storage.setAlarm(Date.now())
       },
       newGameId,
+      makeWorld: (settings) => this.makeWorld(settings),
       archive: (id, game) => {
         // Written to storage first, so the game survives a failed call, a sleep and a rematch; the
         // players hear the id once the archive has it (see `archived` in room-session.ts).

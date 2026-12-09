@@ -25,7 +25,8 @@ import {
 import { CopyLink } from './CopyLink.tsx'
 import { Link } from './Link.tsx'
 import { OnlineGame } from './OnlineGame.tsx'
-import { housePath, navigate, roomPath } from './route.ts'
+import { housePath, navigate, replaceWith, roomPath, worldPath } from './route.ts'
+import { WorldLobby } from './WorldLobby.tsx'
 import { useScrollToTop } from './scroll.ts'
 import { isStarted } from './started.ts'
 import { browserDeps, useRoom } from './useRoom.ts'
@@ -57,6 +58,9 @@ const PROBLEMS: Record<Exclude<RoomProblem, 'you-left'>, PlainKey> = {
   'not-joined': 'problem.generic',
   'waiting-for-opponent': 'problem.generic',
   'room-damaged': 'problem.generic',
+  'country-taken': 'problem.countryTaken',
+  'country-needed': 'problem.countryNeeded',
+  'world-failed': 'world.setup.failed',
   'shape-needed': 'problem.shapeNeeded',
   'shape-taken': 'problem.shapeTaken',
   'shape-locked': 'problem.shapeLocked',
@@ -77,13 +81,14 @@ export function RoomPage({ code, deps = browserDeps }: RoomPageProps) {
   }))
   const { connection, state, problem, refused, retry, send } = useRoom(code, identity, deps)
 
+  const world = state?.lobby?.world
   // Remember the room once there is a seat in it, so that the start screen can lead back to it;
   // forget it when it is gone or full, or when this player has left it, since going back would
   // only show that.
   const seated = state !== null
   useEffect(() => {
     if (problem === 'you-left') clearLastRoom()
-    else if (seated) setLastRoom(code)
+    else if (seated && world === undefined) setLastRoom(code)
     else if (
       problem === 'unknown-room' ||
       problem === 'room-full' ||
@@ -91,7 +96,7 @@ export function RoomPage({ code, deps = browserDeps }: RoomPageProps) {
       problem === 'left'
     )
       clearLastRoom()
-  }, [seated, problem, code])
+  }, [seated, problem, code, world])
 
   // The room has let this player go: back to the house it was made from, or to the start.
   const house = state?.house
@@ -104,6 +109,13 @@ export function RoomPage({ code, deps = browserDeps }: RoomPageProps) {
   useEffect(() => {
     if (myShape) setShape(myShape)
   }, [myShape])
+
+  // The room has made its world: that is where everybody goes, and back doesn't come here again.
+  useEffect(() => {
+    if (world === undefined) return
+    clearLastRoom()
+    replaceWith(worldPath(world))
+  }, [world])
 
   if (problem === 'you-left') return null
 
@@ -157,7 +169,11 @@ export function RoomPage({ code, deps = browserDeps }: RoomPageProps) {
       ) : (
         <>
           {lostBanner}
-          <Lobby state={state} send={send} refused={refused} />
+          {state.lobby ? (
+            <WorldLobby state={state} send={send} refused={refused} />
+          ) : (
+            <Lobby state={state} send={send} refused={refused} />
+          )}
         </>
       )}
     </div>

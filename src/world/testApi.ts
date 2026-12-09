@@ -195,3 +195,28 @@ export function afterBattle(
   if (!finished.ok) throw new Error('the battle was not finished')
   return viewOf(finished.world)
 }
+
+/** The token-less ids of the three players of the shared world of the tests and stories. */
+export const YOU = '1'
+export const SANNE = '2'
+export const TIES = '3'
+
+/**
+ * A world three people play together, as the server tells it to you: you (cross) have the
+ * Netherlands, Belgium and Germany, Sanne (circle) has France and Ties (square) has Czechia.
+ */
+export function togetherView(change: Partial<World> = {}): WorldView {
+  const made = createWorld(EUROPE, {
+    field: { width: 7, height: 7, winLength: 5 },
+    players: [
+      { id: YOU, shape: 'cross', name: 'Anna', country: 'NLD' },
+      { id: SANNE, shape: 'circle', name: 'Sanne', country: 'FRA' },
+      { id: TIES, shape: 'square', name: 'Ties', country: 'CZE' },
+    ],
+    now: Date.UTC(2026, 11, 1, 12),
+  })
+  if (!made.ok) throw new Error(`the world was not made: ${made.error}`)
+  const mine = { kind: 'player', id: YOU } as const
+  const owners = { ...made.world.owners, BEL: mine, DEU: mine }
+  return viewOf({ ...made.world, owners, ...change })
+}

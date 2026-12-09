@@ -8,6 +8,8 @@ interface PlayerCountProps {
   value: number
   /** The most players the field takes (`maxPlayers`): the choice goes from two up to it. */
   max: number
+  /** What sets the most players: the field, or a world, which never has more than eight. */
+  limitedBy?: 'field' | 'world'
   onChange: (count: number) => void
 }
 
@@ -15,7 +17,7 @@ interface PlayerCountProps {
  * "Aantal spelers", on the start screens: from two up to what the field takes, and under it how
  * many that is when the field takes fewer than twelve.
  */
-export function PlayerCount({ id, value, max, onChange }: PlayerCountProps) {
+export function PlayerCount({ id, value, max, limitedBy = 'field', onChange }: PlayerCountProps) {
   const t = useText()
   const limited = max < PLAYER_LIMITS.max
   const note = `${id}-limit`
@@ -44,7 +46,9 @@ export function PlayerCount({ id, value, max, onChange }: PlayerCountProps) {
       </div>
       {limited && (
         <p id={note} className="player-count-limit">
-          {t('play.fieldMaxPlayers', { count: max })}
+          {t(limitedBy === 'world' ? 'play.worldMaxPlayers' : 'play.fieldMaxPlayers', {
+            count: max,
+          })}
         </p>
       )}
     </>

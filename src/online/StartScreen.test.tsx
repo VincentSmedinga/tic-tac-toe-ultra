@@ -201,6 +201,36 @@ describe('StartScreen', () => {
       expect(api.createRoom).toHaveBeenCalledWith({ width: 3, height: 3, winLength: 3, players: 2 })
     })
 
+    it('makes a room for a world: on a field a world takes, with at most eight players', async () => {
+      const api = fakeApi()
+      const user = userEvent.setup()
+      render(<StartScreen api={api} />)
+      await openOptions(user)
+      const card = within(screen.getByRole('region', { name: 'Een nieuwe kamer starten' }))
+      const mode = within(card.getByRole('group', { name: 'Wat wil je spelen?' }))
+      expect(mode.getByRole('button', { name: 'Eén spel' })).toHaveAttribute('aria-pressed', 'true')
+      await user.click(mode.getByRole('button', { name: 'Wereld' }))
+      // The classic field is too small for a world: it becomes 7 × 7, and the small ones are gone.
+      expect(
+        screen.getByRole('button', {
+          name: /Wereld · 2 spelers · 7 × 7, vijf op een rij · Aanpassen/,
+        }),
+      ).toBeVisible()
+      expect(card.queryByRole('button', { name: /Klassiek/ })).toBeNull()
+      await user.click(card.getByRole('button', { name: 'Nieuwe kamer' }))
+      expect(api.createRoom).toHaveBeenCalledWith({
+        width: 7,
+        height: 7,
+        winLength: 5,
+        players: 2,
+        world: true,
+      })
+      // The choice is remembered, and Eén spel makes a room for a game again.
+      expect(getRoomChoice()).toMatchObject({ world: true })
+      await user.click(mode.getByRole('button', { name: 'Eén spel' }))
+      expect(getRoomChoice()).toEqual({ players: 2, field: { width: 7, height: 7, winLength: 5 } })
+    })
+
     it('has the field to choose in the card of the new room, and makes the room with it', async () => {
       const api = fakeApi()
       const user = userEvent.setup()

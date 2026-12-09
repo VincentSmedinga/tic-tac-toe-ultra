@@ -162,3 +162,15 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - A battle lost by being away ends at once (`lost`, sent in the state): no more moves, no game kept, and the report has no game id, so the world's battle has `gameId: null`.
 - The room's alarm is the earliest of a bot's move, the first minute away that is up, the archive's retry and its expiry.
 - Tests: `room-session.test.ts` (a room made by a world) and `world-together.test.ts`, both with a fake clock.
+
+### A room for a world
+
+- `POST /api/rooms` with `world: true` makes a room whose people play a world together (#159): the field must be one a world takes (`isWorldField`) and there are at most eight seats (`roomSettingsSchema`); anything else is `400`.
+- Such a room has a `lobby` and never a game: `isOn` is false however full it is, and a bot is refused (`invalid-message`).
+- `choose-country` gives a seat the country it begins in, or another one: it must be on the map and nobody else's (`country-taken`); the state tells everybody `lobby.countries`, by seat.
+- `start` is the first seat's, with at least two people who each have a shape (`shape-needed`) and a country (`country-needed`).
+- From `start` the lobby is closed (`starting`): no newcomer, no other country (`game-started`) and no other shape (`shape-locked`), so the world is made from what everybody saw.
+- The session then asks its host for the world (`makeWorld`): the Durable Object calls `World.createTogether` with the field and, in seat order, each seat's token, name, shape and country, under a new id, and tries another id when that one is taken.
+- The room tells every socket the world's id (`lobby.world`), also to somebody who comes back to the room later; a world that couldn't be made opens the lobby again and answers the first seat `world-failed`.
+- A room is the only thing that knows its people's tokens, which is why the room makes the world and not the app.
+- Tests: `room-logic.test.ts` and `room-session.test.ts` (a room for a world), `index.test.ts` (the route) and `e2e/world-together.spec.ts` with the real Durable Objects.

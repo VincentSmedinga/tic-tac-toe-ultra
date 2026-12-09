@@ -48,6 +48,7 @@ function fakeEnv(existing: readonly string[] = []) {
   const forwarded: Request[] = []
   const fields: unknown[] = []
   const seatCounts: number[] = []
+  const forWorlds: boolean[] = []
   const listed: { token: string; limit: number; before?: string | undefined }[] = []
   const env = {
     ARCHIVE: {
@@ -93,11 +94,12 @@ function fakeEnv(existing: readonly string[] = []) {
     },
     ROOM: {
       getByName: (code: string) => ({
-        create: (newCode: string, field: unknown, seats: number) => {
+        create: (newCode: string, field: unknown, seats: number, world: boolean) => {
           if (rooms.has(code)) return Promise.resolve(false)
           rooms.add(newCode)
           fields.push(field)
           seatCounts.push(seats)
+          forWorlds.push(world)
           return Promise.resolve(true)
         },
         exists: () => Promise.resolve(rooms.has(code)),
@@ -108,7 +110,7 @@ function fakeEnv(existing: readonly string[] = []) {
       }),
     },
   } as unknown as Env
-  return { env, rooms, houses, worlds, forwarded, listed, fields, seatCounts }
+  return { env, rooms, houses, worlds, forwarded, listed, fields, seatCounts, forWorlds }
 }
 
 const call = (path: string, init?: RequestInit, env = fakeEnv().env) =>
@@ -161,6 +163,24 @@ describe('making a room with a field of its own', () => {
     expect((await post(JSON.stringify(pyramid), env)).status).toBe(201)
     expect((await post(JSON.stringify({ ...pyramid, height: 9 }), env)).status).toBe(400)
     expect(fields).toEqual([pyramid])
+  })
+
+  it('makes a room for a world on a field a world takes, for at most eight', async () => {
+    const { env, forWorlds, seatCounts } = fakeEnv()
+    const field = { width: 7, height: 7, winLength: 5 }
+    expect((await post(JSON.stringify({ ...field, players: 3, world: true }), env)).status).toBe(
+      201,
+    )
+    expect((await post(JSON.stringify(field), env)).status).toBe(201)
+    expect(forWorlds).toEqual([true, false])
+    expect(seatCounts).toEqual([3, 2])
+    // 3 × 3 is no field for a world, and a world has no ninth player.
+    const small = { width: 3, height: 3, winLength: 3, world: true }
+    expect((await post(JSON.stringify(small), env)).status).toBe(400)
+    const many = { width: 15, height: 15, winLength: 5, players: 9, world: true }
+    expect((await post(JSON.stringify(many), env)).status).toBe(400)
+    expect((await post(JSON.stringify({ ...many, players: 8 }), env)).status).toBe(201)
+    expect((await post(JSON.stringify({ ...field, world: false }), env)).status).toBe(400)
   })
 
   it('makes the room for two when nothing is said about how many play', async () => {

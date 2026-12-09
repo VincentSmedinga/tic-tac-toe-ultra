@@ -183,6 +183,16 @@ describe('what a new room was last made with', () => {
     expect(getRoomChoice()).toEqual(choice)
   })
 
+  it('remembers that the room was for a world, with a field and a number of players a world takes', () => {
+    const field = { width: 15, height: 15, winLength: 5 }
+    setRoomChoice({ players: 10, field, world: true })
+    expect(getRoomChoice()).toEqual({ players: 8, field, world: true })
+    // A field too small for a world is a choice for a game.
+    const small = { width: 5, height: 5, winLength: 4 }
+    setRoomChoice({ players: 2, field: small, world: true })
+    expect(getRoomChoice()).toEqual({ players: 2, field: small })
+  })
+
   it('has no more players than the field takes, for a choice from before fields had a limit', () => {
     setRoomChoice({ players: 8, field: { width: 3, height: 3, winLength: 3 } })
     expect(getRoomChoice()).toEqual({ players: 3, field: { width: 3, height: 3, winLength: 3 } })

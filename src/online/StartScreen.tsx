@@ -11,9 +11,11 @@ import {
   ROOM_CODE_LENGTH,
 } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
+import { DEFAULT_WORLD_FIELD, WORLD_PLAYERS, isWorldField } from '../../shared/world/rules.ts'
 import { Rich } from '../i18n/Rich.tsx'
 import { useText } from '../i18n/store.ts'
 import type { PlainKey } from '../i18n/types.ts'
+import { Choices } from '../play/Choices.tsx'
 import { FieldPicker } from '../play/FieldPicker.tsx'
 import { PlayerCount } from '../play/PlayerCount.tsx'
 import { fieldLabel, isClassic } from '../play/field.ts'
@@ -78,6 +80,8 @@ export function StartScreen({
   const [last] = useState(getRoomChoice)
   const [field, setFieldState] = useState<FieldSettings>(last?.field ?? CLASSIC_FIELD)
   const [players, setPlayersState] = useState(last?.players ?? DEFAULT_PLAYERS)
+  // One game in the room, or a world its people play together: the choice of "Tegen een bot".
+  const [world, setWorldState] = useState(last?.world === true)
   // The way to change them is behind a line that says what they are.
   const [adjusting, setAdjusting] = useState(false)
   // The room this browser last sat in, when it is still there: a way back after going to the start.
@@ -123,24 +127,29 @@ export function StartScreen({
     }
   }, [houseApi])
 
-  function setField(next: FieldSettings) {
-    // A number of players the new field doesn't take becomes the most it does.
-    const fits = Math.min(players, maxPlayers(next))
-    setFieldState(next)
-    setPlayersState(fits)
-    setRoomChoice({ players: fits, field: next })
-  }
+  /** The most players: what the field takes, and in a world never more than eight. */
+  const most = (of: FieldSettings, inWorld: boolean) =>
+    inWorld ? Math.min(maxPlayers(of), WORLD_PLAYERS.max) : maxPlayers(of)
 
-  function setPlayers(next: number) {
-    setPlayersState(next)
-    setRoomChoice({ players: next, field })
+  function choose(next: { field?: FieldSettings; players?: number; world?: boolean }) {
+    const inWorld = next.world ?? world
+    // A world is never played on a small field: 7 × 7 with five in a row when it was one.
+    const wanted = next.field ?? field
+    const nextField = inWorld && !isWorldField(wanted) ? DEFAULT_WORLD_FIELD : wanted
+    // A number of players the new choice doesn't take becomes the most it does.
+    const fits = Math.min(next.players ?? players, most(nextField, inWorld))
+    setWorldState(inWorld)
+    setFieldState(nextField)
+    setPlayersState(fits)
+    setRoomChoice({ players: fits, field: nextField, ...(inWorld ? { world: true } : {}) })
   }
 
   async function createRoom() {
     setBusy(true)
     setMessage(null)
     try {
-      navigate(roomPath(await api.createRoom({ ...field, players })))
+      const settings = { ...field, players, ...(world ? { world: true as const } : {}) }
+      navigate(roomPath(await api.createRoom(settings)))
     } catch {
       setMessage({ card: 'create', key: 'common.createRoomFailed' })
       setBusy(false)
@@ -241,21 +250,44 @@ export function StartScreen({
             setAdjusting(!adjusting)
           }}
         >
-          {t('start.create.summary', { count: players, field: fieldLabel(t, field) })} ·{' '}
-          {t('start.create.adjust')}
+          {t(world ? 'start.create.summaryWorld' : 'start.create.summary', {
+            count: players,
+            field: fieldLabel(t, field),
+          })}{' '}
+          · {t('start.create.adjust')}
         </button>
         {adjusting && (
           <div id="create-options" className="create-options">
+            <Choices
+              legend={t('world.mode.legend')}
+              value={world ? 'world' : 'single'}
+              choices={[
+                { id: 'single', name: t('world.mode.single') },
+                { id: 'world', name: t('world.mode.world') },
+              ]}
+              onChange={(mode) => {
+                choose({ world: mode === 'world' })
+              }}
+            />
             <PlayerCount
               id="player-count"
               value={players}
-              max={maxPlayers(field)}
-              onChange={setPlayers}
+              max={most(field, world)}
+              limitedBy={world && maxPlayers(field) > WORLD_PLAYERS.max ? 'world' : 'field'}
+              onChange={(count) => {
+                choose({ players: count })
+              }}
             />
             {players > 2 && isClassic(field) && (
               <p className="field-tip">{t('start.create.biggerIsNicer')}</p>
             )}
-            <FieldPicker value={field} onChange={setField} />
+            <FieldPicker
+              value={field}
+              onChange={(next) => {
+                choose({ field: next })
+              }}
+              {...(world ? { allowed: isWorldField } : {})}
+            />
           </div>
         )}
         {alert('create')}

@@ -12,6 +12,9 @@ import {
 } from '../shared/room.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
+import type { SharedWorld } from '../shared/world-protocol.ts'
+import { EUROPE } from '../shared/world/europe.ts'
+import type { CountryCode, WorldMap } from '../shared/world/rules.ts'
 import type { Owner } from './archive-store.ts'
 
 /**
@@ -87,10 +90,26 @@ export interface RoomState {
   /** In a world's room: the seat that lost the battle by being away for a minute. The game isn't kept. */
   lost?: string
   /**
+   * The room is for a world its people play together: the lobby where each of them chooses the
+   * country to begin in, until the one who made the room starts the world. Such a room never plays
+   * a game itself.
+   */
+  lobby?: WorldLobby
+  /**
    * When the bot whose turn it is plays, in milliseconds since 1970: set by the session when the
    * turn comes to a bot, and kept with the room's alarm, so that the room may sleep meanwhile.
    */
   botAt?: number
+}
+
+/** The lobby of a room for a world. */
+export interface WorldLobby {
+  /** The country each seat begins in, by seat; a seat that hasn't chosen is not in it. */
+  countries: Record<string, CountryCode>
+  /** The one who made the room has said "start", and the world is being made: nothing changes meanwhile. */
+  starting?: boolean
+  /** The id of the world the room made: everybody goes there, and the room has done its job. */
+  world?: string
 }
 
 export type Change = { ok: true; room: RoomState } | { ok: false; error: ErrorCode }
@@ -109,6 +128,11 @@ export function newRoom(
   seatCount: number = DEFAULT_PLAYERS,
 ): RoomState {
   return { field, seatCount, round: 0, seats: [], moves: [] }
+}
+
+/** A room for a world its people play together: nobody has a country yet. */
+export function newLobbyRoom(field: FieldSettings, seatCount: number): RoomState {
+  return { ...newRoom(field, seatCount), lobby: { countries: {} } }
 }
 
 /** Who a house seats in the room it makes: a person of the house, with the shape they have there. */
@@ -241,6 +265,8 @@ export function seatCountOf(room: RoomState): number {
  * never plays with bots alone. From then on nobody else can sit down.
  */
 function isOn(room: RoomState): boolean {
+  // A room for a world plays no game: its people go to the world.
+  if (room.lobby !== undefined) return false
   if (peopleOf(room).length < PLAYER_LIMITS.min) return false
   return room.started === true || room.seats.length >= seatCountOf(room)
 }
@@ -320,11 +346,16 @@ export function join(
     )
     return ok({ ...room, seats })
   }
-  if (room.started === true) return fail('game-started')
+  if (room.started === true || isStarting(room)) return fail('game-started')
   const free = freeSeats(room)[0]
   if (free === undefined) return fail('room-full')
   const seat = withShape(withName({ token, id: free }, name), room, shape)
   return ok({ ...room, seats: inSeatOrder([...room.seats, seat]) })
+}
+
+/** Whether the world of a room for a world is being made or has been: its lobby is closed. */
+function isStarting(room: RoomState): boolean {
+  return room.lobby?.starting === true || room.lobby?.world !== undefined
 }
 
 /** The seats nobody has, first to last. */
@@ -359,6 +390,7 @@ export function choose(room: RoomState, token: string, shape: ShapeId): Change {
   if (!seat) return fail('not-joined')
   const current = gameOf(room)
   if (current.kind === 'game' || current.kind === 'damaged') return fail('shape-locked')
+  if (isStarting(room)) return fail('shape-locked')
   const holder = room.seats.find((other) => other !== seat && other.shape === shape)
   if (holder && !isBot(holder)) return fail('shape-taken')
   const seats = room.seats.map((candidate) =>
@@ -371,11 +403,80 @@ export function choose(room: RoomState, token: string, shape: ShapeId): Change {
 }
 
 /**
+ * In a room for a world: chooses the country to begin in, or another one, until the world starts.
+ * A country that isn't on the map is no message of ours; one somebody else has is `country-taken`.
+ */
+export function chooseCountry(
+  room: RoomState,
+  token: string,
+  country: CountryCode,
+  map: WorldMap = EUROPE,
+): Change {
+  const seat = seatOf(room, token)
+  if (!seat) return fail('not-joined')
+  const { lobby } = room
+  if (lobby === undefined || !map.some(({ code }) => code === country)) {
+    return fail('invalid-message')
+  }
+  if (isStarting(room)) return fail('game-started')
+  const taken = Object.entries(lobby.countries).some(
+    ([id, theirs]) => id !== seat.id && theirs === country,
+  )
+  if (taken) return fail('country-taken')
+  return ok({ ...room, lobby: { ...lobby, countries: { ...lobby.countries, [seat.id]: country } } })
+}
+
+/**
+ * In a room for a world: the one who made it says "start". It needs at least two people, each with
+ * a shape and a country; from then on the lobby is closed while the world is made (`worldMade`,
+ * `worldFailed`).
+ */
+function startWorld(room: RoomState, lobby: WorldLobby, token: string): Change {
+  const refused = hostOnly(room, token)
+  if (refused) return fail(refused)
+  if (isStarting(room)) return fail('game-started')
+  if (room.seats.length < PLAYER_LIMITS.min) return fail('not-enough-players')
+  if (room.seats.some((seat) => seat.shape === undefined)) return fail('shape-needed')
+  if (room.seats.some(({ id }) => lobby.countries[id] === undefined)) return fail('country-needed')
+  return ok({ ...room, lobby: { ...lobby, starting: true } })
+}
+
+/**
+ * What a room for a world hands the world it makes: its field and its people in seat order, each
+ * with their token, name, shape and country. Null while somebody has no shape or country.
+ */
+export function sharedWorldOf(room: RoomState): SharedWorld | null {
+  const { lobby } = room
+  if (lobby === undefined) return null
+  const players = peopleOf(room).flatMap(({ id, token, name, shape }) => {
+    const country = lobby.countries[id]
+    return shape === undefined || country === undefined
+      ? []
+      : [{ token, name: name ?? '', shape, country }]
+  })
+  return players.length === room.seats.length ? { field: fieldOf(room), players } : null
+}
+
+/** The world of a room for a world has been made, with this id: everybody is told where to go. */
+export function worldMade(room: RoomState, world: string): RoomState {
+  return room.lobby === undefined
+    ? room
+    : { ...room, lobby: { countries: room.lobby.countries, world } }
+}
+
+/** The world couldn't be made: the lobby is open again, and starting can be tried again. */
+export function worldFailed(room: RoomState): RoomState {
+  if (room.lobby === undefined || room.lobby.world !== undefined) return room
+  return { ...room, lobby: { countries: room.lobby.countries } }
+}
+
+/**
  * Starts the game with the people and bots who are there, when the room has more seats than that:
  * only for the one who made it (the first seat), with at least two people who all have a shape. A
  * room whose seats are all taken starts by itself, as soon as everybody has chosen.
  */
 export function startGame(room: RoomState, token: string): Change {
+  if (room.lobby !== undefined) return startWorld(room, room.lobby, token)
   const refused = hostOnly(room, token)
   if (refused) return fail(refused)
   if (isOn(room)) return fail('game-started')
@@ -410,6 +511,8 @@ function hasStarted(room: RoomState): boolean {
 export function addBot(room: RoomState, token: string, seat: string): Change {
   const refused = hostOnly(room, token)
   if (refused) return fail(refused)
+  // A world is for people: every player of it has a browser of their own.
+  if (room.lobby !== undefined) return fail('invalid-message')
   const index = seatIndex(seat)
   if (!(index < seatCountOf(room))) return fail('invalid-message')
   // Before whether the game is on: somebody who has just taken the last seat has started it too.
@@ -632,6 +735,14 @@ export function stateFor(
     // Telling the id before the archive has the game would send people to a link that isn't there yet.
     ...(room.gameId === undefined || room.archived !== true ? {} : { gameId: room.gameId }),
     ...(room.house === undefined ? {} : { house: room.house }),
+    ...(room.lobby === undefined
+      ? {}
+      : {
+          lobby: {
+            countries: { ...room.lobby.countries },
+            ...(room.lobby.world === undefined ? {} : { world: room.lobby.world }),
+          },
+        }),
     ...(room.world === undefined ? {} : { world: room.world }),
     ...(room.lost === undefined ? {} : { lost: room.lost }),
   }

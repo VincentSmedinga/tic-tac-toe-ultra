@@ -2,8 +2,11 @@ import { z } from 'zod'
 import { roomCodeSchema } from '../../shared/protocol.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 
-/** What a room is made with: the field, and how many people may play (two when it is left out). */
-export type RoomSettings = FieldSettings & { players?: number }
+/**
+ * What a room is made with: the field, how many people may play (two when it is left out), and
+ * whether it is for a world they play together.
+ */
+export type RoomSettings = FieldSettings & { players?: number; world?: true }
 
 /** The HTTP side of the rooms: making one and asking whether one exists. */
 export interface RoomApi {

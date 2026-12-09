@@ -123,6 +123,17 @@ export function navigate(path: string): void {
   }
 }
 
+/**
+ * Puts another address of the app in the place of this one, without a new entry in the history:
+ * for a screen that has done its job, such as the room of a world that has started, which back
+ * should not come to again.
+ */
+export function replaceWith(path: string): void {
+  window.history.replaceState(window.history.state, '', path)
+  for (const listener of listeners) listener()
+  window.scrollTo(0, 0)
+}
+
 function pathname(): string {
   return window.location.pathname
 }

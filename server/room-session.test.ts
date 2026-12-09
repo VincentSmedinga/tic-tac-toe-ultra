@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { replayGame } from '../shared/game/index.ts'
 import type { ServerMessage, StateMessage } from '../shared/protocol.ts'
-import { AWAY_MS, newHouseRoom, newRoom, newWorldRoom } from './room-logic.ts'
+import type { SharedWorld } from '../shared/world-protocol.ts'
+import { AWAY_MS, newHouseRoom, newLobbyRoom, newRoom, newWorldRoom } from './room-logic.ts'
 import type { Finished, RoomState } from './room-logic.ts'
 import {
   CLOSE_LEFT,
@@ -76,6 +77,13 @@ class FakeHost implements Host {
   report(report: RoomReport) {
     this.reports.push(report)
   }
+  /** The worlds this room asked for; `world` is what the next one answers (null: it can't be made). */
+  readonly worlds: SharedWorld[] = []
+  world: string | null = 'world-1'
+  makeWorld(settings: SharedWorld) {
+    this.worlds.push(settings)
+    return Promise.resolve(this.world)
+  }
 
   /** The socket is gone, as when a phone loses its connection. */
   drop(id: string) {
@@ -100,8 +108,12 @@ class FakeHost implements Host {
 }
 
 const say = (session: RoomSession, id: string, message: unknown) => {
-  session.message(id, JSON.stringify(message))
+  void session.message(id, JSON.stringify(message))
 }
+
+/** Says something and waits for what the room does with it: making a world takes a moment. */
+const saying = (session: RoomSession, id: string, message: unknown) =>
+  Promise.resolve(session.message(id, JSON.stringify(message)))
 
 /** A room with two players on sockets "a" (seat X) and "b" (seat O), who have not chosen yet. */
 function seated() {
@@ -127,8 +139,8 @@ function started() {
 describe('a message that is no good', () => {
   it('gets an error, and nobody else hears about it', () => {
     const { host, session } = started()
-    session.message('a', 'not json')
-    session.message('a', JSON.stringify({ type: 'move', x: 9, y: 9 + 100 }))
+    void session.message('a', 'not json')
+    void session.message('a', JSON.stringify({ type: 'move', x: 9, y: 9 + 100 }))
     expect(host.received('a')).toEqual([
       { type: 'error', error: 'invalid-message' },
       { type: 'error', error: 'invalid-message' },
@@ -1126,5 +1138,97 @@ describe('bots in a room', () => {
     say(session, 'a', { type: 'rematch' })
     expect(host.room?.round).toBe(2)
     expect(botAt(host)).toBe(host.time + FIRST_PAUSE)
+  })
+})
+
+describe('a room for a world', () => {
+  const FIELD = { width: 7, height: 7, winLength: 5 }
+
+  /** Anna (the first seat) and Bas in a room for a world with three seats, each with a shape. */
+  function lobby() {
+    const host = new FakeHost()
+    host.room = newLobbyRoom(FIELD, 3)
+    const session = new RoomSession(host)
+    host.connect('a')
+    host.connect('b')
+    say(session, 'a', { type: 'join', token: TOKEN_X, name: 'Anna', shape: 'cross' })
+    say(session, 'b', { type: 'join', token: TOKEN_O, shape: 'circle' })
+    return { host, session }
+  }
+
+  it('tells everybody which country each seat has chosen', () => {
+    const { host, session } = lobby()
+    expect(host.lastState('a').lobby).toEqual({ countries: {} })
+    say(session, 'a', { type: 'choose-country', country: 'NLD' })
+    expect(host.lastState('b').lobby).toEqual({ countries: { X: 'NLD' } })
+    say(session, 'b', { type: 'choose-country', country: 'NLD' })
+    expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'country-taken' })
+    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    say(session, 'a', { type: 'choose-country', country: 'FRA' })
+    expect(host.lastState('a').lobby).toEqual({ countries: { X: 'FRA', O: 'BEL' } })
+    // No game: the room waits for its world.
+    expect(host.lastState('a').config).toBeUndefined()
+  })
+
+  it('makes the world when the first seat starts, with the people in seat order', async () => {
+    const { host, session } = lobby()
+    say(session, 'a', { type: 'choose-country', country: 'NLD' })
+    say(session, 'b', { type: 'start' })
+    expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'not-host' })
+    say(session, 'a', { type: 'start' })
+    expect(host.received('a').at(-1)).toEqual({ type: 'error', error: 'country-needed' })
+    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    await saying(session, 'a', { type: 'start' })
+    expect(host.worlds).toEqual([
+      {
+        field: FIELD,
+        players: [
+          { token: TOKEN_X, name: 'Anna', shape: 'cross', country: 'NLD' },
+          { token: TOKEN_O, name: '', shape: 'circle', country: 'BEL' },
+        ],
+      },
+    ])
+    for (const socket of ['a', 'b']) {
+      expect(host.lastState(socket).lobby).toEqual({
+        countries: { X: 'NLD', O: 'BEL' },
+        world: 'world-1',
+      })
+    }
+  })
+
+  it('closes the lobby from the start: no new person, country or shape, and no second world', async () => {
+    const { host, session } = lobby()
+    say(session, 'a', { type: 'choose-country', country: 'NLD' })
+    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    const starting = saying(session, 'a', { type: 'start' })
+    // While the world is being made.
+    say(session, 'a', { type: 'start' })
+    expect(host.received('a').at(-1)).toEqual({ type: 'error', error: 'game-started' })
+    say(session, 'b', { type: 'choose-country', country: 'DEU' })
+    expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'game-started' })
+    await starting
+    say(session, 'b', { type: 'choose', shape: 'heart' })
+    expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'shape-locked' })
+    host.connect('c')
+    say(session, 'c', { type: 'join', token: TOKEN_Z })
+    expect(host.received('c')).toEqual([{ type: 'error', error: 'game-started' }])
+    expect(host.worlds).toHaveLength(1)
+    // Somebody who comes back to the room is told where the world is.
+    host.connect('b2')
+    say(session, 'b2', { type: 'join', token: TOKEN_O })
+    expect(host.lastState('b2').lobby?.world).toBe('world-1')
+  })
+
+  it('opens the lobby again when the world could not be made', async () => {
+    const { host, session } = lobby()
+    say(session, 'a', { type: 'choose-country', country: 'NLD' })
+    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    host.world = null
+    await saying(session, 'a', { type: 'start' })
+    expect(host.received('a').at(-1)).toEqual({ type: 'error', error: 'world-failed' })
+    expect(host.lastState('b').lobby).toEqual({ countries: { X: 'NLD', O: 'BEL' } })
+    host.world = 'world-2'
+    await saying(session, 'a', { type: 'start' })
+    expect(host.lastState('b').lobby?.world).toBe('world-2')
   })
 })

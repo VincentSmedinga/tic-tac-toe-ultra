@@ -283,3 +283,48 @@
 .players .bot-row-text {
   text-align: start;
 }
+
+/* The room of a world: the countries that are chosen on a small map, and who has which. */
+.lobby-map {
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  max-width: 24rem;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.lobby-map .world-wrapper,
+.lobby-map .world-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lobby-map .world-land,
+.lobby-map .world-sea {
+  cursor: default;
+}
+
+.lobby-countries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lobby-country {
+  margin-inline-start: auto;
+  text-align: right;
+}
+
+.lobby-country[data-none] {
+  color: var(--text-soft, inherit);
+  font-style: italic;
+}
+
+.room .button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}

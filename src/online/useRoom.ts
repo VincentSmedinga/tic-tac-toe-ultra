@@ -91,7 +91,12 @@ const FINAL_PROBLEMS: readonly RoomProblem[] = [
 ]
 
 /** What the room refuses that the screen tells the player about, without stopping the game. */
-const SAID_ON_SCREEN: readonly ErrorCode[] = ['seat-taken']
+const SAID_ON_SCREEN: readonly ErrorCode[] = [
+  'seat-taken',
+  'country-taken',
+  'country-needed',
+  'world-failed',
+]
 
 const START: HookState = { connection: 'connecting', state: null, problem: null, refused: null }
 

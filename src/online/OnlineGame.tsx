@@ -29,6 +29,16 @@ interface OnlineGameProps {
   banner?: ReactNode
   /** Whether the connection to the room is open: leaving needs the room, so it waits for it. */
   connected?: boolean
+  /** The game is a battle of a world: its own title and end, and no rematch or leaving. */
+  battle?: BattleOptions
+}
+
+/** What a world's battle between two players shows instead of a room's own (issue #159). */
+export interface BattleOptions {
+  /** "Aanval op België". */
+  title: string
+  /** What the end of the battle says and offers, under the board. */
+  end: ReactNode
 }
 
 /**
@@ -79,7 +89,7 @@ function statusText(t: Text, names: PlayerNames, state: StateMessage, game: Game
 }
 
 /** The game of a room: both players, whose turn it is, the board, and a rematch at the end. */
-export function OnlineGame({ state, send, banner, connected = true }: OnlineGameProps) {
+export function OnlineGame({ state, send, banner, connected = true, battle }: OnlineGameProps) {
   const t = useText()
   const {
     on: modeOn,
@@ -132,7 +142,10 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
       </>
     )
   }
-  const myTurn = game.status.kind === 'playing' && game.status.next === myShapeOf(state)
+  // A battle one of the two lost by being away is over, though its game never ended.
+  const forfeited = state.lost !== undefined
+  const myTurn =
+    game.status.kind === 'playing' && game.status.next === myShapeOf(state) && !forfeited
   // A bot is never away: the room plays it.
   const away = state.players.filter(
     (player) =>
@@ -170,6 +183,7 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
       {modeOn && <Wallpaper />}
       <div className="game-info">
         {banner}
+        {battle && <h2 className="battle-title">{battle.title}</h2>}
 
         <div className="players players-row">
           {state.players.map((player) =>
@@ -192,7 +206,7 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
           )}
         </div>
 
-        {away.length > 0 && (
+        {away.length > 0 && !forfeited && (
           <p className="message" role="status">
             {t('online.away', {
               names: list(away.map((player) => displayName(t, state, names, player.shape ?? ''))),
@@ -210,7 +224,7 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
           </p>
         )}
 
-        <p className="game-status" role="status">
+        <p className="game-status" role="status" hidden={forfeited}>
           {game.status.kind !== 'draw' && (
             <ShapeIcon
               shape={shapeOf(game.status.kind === 'won' ? game.status.winner : game.status.next)}
@@ -238,7 +252,9 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
         }}
       />
 
-      {game.status.kind !== 'playing' && !leaving && (
+      {battle && (game.status.kind !== 'playing' || forfeited) && battle.end}
+
+      {!battle && game.status.kind !== 'playing' && !leaving && (
         <div className="game-actions">
           {!roomOver && (
             <button
@@ -285,7 +301,7 @@ export function OnlineGame({ state, send, banner, connected = true }: OnlineGame
         </div>
       )}
 
-      {game.status.kind !== 'playing' && leaving && (
+      {!battle && game.status.kind !== 'playing' && leaving && (
         <div className="game-actions leave-question" role="group" aria-labelledby="leave-question">
           <p id="leave-question">{t('online.leave.question')}</p>
           <button

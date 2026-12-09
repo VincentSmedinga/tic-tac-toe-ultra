@@ -43,15 +43,16 @@ export type NewWorld = z.infer<typeof newWorldSchema>
 
 /**
  * What a room hands a world it makes for its players (#159): the field and, in seat order, each
- * player's token, name, shape and the country they begin in. The world refuses fewer than two or
- * more than eight players, two with one shape or one country, with `bad-world`.
+ * player's token, name (empty for somebody who typed none, as in a room), shape and the country
+ * they begin in. The world refuses fewer than two or more than eight players, two with one shape
+ * or one country, with `bad-world`.
  */
 export const sharedWorldSchema = z.object({
   field: fieldSchema,
   players: z.array(
     z.object({
       token: tokenSchema,
-      name: houseNameSchema,
+      name: z.union([houseNameSchema, z.literal('')]),
       shape: shapeSchema,
       country: countryCodeSchema,
     }),

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { CountryCode, World, WorldMap } from '../../shared/world/rules.ts'
-import { DEFAULT_WORLD_FIELD } from '../../shared/world/rules.ts'
+import { DEFAULT_WORLD_FIELD, isIn } from '../../shared/world/rules.ts'
 import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
 import { useMotion } from '../motion/preference.ts'
+import { LEVEL_NAMES } from '../play/computer.ts'
 import { inertAround } from '../play/playMode.ts'
+import { useShapeNames } from '../shapes/names.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import type { ShapeId } from '../shapes/shapes.ts'
 import { countryName } from './countryNames.ts'
@@ -14,6 +16,7 @@ import type { MapGeometry } from './geometry.ts'
 import { loadWorldMap } from './loadMap.ts'
 import { ZOOM_STEP, fitBox, unionOf, wholeMap } from './mapView.ts'
 import type { Box, Size } from './mapView.ts'
+import { useGeometry } from './useGeometry.ts'
 import { useMapView } from './useMapView.ts'
 import { WorldCard } from './WorldCard.tsx'
 import type { CardInfo } from './WorldCard.tsx'
@@ -50,6 +53,15 @@ interface Playing extends Common {
   me: string
   /** The ids of the players who are there; everybody, when it is not given. */
   present?: ReadonlySet<string>
+  /** The connection to a world played together is lost: the map stays, attacking waits. */
+  lost?: boolean
+  /** The player you attacked, who is deciding whether to defend: "Sanne beslist…". */
+  waitingFor?: string | null
+  /** Somebody attacks a country of yours and asks you to defend it. */
+  challenge?: ChallengeInfo | null
+  onDefend?: (challenge: string) => void
+  /** What happened while you looked at the map, in words: "Sanne verovert België." */
+  news?: readonly string[]
   /** The player attacks a country. */
   onAttack: (code: CountryCode) => void
 }
@@ -66,34 +78,12 @@ interface Choosing extends Common {
 
 export type WorldScreenProps = Playing | Choosing
 
-type Loaded =
-  | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly geometry: MapGeometry }
-  | { readonly status: 'failed' }
-
-/** Loads the map, and again when it is asked to. */
-function useGeometry(load: () => Promise<MapGeometry>): { loaded: Loaded; retry: () => void } {
-  const [attempt, setAttempt] = useState(0)
-  const [result, setResult] = useState<{ attempt: number; loaded: Loaded } | null>(null)
-  useEffect(() => {
-    let current = true
-    load().then(
-      (geometry) => {
-        if (current) setResult({ attempt, loaded: { status: 'ready', geometry } })
-      },
-      () => {
-        if (current) setResult({ attempt, loaded: { status: 'failed' } })
-      },
-    )
-    return () => {
-      current = false
-    }
-  }, [load, attempt])
-  const loaded: Loaded = result?.attempt === attempt ? result.loaded : { status: 'loading' }
-  const retry = useCallback(() => {
-    setAttempt((was) => was + 1)
-  }, [])
-  return { loaded, retry }
+/** An attack on a country of yours that waits for your answer. */
+export interface ChallengeInfo {
+  readonly id: string
+  readonly country: CountryCode
+  /** The id of the player who attacks. */
+  readonly attacker: string
 }
 
 const STAY_SHAPE: ShapeId = 'cross'
@@ -123,6 +113,23 @@ export function WorldScreen(props: WorldScreenProps) {
   const me = mode === 'play' ? props.me : ''
   const present = mode === 'play' ? props.present : undefined
   const taken = mode === 'choose' ? props.taken : undefined
+  const lost = mode === 'play' && props.lost === true
+  const waitingFor = mode === 'play' ? (props.waitingFor ?? null) : null
+  const challenge = mode === 'play' ? (props.challenge ?? null) : null
+  const news = mode === 'play' ? (props.news ?? []) : []
+  // A world with more than one player is played together: it says who is there and who has what.
+  const together = (world?.players.length ?? 0) > 1
+  const shapes = useShapeNames()
+  /** What a player of the world is called: "Jij", the name they typed, or their shape. */
+  const playerName = useCallback(
+    (id: string) => {
+      if (id === me) return t('world.you')
+      const player = world?.players.find((each) => each.id === id)
+      if (!player) return ''
+      return player.name === '' ? shapes.title(player.shape) : player.name
+    },
+    [world, me, t, shapes],
+  )
   const model = useMemo(() => {
     if (mode === 'choose') return viewChoice(map, taken)
     if (!world) return null
@@ -238,8 +245,69 @@ export function WorldScreen(props: WorldScreenProps) {
     if (state.blocked === 'not-neighbour') {
       return { kind: 'far', first: stepTowards(map, open, chosen) }
     }
-    return { kind: 'held', by: holder.kind === 'player' ? holder.name || null : null }
-  }, [chosen, model, mode, map, open, levelOf, nameOf, format.locale])
+    if (state.blocked === 'busy') {
+      // The battle that is in the way: one for this country, or one its owner or you play.
+      const owner = holder.kind === 'player' ? holder.id : null
+      const of = (id: string | null) => (fight: World['fights'][number]) =>
+        id !== null &&
+        (fight.attacker === id || (fight.defender.kind === 'player' && fight.defender.id === id))
+      const others = (world?.fights ?? []).filter((fight) => fight.attacker !== me)
+      const fight =
+        others.find((each) => each.country === chosen) ??
+        others.find(of(owner)) ??
+        others.find(of(me))
+      if (fight) return { kind: 'busy', by: playerName(fight.attacker), against: fight.country }
+    }
+    if (state.blocked === 'locked' && holder.kind === 'player') {
+      return { kind: 'locked', by: playerName(holder.id) }
+    }
+    return { kind: 'held', by: holder.kind === 'player' ? playerName(holder.id) || null : null }
+  }, [chosen, model, mode, map, open, levelOf, nameOf, format.locale, world, me, playerName])
+
+  // Who is there and whose countries are locked, in words; nothing until the world has said so.
+  const presence = useMemo(() => {
+    if (!together || !world || !present) return null
+    const others = world.players.filter((player) => player.id !== me && isIn(world, player))
+    const there = others.filter(({ id }) => present.has(id)).map(({ id }) => playerName(id))
+    const away = others.filter(({ id }) => !present.has(id)).map(({ id }) => playerName(id))
+    return [
+      there.length > 0
+        ? t('world.together.there', { names: format.list(there), count: there.length })
+        : t('world.together.alone'),
+      ...(away.length > 0 ? [t('world.together.locked', { names: format.list(away) })] : []),
+    ].join(' ')
+  }, [together, world, present, me, playerName, format, t])
+
+  /** How many countries each player has, in the order of the world; yours first. */
+  const counts = useMemo(() => {
+    if (!together || !world) return []
+    const have = (id: string) =>
+      Object.values(world.owners).filter((owner) => owner.kind === 'player' && owner.id === id)
+        .length
+    const players = [...world.players].sort((a, b) => Number(b.id === me) - Number(a.id === me))
+    return players.map(({ id, shape: of }) => ({ id, shape: of, count: have(id) }))
+  }, [together, world, me])
+
+  // The shapes on the map: every player's on the country they began in, for as long as it is theirs.
+  const homes = useMemo(() => {
+    if (mode === 'choose') {
+      return (taken ?? []).map(({ country, shape: of }) => ({ code: country, shape: of }))
+    }
+    if (!world) return []
+    return world.players
+      .filter(({ id, country }) => {
+        const owner = world.owners[country]
+        return id === me || (owner?.kind === 'player' && owner.id === id)
+      })
+      .map(({ country, shape: of }) => ({ code: country, shape: of }))
+  }, [mode, taken, world, me])
+
+  // A challenge takes the focus: its button is the thing to do now.
+  const defend = useRef<HTMLButtonElement>(null)
+  const challengeId = challenge?.id
+  useEffect(() => {
+    if (challengeId !== undefined) defend.current?.focus({ preventScroll: true })
+  }, [challengeId])
 
   const rows: ListRow[] = useMemo(() => {
     if (!model) return []
@@ -276,7 +344,11 @@ export function WorldScreen(props: WorldScreenProps) {
   }, [mode, model, open, mineByName, nameOf, format, t])
 
   const attack = (code: CountryCode) => {
-    if (mode === 'play') props.onAttack(code)
+    // Attacking waits while there is no connection or an attack of yours waits for an answer.
+    if (mode !== 'play' || lost || waitingFor !== null) return
+    // The map shows what comes of it: who decides, or the question to defend.
+    setListOpen(false)
+    props.onAttack(code)
   }
   const start = (code: CountryCode) => {
     if (mode === 'choose') props.onChoose(code)
@@ -310,8 +382,7 @@ export function WorldScreen(props: WorldScreenProps) {
               view={view}
               size={size}
               states={model.states}
-              shape={mode === 'play' ? shape : null}
-              home={world?.players.find(({ id }) => id === me)?.country ?? null}
+              homes={homes}
               chosen={chosen}
               targets={open}
               name={mapName}
@@ -321,102 +392,181 @@ export function WorldScreen(props: WorldScreenProps) {
           )}
         </div>
 
-        <header className="world-bar">
-          <button
-            type="button"
-            className="world-icon-button"
-            aria-label={t('world.close')}
-            onClick={onClose}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                d="M6 6l12 12M18 6L6 18"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-          <div className="world-heading">
-            <h2 id="world-title">
-              {mode === 'choose' ? t('world.choose.title') : t('world.title')}
-            </h2>
-            {mode === 'play' && model && (
-              <p>{t('world.count', { have: model.mine.length, all: map.length })}</p>
-            )}
-          </div>
-          {lives !== undefined && <Hearts left={lives} />}
-          <button
-            type="button"
-            ref={listButton}
-            className="button world-list-button"
-            aria-haspopup="dialog"
-            disabled={unavailable}
-            onClick={() => {
-              setListOpen(true)
-            }}
-          >
-            {t('world.list.open')}
-          </button>
-        </header>
-
-        <div className="world-zoom">
-          <button
-            type="button"
-            className="world-icon-button"
-            aria-label={t('world.zoom.in')}
-            disabled={unavailable}
-            onClick={() => {
-              zoomBy(ZOOM_STEP)
-            }}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                d="M12 5v14M5 12h14"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="world-icon-button"
-            aria-label={t('world.zoom.out')}
-            disabled={unavailable}
-            onClick={() => {
-              zoomBy(1 / ZOOM_STEP)
-            }}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                d="M5 12h14"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-          {mode === 'play' && (
+        <div className="world-top">
+          <header className="world-bar">
             <button
               type="button"
               className="world-icon-button"
-              aria-label={t('world.zoom.mine')}
+              aria-label={t('world.close')}
+              onClick={onClose}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <path
+                  d="M6 6l12 12M18 6L6 18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+            <div className="world-heading">
+              <h2 id="world-title">
+                {mode === 'choose' && t('world.choose.title')}
+                {mode === 'play' &&
+                  (together
+                    ? t('world.together.title', { count: world?.players.length ?? 0 })
+                    : t('world.title'))}
+              </h2>
+              {mode === 'play' && model && !together && (
+                <p>{t('world.count', { have: model.mine.length, all: map.length })}</p>
+              )}
+              {together && (
+                <ul className="world-counts" aria-label={t('world.together.players')}>
+                  {counts.map(({ id, shape: of, count }) => (
+                    <li
+                      key={id}
+                      aria-label={t('world.together.countries', { name: playerName(id), count })}
+                      style={{ ['--fill' as string]: `var(--shape-${of})` }}
+                    >
+                      <ShapeIcon shape={of} size={18} decorative />
+                      <span aria-hidden="true">
+                        {id === me ? `${playerName(id)} ${String(count)}` : String(count)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {lives !== undefined && <Hearts left={lives} />}
+            <button
+              type="button"
+              ref={listButton}
+              className="button world-list-button"
+              aria-haspopup="dialog"
               disabled={unavailable}
               onClick={() => {
-                goTo(homeView(size))
+                setListOpen(true)
               }}
             >
-              <ShapeIcon shape={shape} size={26} decorative />
+              {t('world.list.open')}
             </button>
-          )}
+          </header>
+
+          <div className="world-under">
+            {(presence !== null || lost || waitingFor !== null || news.length > 0) && (
+              <div className="world-strip">
+                {lost ? (
+                  <p role="status">{t('world.lost')}</p>
+                ) : (
+                  presence !== null && <p role="status">{presence}</p>
+                )}
+                {waitingFor !== null && !lost && (
+                  <p role="status">{t('world.waiting', { name: waitingFor })}</p>
+                )}
+                {news.length > 0 && (
+                  <p role="status" className="world-news">
+                    {news.join(' ')}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="world-zoom">
+              <button
+                type="button"
+                className="world-icon-button"
+                aria-label={t('world.zoom.in')}
+                disabled={unavailable}
+                onClick={() => {
+                  zoomBy(ZOOM_STEP)
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path
+                    d="M12 5v14M5 12h14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="world-icon-button"
+                aria-label={t('world.zoom.out')}
+                disabled={unavailable}
+                onClick={() => {
+                  zoomBy(1 / ZOOM_STEP)
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path
+                    d="M5 12h14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+              {mode === 'play' && (
+                <button
+                  type="button"
+                  className="world-icon-button"
+                  aria-label={t('world.zoom.mine')}
+                  disabled={unavailable}
+                  onClick={() => {
+                    goTo(homeView(size))
+                  }}
+                >
+                  <ShapeIcon shape={shape} size={26} decorative />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="world-card-slot" aria-live="polite" aria-atomic="true">
-          {chosen && card && chosenState && !needsRetry && (
+          {challenge && world && (
+            <section
+              className="world-card world-challenge"
+              role="alertdialog"
+              aria-labelledby="world-challenge-title"
+              aria-describedby="world-challenge-text"
+            >
+              <h3 className="world-card-name" id="world-challenge-title">
+                <ShapeIcon
+                  shape={
+                    world.players.find(({ id }) => id === challenge.attacker)?.shape ?? STAY_SHAPE
+                  }
+                  size={26}
+                  decorative
+                />
+                {t('world.challenge.title', {
+                  name: playerName(challenge.attacker),
+                  country: nameOf(challenge.country),
+                })}
+              </h3>
+              <p id="world-challenge-text">
+                {t('world.challenge.body', {
+                  level: t(LEVEL_NAMES[levelOf(challenge.country)]),
+                })}
+              </p>
+              <button
+                type="button"
+                ref={defend}
+                className="button button-primary world-card-action"
+                onClick={() => {
+                  if (mode === 'play') props.onDefend?.(challenge.id)
+                }}
+              >
+                {t('world.challenge.defend', { country: nameOf(challenge.country) })}
+              </button>
+            </section>
+          )}
+          {!challenge && chosen && card && chosenState && !needsRetry && (
             <WorldCard
               key={chosen}
               code={chosen}
@@ -424,6 +574,12 @@ export function WorldScreen(props: WorldScreenProps) {
               info={card}
               field={field}
               actionRef={action}
+              owner={
+                together && chosenState.holder.kind === 'player'
+                  ? playerName(chosenState.holder.id)
+                  : undefined
+              }
+              waiting={lost || waitingFor !== null}
               onClose={() => {
                 setChosen(null)
               }}

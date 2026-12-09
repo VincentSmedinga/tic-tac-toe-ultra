@@ -693,6 +693,32 @@ Issue #158, part of #151. How it works is in [architecture/server.md](architectu
   Why: a world played alone needs no socket (#154), and the challenge and the room's code have to reach a player without them asking.
   Alternative: everything over the socket.
 
+### From a room (#159)
+
+How it works is in [architecture/server.md](architecture/server.md), A room for a world, and [architecture/world.md](architecture/world.md), Together.
+
+- **The room makes the world, not the app** (2026-12-09, #159).
+  Why: a world needs every player's token to know them later, and only the room has them; the app of one player must never see another's.
+  Alternative: the first seat's app calling `POST /api/worlds` with the others' tokens.
+- **From "Start de wereld" the lobby is closed, and it opens again when the world couldn't be made** (2026-12-09, #159).
+  Why: making the world takes a moment, and a country or a shape changed in that moment would differ from what the world was made with.
+  Alternatives: making the world inside one storage transaction (a Durable Object can't call another inside one); refusing the start for good after a failure.
+- **A room for a world takes no bots** (2026-12-09, #159).
+  Why: in a world the bots are the countries; a bot as a player has no rules yet.
+  Alternative: bots as players who attack by themselves, which nobody designed.
+- **The world's address takes the room's place in the history** (2026-12-09, #159).
+  Why: the room has nothing left to do, and going back to it would send you to the world again.
+  Alternative: a new history entry, with a room page that bounces.
+- **A player who typed no name is called by their shape in a world** (2026-12-09, #159).
+  Why: a room allows no name, and the world's sentences ("Sanne valt België aan!") need one; `sharedWorldSchema` takes an empty name for it.
+  Alternative: asking for a name before a world can start.
+- **Who is there is said in sentences under the bar, and the lobby shows the chosen countries on a small map** (2026-12-09, #159).
+  Why: the issue asks for the sentence "Sanne en Ties zijn er. De landen van Mia zijn op slot."; the small map is the design's, so that a taken country shows as theirs before the map is opened.
+  Alternative: a key with one chip per player.
+- **What a bot did for you while you looked at the map is said on the map, not on a screen of its own** (2026-12-09, #159).
+  Why: you played nothing, so there is no battle screen to end; a line that stays until your next attack is enough.
+  Alternative: a result screen that takes the map away.
+
 ## The world screen
 
 Issue #155, part of #151. How it works is in [architecture/world.md](architecture/world.md), The world screen.
