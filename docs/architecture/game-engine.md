@@ -37,4 +37,5 @@ The product decisions are in [docs/plan.md](../plan.md), Decisions and Architect
 - `shared/room.ts` has the limits of a field and `isValidField`, which the room, the protocol and the field picker (`src/play/FieldPicker.tsx`) share.
 - `shared/protocol.ts` has every message and API shape as zod schemas, see [server.md](server.md).
 - `shared/stats.ts` works out the statistics, see [stats.md](stats.md).
+- `shared/world/` has the rules of a world, which play their battles with this engine, see [world.md](world.md).
 - Tests next to the code run in Node (`shared/**/*.test.ts`).
