@@ -4,6 +4,7 @@ import {
   MAX_MESSAGE_LENGTH,
   MAX_NAME_LENGTH,
   fieldSchema,
+  gameIdSchema,
   gameSummarySchema,
   roomCodeSchema,
   shapeSchema,
@@ -139,6 +140,21 @@ export const houseStateSchema = z.object({
         field: toldFieldSchema,
         players: z.array(z.string()),
         guests: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  /**
+   * The worlds people of the house started together (#160), the newest first, at most
+   * `WORLDS_SHOWN`: each with its id (the link to it), its field and who plays it, as they were
+   * called in the house. How a world goes is asked of the world (`GET /api/worlds/:id`).
+   */
+  worlds: z
+    .array(
+      z.object({
+        /** A world's id is a game id (`worldIdSchema`), not imported to keep the modules apart. */
+        id: gameIdSchema,
+        field: toldFieldSchema,
+        players: z.array(z.object({ name: houseNameSchema, shape: shapeSchema })),
       }),
     )
     .optional(),

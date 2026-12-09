@@ -90,6 +90,9 @@ export interface HouseData {
 
 export const EMPTY_HOUSE: HouseData = { invitations: [], games: [] }
 
+/** How many of its worlds a house shows: the newest ones. */
+export const WORLDS_SHOWN = 10
+
 /** How many games a house remembers: the newest ones. */
 export const GAMES_KEPT = 50
 
@@ -464,6 +467,22 @@ export function stateFor(
     (game) => isRunning(game, now) && game.players.some((player) => player.token === mine),
   )?.room
 
+  // The worlds its people started, which the room has made (`worldId`), newest first.
+  const worlds = data.games
+    .flatMap((game) =>
+      game.worldId === undefined
+        ? []
+        : [
+            {
+              id: game.worldId,
+              field: { ...game.field },
+              players: game.players.map(({ name, shape }) => ({ name, shape })),
+            },
+          ],
+    )
+    .toReversed()
+    .slice(0, WORLDS_SHOWN)
+
   return {
     type: 'state',
     code,
@@ -504,5 +523,6 @@ export function stateFor(
         guests: (game.guests ?? []).map(idOf),
       })),
     played: data.played ?? 0,
+    ...(worlds.length === 0 ? {} : { worlds }),
   }
 }
