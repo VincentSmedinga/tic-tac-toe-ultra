@@ -9,6 +9,7 @@ import { MAX_NAME_LENGTH, roomCodeSchema, shapeSchema, tokenSchema } from '../..
 import { isValidField, isValidPlayerCount, maxPlayers } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import type { ShapeId } from '../../shared/shapes.ts'
+import { worldIdSchema } from '../../shared/world-protocol.ts'
 
 const TOKEN_KEY = 'tic-tac-toe-ultra.token'
 const NAME_KEY = 'tic-tac-toe-ultra.name'
@@ -16,6 +17,8 @@ const ROOM_KEY = 'tic-tac-toe-ultra.room'
 const HOUSE_KEY = 'tic-tac-toe-ultra.house'
 const SHAPE_KEY = 'tic-tac-toe-ultra.shape'
 const CHOICE_KEY = 'tic-tac-toe-ultra.new-room'
+const WORLD_KEY = 'tic-tac-toe-ultra.world'
+const BOT_MODE_KEY = 'tic-tac-toe-ultra.bot-mode'
 
 let memoryToken: string | null = null
 let memoryName = ''
@@ -23,6 +26,8 @@ let memoryRoom: string | null = null
 let memoryHouse: string | null = null
 let memoryShape: ShapeId | null = null
 let memoryChoice: string | null = null
+let memoryWorld: string | null = null
+let memoryBotMode: string | null = null
 
 function storage(): Storage | null {
   try {
@@ -212,6 +217,65 @@ export function setRoomChoice(choice: RoomChoice): void {
   memoryChoice = JSON.stringify(choice)
   try {
     storage()?.setItem(CHOICE_KEY, memoryChoice)
+  } catch {
+    // Not remembered, but it still counts for this visit.
+  }
+}
+
+/** The world this browser played last, so that "Tegen een bot" can offer to go on with it. */
+export function getLastWorld(): string | null {
+  const store = storage()
+  let id = memoryWorld
+  if (store) {
+    try {
+      id = store.getItem(WORLD_KEY)
+    } catch {
+      // Fall back to what was remembered this visit.
+    }
+  }
+  return id !== null && worldIdSchema.safeParse(id).success ? id : null
+}
+
+export function setLastWorld(id: string): void {
+  memoryWorld = id
+  try {
+    storage()?.setItem(WORLD_KEY, id)
+  } catch {
+    // Not remembered, but it still counts for this visit.
+  }
+}
+
+/** The world is gone or isn't this browser's: it is no use to offer it again. */
+export function clearLastWorld(): void {
+  memoryWorld = null
+  try {
+    storage()?.removeItem(WORLD_KEY)
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+/** What "Tegen een bot" is for: one game, or a world of countries. */
+export type BotMode = 'single' | 'world'
+
+/** The choice made last on "Tegen een bot": one game until somebody chooses a world. */
+export function getBotMode(): BotMode {
+  const store = storage()
+  let mode = memoryBotMode
+  if (store) {
+    try {
+      mode = store.getItem(BOT_MODE_KEY)
+    } catch {
+      // Fall back to what was remembered this visit.
+    }
+  }
+  return mode === 'world' ? 'world' : 'single'
+}
+
+export function setBotMode(mode: BotMode): void {
+  memoryBotMode = mode
+  try {
+    storage()?.setItem(BOT_MODE_KEY, mode)
   } catch {
     // Not remembered, but it still counts for this visit.
   }

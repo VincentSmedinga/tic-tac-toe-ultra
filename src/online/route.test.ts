@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gamePath, parseRoute, roomPath } from './route.ts'
+import { gamePath, parseRoute, roomPath, worldPath } from './route.ts'
 
 describe('parseRoute', () => {
   it('knows the start screen, and takes anything it does not know for it', () => {
@@ -66,5 +66,16 @@ describe('parseRoute', () => {
   it('makes the address of a game', () => {
     expect(gamePath('abcdefghijklmnop')).toBe('/spel/abcdefghijklmnop')
     expect(gamePath('a/b')).toBe('/spel/a%2Fb')
+  })
+
+  it('knows a world by its id, and takes any other address for the start screen', () => {
+    expect(parseRoute('/wereld/abcdefghijklmnop')).toEqual({
+      name: 'world',
+      id: 'abcdefghijklmnop',
+    })
+    expect(parseRoute('/wereld')).toEqual({ name: 'start' })
+    expect(parseRoute('/wereld/kort')).toEqual({ name: 'start' })
+    expect(parseRoute('/wereld/abcdefghijklmnop/x')).toEqual({ name: 'start' })
+    expect(worldPath('abcdefghijklmnop')).toBe('/wereld/abcdefghijklmnop')
   })
 })

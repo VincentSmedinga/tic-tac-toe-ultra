@@ -18,6 +18,7 @@ describe('the pages of the app', () => {
       '/info',
       '/spel/abc',
       '/kamer/BCDF',
+      '/wereld/abc',
     ]) {
       expect(isPage(path)).toBe(true)
     }

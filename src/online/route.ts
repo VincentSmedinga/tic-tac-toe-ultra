@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { houseCodeSchema } from '../../shared/house-protocol.ts'
 import { roomCodeSchema } from '../../shared/protocol.ts'
+import { worldIdSchema } from '../../shared/world-protocol.ts'
 import { pushEntry } from './scroll.ts'
 
 /** Where in the app we are: the start screen, the game on one screen or against bots, a room, a house, played games, the statistics, the settings, or the page that explains the game. */
@@ -20,6 +21,8 @@ export type Route =
   | { name: 'info' }
   /** The replay of one finished game; whether the id is a game is up to the server. */
   | { name: 'game'; id: string }
+  /** A world against the countries (docs/architecture/world.md); whether the id is a world is up to the server. */
+  | { name: 'world'; id: string }
 
 /** Reads an address of the app; anything it doesn't know is the start screen. */
 export function parseRoute(pathname: string): Route {
@@ -31,6 +34,11 @@ export function parseRoute(pathname: string): Route {
   if (parts.length === 1 && parts[0] === 'instellingen') return { name: 'settings' }
   if (parts.length === 1 && parts[0] === 'info') return { name: 'info' }
   if (parts.length === 2 && parts[0] === 'spel') return { name: 'game', id: parts[1] ?? '' }
+  if (parts.length === 2 && parts[0] === 'wereld') {
+    // An address that is no world's id can't be one, so it is the start screen like any unknown one.
+    const id = parts[1] ?? ''
+    return worldIdSchema.safeParse(id).success ? { name: 'world', id } : { name: 'start' }
+  }
   if (parts.length === 2 && parts[0] === 'kamer') {
     const code = (parts[1] ?? '').toUpperCase()
     return roomCodeSchema.safeParse(code).success
@@ -58,6 +66,10 @@ export function gamePath(id: string): string {
   return `/spel/${encodeURIComponent(id)}`
 }
 
+export function worldPath(id: string): string {
+  return `/wereld/${encodeURIComponent(id)}`
+}
+
 /** The address the page had before, for a link or an installed shortcut that still has it. */
 const OLD_PATHS: Readonly<Record<string, string>> = { '/computer': '/bot', '/computer/': '/bot' }
 
@@ -70,6 +82,14 @@ export function replaceOldPath(): void {
 }
 
 const listeners = new Set<() => void>()
+
+/** Whether this page was moved around in with `navigate`, so that back leads to a screen of the app. */
+let navigated = false
+
+/** Whether back leads somewhere in the app: not when the page was opened at this address. */
+export function canGoBack(): boolean {
+  return navigated
+}
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
@@ -87,6 +107,7 @@ function subscribe(listener: () => void): () => void {
  * starts at the top, and the place on the old one is kept for when back comes to it (`scroll.ts`).
  */
 export function navigate(path: string): void {
+  navigated = true
   const go = () => {
     pushEntry(path)
     for (const listener of listeners) listener()

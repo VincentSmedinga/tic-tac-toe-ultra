@@ -2,13 +2,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tokenSchema } from '../../shared/protocol.ts'
 import {
   clearLastRoom,
+  clearLastWorld,
+  getBotMode,
+  getLastWorld,
   getLastRoom,
   getName,
   getRoomChoice,
   getShape,
   getToken,
   sanitizeName,
+  setBotMode,
   setLastRoom,
+  setLastWorld,
   setName,
   setRoomChoice,
   setShape,
@@ -181,5 +186,35 @@ describe('what a new room was last made with', () => {
   it('has no more players than the field takes, for a choice from before fields had a limit', () => {
     setRoomChoice({ players: 8, field: { width: 3, height: 3, winLength: 3 } })
     expect(getRoomChoice()).toEqual({ players: 3, field: { width: 3, height: 3, winLength: 3 } })
+  })
+})
+
+describe('the world played last', () => {
+  it('is remembered, and forgotten when it is no use', () => {
+    expect(getLastWorld()).toBeNull()
+    setLastWorld('abcdefghijklmnop')
+    expect(getLastWorld()).toBe('abcdefghijklmnop')
+    clearLastWorld()
+    expect(getLastWorld()).toBeNull()
+  })
+
+  it('is no world when what is in localStorage is no id of one', () => {
+    window.localStorage.setItem('tic-tac-toe-ultra.world', '../../etc')
+    expect(getLastWorld()).toBeNull()
+  })
+})
+
+describe('what "Tegen een bot" is for', () => {
+  it('is one game until somebody chooses a world, and then it is remembered', () => {
+    expect(getBotMode()).toBe('single')
+    setBotMode('world')
+    expect(getBotMode()).toBe('world')
+    setBotMode('single')
+    expect(getBotMode()).toBe('single')
+  })
+
+  it('is one game when what is in localStorage is anything else', () => {
+    window.localStorage.setItem('tic-tac-toe-ultra.bot-mode', 'both')
+    expect(getBotMode()).toBe('single')
   })
 })
