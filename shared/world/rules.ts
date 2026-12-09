@@ -124,8 +124,9 @@ export type WorldError = 'field' | 'players' | 'country'
 
 /**
  * Why a player can't attack a country: the world is won or over, the player is out (without lives
- * or countries, or not in this world), they own it already, it borders none of theirs, a battle is going on for it or with
- * whoever owns it or with the attacker as defender (`busy`), or its owner isn't there (`locked`).
+ * or countries, or not in this world), they own it already, it borders none of theirs, a battle is
+ * going on for it or with whoever owns it or with the attacker as defender (`busy`), or its owner
+ * isn't there (`locked`).
  */
 export type AttackError = 'world-over' | 'out' | 'own' | 'not-neighbour' | 'busy' | 'locked'
 

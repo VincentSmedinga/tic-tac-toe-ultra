@@ -28,6 +28,11 @@ export type NewGame = Omit<StoredGame, 'finishedAt'> & {
    * it, so it is never sent back out; a game from before this has none.
    */
   roomId?: string
+  /**
+   * Which world it was a battle of: kept next to the game like `roomId`, never in it. A game of a
+   * world is shown in its world, so the list of games leaves it out.
+   */
+  worldId?: string
 }
 
 /**
@@ -45,11 +50,14 @@ export class ArchiveStore {
       finished_at INTEGER NOT NULL,
       data TEXT NOT NULL
     )`)
-    // A table from before rooms were counted has no column for the room: add it, once.
-    try {
-      sql.exec('ALTER TABLE games ADD COLUMN room_id TEXT')
-    } catch (error) {
-      if (!/duplicate column/i.test(String(error))) throw error
+    // A table from before rooms were counted, or before worlds, has no column for them: add them,
+    // once.
+    for (const column of ['room_id', 'world_id']) {
+      try {
+        sql.exec(`ALTER TABLE games ADD COLUMN ${column} TEXT`)
+      } catch (error) {
+        if (!/duplicate column/i.test(String(error))) throw error
+      }
     }
     sql.exec(`CREATE TABLE IF NOT EXISTS rooms (
       id TEXT PRIMARY KEY,
@@ -73,15 +81,19 @@ export class ArchiveStore {
   }
 
   /** Keeps a game. Keeping the same id again changes nothing, so a repeated call is harmless. */
-  save({ owners, roomId, ...game }: NewGame, finishedAt: number): void {
+  save({ owners, roomId, worldId, ...game }: NewGame, finishedAt: number): void {
     const stored: StoredGame = { ...game, finishedAt }
+    const columns: [string, string | number][] = [
+      ['id', stored.id],
+      ['finished_at', finishedAt],
+      ['data', JSON.stringify(stored)],
+      ...(roomId === undefined ? [] : [['room_id', roomId] as [string, string]]),
+      ...(worldId === undefined ? [] : [['world_id', worldId] as [string, string]]),
+    ]
     this.sql.exec(
-      roomId === undefined
-        ? 'INSERT OR IGNORE INTO games (id, finished_at, data) VALUES (?, ?, ?)'
-        : 'INSERT OR IGNORE INTO games (id, finished_at, data, room_id) VALUES (?, ?, ?, ?)',
-      ...(roomId === undefined
-        ? [stored.id, finishedAt, JSON.stringify(stored)]
-        : [stored.id, finishedAt, JSON.stringify(stored), roomId]),
+      `INSERT OR IGNORE INTO games (${columns.map(([name]) => name).join(', ')})
+       VALUES (${columns.map(() => '?').join(', ')})`,
+      ...columns.map(([, value]) => value),
     )
     const seen = new Set<string>()
     for (const { token, player } of ownersOf(owners, game.players)) {
@@ -153,15 +165,16 @@ export class ArchiveStore {
   }
 
   /**
-   * The games these players sat at, newest first, `limit` at a time. `before` is the `next` of the
-   * page before: the list goes on after that game, even when new games have been played since.
+   * The games these players sat at, newest first, `limit` at a time, without the battles of a
+   * world, which are shown in their world. `before` is the `next` of the page before: the list goes
+   * on after that game, even when new games have been played since.
    */
   list(owner: string, limit: number, before?: string): GamesPage {
     const cursor = before === undefined ? null : parseCursor(before)
     const rows = this.sql
       .exec(
         `SELECT g.data FROM players p JOIN games g ON g.id = p.game_id
-         WHERE p.owner = ?${cursor ? ' AND (p.finished_at < ? OR (p.finished_at = ? AND p.game_id < ?))' : ''}
+         WHERE p.owner = ? AND g.world_id IS NULL${cursor ? ' AND (p.finished_at < ? OR (p.finished_at = ? AND p.game_id < ?))' : ''}
          ORDER BY p.finished_at DESC, p.game_id DESC LIMIT ?`,
         ...(cursor
           ? [owner, cursor.finishedAt, cursor.finishedAt, cursor.id, limit + 1]

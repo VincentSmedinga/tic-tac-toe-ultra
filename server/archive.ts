@@ -36,6 +36,14 @@ export class Archive extends DurableObject<Env> {
     this.store.save({ ...game, owners }, finishedAt)
   }
 
+  /**
+   * Keeps a battle of a world, whose owners hold the SHA-256 of their token already: a world keeps
+   * no token itself (`server/world.ts`).
+   */
+  saveHashed(game: NewGame, finishedAt: number): void {
+    this.store.save(game, finishedAt)
+  }
+
   get(id: string): StoredGame | null {
     return this.store.get(id)
   }
