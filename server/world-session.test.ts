@@ -5,8 +5,14 @@ import type { ShapeId } from '../shared/shapes.ts'
 import { EUROPE } from '../shared/world/europe.ts'
 import { createWorld } from '../shared/world/rules.ts'
 import type { WorldMap } from '../shared/world/rules.ts'
-import { attackSchema, battleAnswerSchema, worldViewSchema } from '../shared/world-protocol.ts'
-import type { Attack, NewWorld, WorldErrorCode } from '../shared/world-protocol.ts'
+import {
+  attackSchema,
+  battleAnswerSchema,
+  worldSummarySchema,
+  worldViewSchema,
+} from '../shared/world-protocol.ts'
+import type { Attack, NewWorld, WorldErrorCode, WorldSummary } from '../shared/world-protocol.ts'
+import type { Owner } from './archive-store.ts'
 import type { Finished } from './room-logic.ts'
 import { botShape, WorldSession } from './world-session.ts'
 import type { WorldData } from './world-session.ts'
@@ -31,6 +37,7 @@ function fakeWorld(map: WorldMap = MAP) {
   let time = 1_700_000_000_000
   let ids = 0
   const archived: { id: string; game: Finished }[] = []
+  const summaries: { summary: WorldSummary; owners: Owner[] }[] = []
   const session = new WorldSession(
     {
       load: () => data,
@@ -43,6 +50,9 @@ function fakeWorld(map: WorldMap = MAP) {
       archive: (id, game) => {
         archived.push({ id, game })
         return Promise.resolve()
+      },
+      summarise: (summary, owners) => {
+        summaries.push({ summary, owners })
       },
       // Nobody has the world open: worlds played together are in world-together.test.ts.
       sockets: () => [],
@@ -57,6 +67,7 @@ function fakeWorld(map: WorldMap = MAP) {
   return {
     session,
     archived,
+    summaries,
     data: () => data,
     setData: (next: WorldData) => {
       data = next
@@ -434,5 +445,66 @@ describe('a battle handed in', () => {
     const again = movesOf(attack.shapes, ATTACKER_WINS)
     expect(await refusal(world.session.handIn(TOKEN, attack.id, again))).toBe('no-battle')
     expect(world.archived).toHaveLength(1)
+  })
+})
+
+describe('the summary for the archive', () => {
+  it('is handed over when the world is made, with the hash of the token and never a token', async () => {
+    const world = await madeWorld()
+    expect(world.summaries).toHaveLength(1)
+    const [first] = world.summaries
+    expect(first?.owners).toEqual([{ token: `hash-of-${TOKEN}`, player: '1' }])
+    expect(first?.summary).toEqual({
+      id: WORLD_ID,
+      field: FIELD,
+      players: [{ id: '1', shape: 'cross', name: '', country: 'AAA', lives: 3, countries: 1 }],
+      owners: {
+        AAA: { kind: 'player', id: '1' },
+        BBB: { kind: 'bot', country: 'BBB' },
+        CCC: { kind: 'bot', country: 'CCC' },
+        DDD: { kind: 'bot', country: 'DDD' },
+      },
+      status: 'going',
+      startedAt: first?.summary.startedAt,
+      endedAt: null,
+    })
+    expect(worldSummarySchema.safeParse(first?.summary).success).toBe(true)
+    expect(JSON.stringify(first?.summary)).not.toContain(TOKEN)
+  })
+
+  it('is handed over again when a battle changes it, and not when an attack only begins', async () => {
+    const world = await madeWorld()
+    const attack = await attacked(world, 'BBB')
+    expect(world.summaries).toHaveLength(1)
+    await handedIn(world, attack, ATTACKER_WINS)
+    expect(world.summaries).toHaveLength(2)
+    expect(world.summaries[1]?.summary.players[0]).toMatchObject({ countries: 2, lives: 3 })
+    await handedIn(world, await attacked(world, 'CCC'), BOT_WINS)
+    expect(world.summaries[2]?.summary.players[0]).toMatchObject({ countries: 2, lives: 2 })
+    // A draw changes nothing a card shows.
+    await handedIn(world, await attacked(world, 'CCC'), DRAW)
+    expect(world.summaries).toHaveLength(3)
+  })
+
+  it('says that a world is won, or over, and when it ended', async () => {
+    const won = await madeWorld()
+    await handedIn(won, await attacked(won, 'BBB'), ATTACKER_WINS)
+    await handedIn(won, await attacked(won, 'DDD'), ATTACKER_WINS)
+    await handedIn(won, await attacked(won, 'CCC'), ATTACKER_WINS)
+    expect(won.summaries.at(-1)?.summary).toMatchObject({
+      status: 'won',
+      players: [{ countries: 4 }],
+      endedAt: won.data()?.world.endedAt,
+    })
+    expect(won.summaries.at(-1)?.summary.endedAt).not.toBeNull()
+
+    const over = await madeWorld()
+    for (let life = 0; life < 3; life++) {
+      await handedIn(over, await attacked(over, 'BBB'), BOT_WINS)
+    }
+    expect(over.summaries.at(-1)?.summary).toMatchObject({
+      status: 'over',
+      players: [{ countries: 0, lives: 0 }],
+    })
   })
 })

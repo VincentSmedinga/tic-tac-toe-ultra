@@ -1,5 +1,7 @@
 import { gamesCursorSchema, storedGameSchema } from '../shared/protocol.ts'
 import type { GamesPage, GameSummary, StoredGame } from '../shared/protocol.ts'
+import { worldSummarySchema } from '../shared/world-protocol.ts'
+import type { ListedWorld, WorldSummary } from '../shared/world-protocol.ts'
 import type { OwnGame, RoomCounts } from '../shared/stats.ts'
 
 /** The part of Durable Object SQL storage the store uses, so it can run on any SQLite in tests. */
@@ -34,6 +36,9 @@ export type NewGame = Omit<StoredGame, 'finishedAt'> & {
    */
   worldId?: string
 }
+
+/** How many worlds a browser is told about at most: the ones changed last. */
+export const MAX_WORLDS = 100
 
 /**
  * Where finished games are kept: one table of games, as JSON (a game is its config plus its moves,
@@ -78,6 +83,65 @@ export class ArchiveStore {
       if (!/duplicate column/i.test(String(error))) throw error
     }
     sql.exec('CREATE INDEX IF NOT EXISTS players_by_time ON players (owner, finished_at DESC)')
+    // The worlds, each as the summary its world handed over last, and who plays in them, by the
+    // hash of their token: how a browser finds its worlds again without asking every world.
+    sql.exec(`CREATE TABLE IF NOT EXISTS worlds (
+      id TEXT PRIMARY KEY,
+      changed_at INTEGER NOT NULL,
+      data TEXT NOT NULL
+    )`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS world_players (
+      owner TEXT NOT NULL,
+      world_id TEXT NOT NULL,
+      player_id TEXT NOT NULL,
+      PRIMARY KEY (owner, world_id)
+    )`)
+  }
+
+  /**
+   * Keeps the summary of a world as it is at `changedAt`, in place of the one kept before, and who
+   * plays in it (`owners`: the hash of each token with the player it is). A summary older than the
+   * one that is kept changes nothing, so a late or repeated call is harmless.
+   */
+  saveWorld(summary: WorldSummary, changedAt: number, owners: readonly Owner[]): void {
+    this.sql.exec(
+      `INSERT INTO worlds (id, changed_at, data) VALUES (?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET changed_at = excluded.changed_at, data = excluded.data
+       WHERE excluded.changed_at >= worlds.changed_at`,
+      summary.id,
+      changedAt,
+      JSON.stringify(summary),
+    )
+    for (const { token, player } of owners) {
+      this.sql.exec(
+        'INSERT OR IGNORE INTO world_players (owner, world_id, player_id) VALUES (?, ?, ?)',
+        token,
+        summary.id,
+        player,
+      )
+    }
+  }
+
+  /**
+   * The worlds this browser plays in, the one changed last first, each with the player it is; at
+   * most `MAX_WORLDS`. A summary that can't be read any more is left out.
+   */
+  listWorlds(owner: string): ListedWorld[] {
+    return this.sql
+      .exec(
+        `SELECT w.data, w.changed_at, p.player_id FROM world_players p
+         JOIN worlds w ON w.id = p.world_id
+         WHERE p.owner = ? ORDER BY w.changed_at DESC, w.id DESC LIMIT ?`,
+        owner,
+        MAX_WORLDS,
+      )
+      .toArray()
+      .flatMap(({ data, changed_at: changedAt, player_id: you }) => {
+        const summary = typeof data === 'string' ? parseWorld(data) : null
+        return summary && typeof you === 'string'
+          ? [{ ...summary, you, changedAt: Number(changedAt) }]
+          : []
+      })
   }
 
   /** Keeps a game. Keeping the same id again changes nothing, so a repeated call is harmless. */
@@ -132,10 +196,15 @@ export class ArchiveStore {
     }
   }
 
-  /** A stored game, or null when there is none with this id (or it can't be read any more). */
+  /**
+   * A stored game, with the world it was a battle of when it was one; null when there is none with
+   * this id (or it can't be read any more).
+   */
   get(id: string): StoredGame | null {
-    const [row] = this.sql.exec('SELECT data FROM games WHERE id = ?', id).toArray()
-    return typeof row?.data === 'string' ? parseGame(row.data) : null
+    const [row] = this.sql.exec('SELECT data, world_id FROM games WHERE id = ?', id).toArray()
+    const game = typeof row?.data === 'string' ? parseGame(row.data) : null
+    // The battle of a world says which world, so that its page can lead there.
+    return game && typeof row?.world_id === 'string' ? { ...game, worldId: row.world_id } : game
   }
 
   /** Every game that is kept, oldest first; a game that can't be read any more is left out. */
@@ -222,6 +291,18 @@ function parseGame(data: string): StoredGame | null {
     return null
   }
   const parsed = storedGameSchema.safeParse(json)
+  return parsed.success ? parsed.data : null
+}
+
+/** The summary of a world as it was stored; null when what is in storage is none. */
+function parseWorld(data: string): WorldSummary | null {
+  let json: unknown
+  try {
+    json = JSON.parse(data)
+  } catch {
+    return null
+  }
+  const parsed = worldSummarySchema.safeParse(json)
   return parsed.success ? parsed.data : null
 }
 

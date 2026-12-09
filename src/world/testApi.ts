@@ -65,6 +65,7 @@ export function fakeWorld({
       hash: (value) => Promise.resolve(hashOf(value)),
       newId: () => `id${String((ids += 1)).padStart(14, '0')}`,
       archive: () => Promise.resolve(),
+      summarise: () => undefined,
       // A world played alone has no sockets, no wake-ups and no rooms.
       sockets: () => [],
       attach: () => undefined,

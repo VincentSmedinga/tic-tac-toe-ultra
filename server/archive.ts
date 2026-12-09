@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers'
 import type { GamesPage, OwnStats, Stats, StoredGame } from '../shared/protocol.ts'
+import type { WorldList, WorldSummary } from '../shared/world-protocol.ts'
 import { computeOwnStats, computeStats } from '../shared/stats.ts'
 import { ArchiveStore } from './archive-store.ts'
-import type { NewGame } from './archive-store.ts'
+import type { NewGame, Owner } from './archive-store.ts'
 import type { Env } from './env.ts'
 
 /** The name of the one archive: every finished game of every room is kept in it. */
@@ -42,6 +43,19 @@ export class Archive extends DurableObject<Env> {
    */
   saveHashed(game: NewGame, finishedAt: number): void {
     this.store.save(game, finishedAt)
+  }
+
+  /**
+   * Keeps what a card of a world shows, as the world is at `changedAt`, and who plays in it: the
+   * world hands over the SHA-256 of each player's token, never a token (`server/world.ts`).
+   */
+  saveWorld(summary: WorldSummary, changedAt: number, owners: Owner[]): void {
+    this.store.saveWorld(summary, changedAt, owners)
+  }
+
+  /** The worlds of the browser with this token, the one changed last first. */
+  async listWorlds(token: string): Promise<WorldList> {
+    return { worlds: this.store.listWorlds(await hashToken(token)) }
   }
 
   get(id: string): StoredGame | null {

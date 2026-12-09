@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { replayGame } from '../shared/game/index.ts'
 import { storedGameSchema } from '../shared/protocol.ts'
 import { computeOwnStats, computeStats } from '../shared/stats.ts'
-import { ArchiveStore } from './archive-store.ts'
+import { worldListSchema } from '../shared/world-protocol.ts'
+import type { WorldSummary } from '../shared/world-protocol.ts'
+import { ArchiveStore, MAX_WORLDS } from './archive-store.ts'
 import type { NewGame, Sql } from './archive-store.ts'
 
 // This file runs on Node, with its built-in SQLite standing in for the Durable Object's.
@@ -333,7 +335,7 @@ describe('the archive store', () => {
   })
 
   describe('a battle of a world', () => {
-    /** Anna (cross) wins Belgium from its bot (circle), in the world `world-one`. */
+    /** Anna (cross) wins Belgium from its bot (circle), in the world `world-one-world-`. */
     const BATTLE: NewGame = {
       ...WON,
       id: 'battle-battle-ba',
@@ -348,21 +350,32 @@ describe('the archive store', () => {
       ],
       result: { kind: 'won', winner: 'cross' },
       owners: [{ token: 'hash-anna', player: 'cross' }],
-      worldId: 'world-one',
+      worldId: 'world-one-world-',
     }
 
     it('is kept with its world next to it, never in it, and its bot with its country', () => {
       store.save(BATTLE, 1)
       const [row] = database.prepare('SELECT world_id, room_id FROM games').all()
-      expect({ ...row }).toEqual({ world_id: 'world-one', room_id: null })
+      expect({ ...row }).toEqual({ world_id: 'world-one-world-', room_id: null })
       const kept = store.get(BATTLE.id)
       expect(kept?.players[1]).toEqual({
         id: 'circle',
         ai: { level: 'easy', character: 'balanced' },
         country: 'BEL',
       })
-      expect(JSON.stringify(kept)).not.toContain('world-one')
+      const [{ data } = { data: '' }] = database.prepare('SELECT data FROM games').all()
+      expect(data).not.toContain('world-one')
       expect(storedGameSchema.safeParse(kept).success).toBe(true)
+    })
+
+    it('says its world when the game is asked for, so that its page can lead there', () => {
+      store.save(BATTLE, 1)
+      store.save({ ...WON, id: 'not-world-not-wo' }, 2)
+      expect(store.get(BATTLE.id)?.worldId).toBe('world-one-world-')
+      expect(store.get('not-world-not-wo')).not.toHaveProperty('worldId')
+      // Only there: the statistics and the lists read the game as it was kept.
+      expect(store.all().every((game) => !('worldId' in game))).toBe(true)
+      expect(store.ownGames('hash-anna')[0]?.game).not.toHaveProperty('worldId')
     })
 
     it('is left out of the games of a browser, which are shown in their world', () => {
@@ -394,6 +407,107 @@ describe('the archive store', () => {
       const again = new ArchiveStore(sqlOver(old))
       expect(again.get(WON.id)?.finishedAt).toBe(5)
       expect(again.get(BATTLE.id)?.players[1]?.country).toBe('BEL')
+    })
+  })
+
+  describe('the worlds of a browser', () => {
+    const SOLO: WorldSummary = {
+      id: 'world-solo-world',
+      field: { width: 7, height: 7, winLength: 5 },
+      players: [{ id: '1', shape: 'cross', name: '', country: 'NLD', lives: 3, countries: 1 }],
+      owners: { NLD: { kind: 'player', id: '1' }, BEL: { kind: 'bot', country: 'BEL' } },
+      status: 'going',
+      startedAt: 10,
+      endedAt: null,
+    }
+    const SHARED: WorldSummary = {
+      ...SOLO,
+      id: 'world-shared-wor',
+      players: [
+        { id: '1', shape: 'cross', name: 'Anna', country: 'NLD', lives: 3, countries: 1 },
+        { id: '2', shape: 'heart', name: 'Bas', country: 'BEL', lives: 2, countries: 1 },
+      ],
+      owners: { NLD: { kind: 'player', id: '1' }, BEL: { kind: 'player', id: '2' } },
+    }
+    const ANNA = { token: 'hash-anna', player: '1' }
+    const BAS = { token: 'hash-bas', player: '2' }
+
+    it('knows no world of a browser that plays in none', () => {
+      store.saveWorld(SOLO, 20, [ANNA])
+      expect(store.listWorlds('hash-nobody')).toEqual([])
+    })
+
+    it('reads a summary back the same, with which player the browser is and when it changed', () => {
+      store.saveWorld(SOLO, 20, [ANNA])
+      expect(store.listWorlds('hash-anna')).toEqual([{ ...SOLO, you: '1', changedAt: 20 }])
+      expect(worldListSchema.safeParse({ worlds: store.listWorlds('hash-anna') }).success).toBe(
+        true,
+      )
+    })
+
+    it('lists a shared world for each of its players, as the player they are', () => {
+      store.saveWorld(SHARED, 20, [ANNA, BAS])
+      expect(store.listWorlds('hash-anna').map(({ id, you }) => [id, you])).toEqual([
+        [SHARED.id, '1'],
+      ])
+      expect(store.listWorlds('hash-bas').map(({ id, you }) => [id, you])).toEqual([
+        [SHARED.id, '2'],
+      ])
+    })
+
+    it('lists the world changed last first', () => {
+      store.saveWorld(SOLO, 20, [ANNA])
+      store.saveWorld(SHARED, 30, [ANNA, BAS])
+      expect(store.listWorlds('hash-anna').map(({ id }) => id)).toEqual([SHARED.id, SOLO.id])
+      store.saveWorld({ ...SOLO, status: 'won', endedAt: 40 }, 40, [ANNA])
+      expect(store.listWorlds('hash-anna').map(({ id, status }) => [id, status])).toEqual([
+        [SOLO.id, 'won'],
+        [SHARED.id, 'going'],
+      ])
+    })
+
+    it('keeps one summary per world: the newest, also when an older one comes in late', () => {
+      const later = { ...SOLO, players: [{ ...SOLO.players[0], lives: 1, countries: 2 }] }
+      store.saveWorld(later as WorldSummary, 30, [ANNA])
+      store.saveWorld(SOLO, 20, [ANNA])
+      store.saveWorld(later as WorldSummary, 30, [ANNA])
+      expect(store.listWorlds('hash-anna')).toEqual([{ ...later, you: '1', changedAt: 30 }])
+      expect(database.prepare('SELECT COUNT(*) AS n FROM world_players').get()).toEqual({ n: 1 })
+    })
+
+    it('holds the hash it was given and the summary, nothing else of a player', () => {
+      store.saveWorld(SHARED, 20, [ANNA, BAS])
+      expect(database.prepare('SELECT * FROM world_players ORDER BY owner').all()).toEqual([
+        { owner: 'hash-anna', world_id: SHARED.id, player_id: '1' },
+        { owner: 'hash-bas', world_id: SHARED.id, player_id: '2' },
+      ])
+      const [{ data } = { data: '' }] = database.prepare('SELECT data FROM worlds').all()
+      expect(data).not.toContain('hash-')
+    })
+
+    it('skips a summary that was damaged in storage and still lists the others', () => {
+      store.saveWorld(SOLO, 20, [ANNA])
+      store.saveWorld(SHARED, 30, [ANNA, BAS])
+      database.prepare("UPDATE worlds SET data = 'not json' WHERE id = ?").run(SHARED.id)
+      expect(store.listWorlds('hash-anna').map(({ id }) => id)).toEqual([SOLO.id])
+    })
+
+    it('tells a browser at most a hundred worlds, the ones changed last', () => {
+      for (let n = 0; n < MAX_WORLDS + 5; n++) {
+        store.saveWorld({ ...SOLO, id: `world${n.toString().padStart(11, '0')}` }, n, [ANNA])
+      }
+      const listed = store.listWorlds('hash-anna')
+      expect(listed).toHaveLength(MAX_WORLDS)
+      expect(listed[0]?.changedAt).toBe(MAX_WORLDS + 4)
+    })
+
+    it('takes over an archive from before the worlds were listed, and opens again', () => {
+      const old = new DatabaseSync(':memory:')
+      old.exec(
+        'CREATE TABLE games (id TEXT PRIMARY KEY, finished_at INTEGER NOT NULL, data TEXT NOT NULL, room_id TEXT, world_id TEXT)',
+      )
+      new ArchiveStore(sqlOver(old)).saveWorld(SOLO, 20, [ANNA])
+      expect(new ArchiveStore(sqlOver(old)).listWorlds('hash-anna')).toHaveLength(1)
     })
   })
 

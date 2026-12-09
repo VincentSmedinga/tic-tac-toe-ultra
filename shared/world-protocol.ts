@@ -123,6 +123,35 @@ export const worldViewSchema = z.object({
 export type WorldView = z.infer<typeof worldViewSchema>
 
 /**
+ * What a card of a world in Spellen needs, kept in the archive so that the worlds of a browser are
+ * listed without asking any world: who plays (each with the country they began in, how many
+ * countries they hold and their lives), who holds every country (for the small map), the field,
+ * whether the world is going, won or over, and when it began and ended. Never a token.
+ */
+export const worldSummarySchema = z.object({
+  id: worldIdSchema,
+  field: toldFieldSchema,
+  players: z.array(worldPlayerSchema.extend({ countries: z.number().int().nonnegative() })),
+  owners: z.record(countryCodeSchema, ownerSchema),
+  status: z.enum(['going', 'won', 'over']),
+  startedAt: z.number().int().nonnegative(),
+  endedAt: z.number().int().nonnegative().nullable(),
+})
+export type WorldSummary = z.infer<typeof worldSummarySchema>
+
+/**
+ * What `GET /api/worlds` answers: the worlds of the browser whose token came with the request, the
+ * one changed last first, each with which player that browser is (`you`) and when it last changed.
+ */
+export const worldListSchema = z.object({
+  worlds: z.array(
+    worldSummarySchema.extend({ you: z.string(), changedAt: z.number().int().nonnegative() }),
+  ),
+})
+export type WorldList = z.infer<typeof worldListSchema>
+export type ListedWorld = WorldList['worlds'][number]
+
+/**
  * An attack that may begin: its id, the country, the bot country that defends it, and the shapes
  * of the battle, the attacker's first (the attacker makes the first move).
  */
