@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Move } from '../../shared/game/index.ts'
 import type { StateMessage } from '../../shared/protocol.ts'
 import { roomConfig } from '../../shared/room.ts'
@@ -8,8 +8,8 @@ import { OnlineGame } from './OnlineGame.tsx'
 import type { StartedState } from './started.ts'
 
 /**
- * The guests of a room made by a house (issue #97): the row of who watches by the board, a guest's
- * own view with "Stoppen met kijken", the invitation to play from the next round, and somebody who
+ * The guests of a room made by a house (issue #97): the row of who watches by the board, the
+ * notice when somebody comes to watch, a guest's own view with "Stoppen met kijken", the invitation to play from the next round, and somebody who
  * plays from the next round. Use the toolbar's Thema, Licht of donker and Taal, and a phone's
  * viewport, to see it in every look and language.
  */
@@ -83,6 +83,29 @@ export const Row: Story = {
   render: () => <Watched state={room('X', watching)} />,
 }
 
+/** Watching a game whose guests change: Cor comes in a moment after the screen opened. */
+function Arriving() {
+  const [guests, setGuests] = useState<Guests>(watching.slice(0, 2))
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setGuests(watching)
+    }, 500)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [])
+  return <Watched state={room('O', guests)} />
+}
+
+/**
+ * Somebody comes to watch: "Cor kijkt mee" shows for five seconds (`ARRIVAL_MS`). Choose the story
+ * again to see it once more.
+ */
+export const Arrived: Story = {
+  name: 'Er komt iemand kijken',
+  render: () => <Arriving />,
+}
+
 /** A player who didn't make the room sees the guests, without inviting. */
 export const RowForPlayer: Story = {
   name: 'Rij van gasten voor een speler',
@@ -101,7 +124,7 @@ export const Invited: Story = {
   render: () => <Watched state={room('g2', watching)} />,
 }
 
-/** Bas said yes: he plays from the next round on, and everybody sees so. */
+/** Bas said yes and plays from the next round on, and everybody sees so. */
 export const NextRound: Story = {
   name: 'Speelt mee vanaf de volgende ronde',
   render: () => <Watched state={room('X', watching.slice(1), true)} />,
