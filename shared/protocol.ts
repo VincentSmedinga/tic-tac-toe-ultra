@@ -69,8 +69,8 @@ export const roomSettingsSchema = fieldShape
   .extend({
     players: z.number().int().min(PLAYER_LIMITS.min).max(PLAYER_LIMITS.max).optional(),
     /**
-     * The room is for a world its people play together (docs/architecture/world.md, A world from a
-     * room): a field a world takes, and no more players than a world has.
+     * The room is for a world its people play together (docs/architecture/server.md, A room for a
+     * world): a field a world takes, and no more players than a world has.
      */
     world: z.literal(true).optional(),
   })

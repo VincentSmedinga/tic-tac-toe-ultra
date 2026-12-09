@@ -120,6 +120,23 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - To somebody who is no player (no `you`) `WorldEnd` says only that the world has ended, never who won or lost (`WorldPage.test.tsx`).
 - Tests: `WorldPage.test.tsx` plays whole battles against the real `WorldSession` (`testApi.ts`: the server's rules with storage in a variable) in Dutch, English and Frisian, `WorldSetup.test.tsx` the choice of a world, and `e2e/world.spec.ts` a world in a browser against the real Durable Object.
 
+### Together
+
+- A world with more than one player is played together (#159): `WorldPage` opens the world's socket (`useWorldSocket`), which joins with the browser's token and comes back by itself like a room's.
+- What the socket says is the world from then on; attacking and handing a battle in stay HTTP (`WorldApi`), and `attack` answers an attack or `{ challenge }`.
+- The bar says "Wereld met N" and, per player, their shape with how many countries they have (in words for a screen reader); a line under it says who is there and whose countries are locked, and nothing until the world has said so.
+- A player is called "Jij", the name they typed, or their shape when they typed none.
+- The countries of the others have their shape's colour and their shape on the country they began in while it is theirs; those of a player who is away are greyed out under a hatch (`data-away`, `path.world-locked`).
+- A country that can't be attacked says why on its card: `busy` names who plays against which country, with a button that does nothing (`aria-disabled`, described by that sentence), and `locked` says whose it is and that it stays locked until they are back.
+- A challenge to you is an `alertdialog` in the card's place with the focus on "Verdedig {country}", which sends `defend`; the level in its text is the country's.
+- While your own challenge waits the line says "{name} beslist…" and attacking waits, as it does while the connection is lost ("Even geen verbinding…", the map stays).
+- The room the world names (`room`) is played in `Duel`: the room's game (`useRoom`, `OnlineGame` with `battle`) titled "Aanval op {country}", without rematch or leaving, and at its end the result in the reader's own words and "Terug naar de kaart".
+- The attack the world names (`attack`: a bot country, or the bot that stands in for a player who didn't answer) is played in `Battle`, as in a world alone.
+- What is done here is remembered (`done`), because the world may name a room or an attack a moment longer.
+- A battle that ended while you looked at the map, with a bot defending for you, is said on the map in words ("Sanne verovert België.", "Je houdt België!") until your next attack or battle.
+- A player who is out (no lives or no country) sees `WorldEnd` for themselves and can look on; the end of the world says who won.
+- Tests: `WorldTogether.test.tsx` drives the page with a fake socket in Dutch, English and Frisian; the stories are "Wereld samen".
+
 ### Starting a world
 
 - "Tegen een bot" has a choice at the top between "Eén spel" and "Wereld" (`ComputerGame.tsx`), remembered on the device.
