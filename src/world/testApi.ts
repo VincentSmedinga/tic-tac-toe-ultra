@@ -65,6 +65,13 @@ export function fakeWorld({
       hash: (value) => Promise.resolve(hashOf(value)),
       newId: () => `id${String((ids += 1)).padStart(14, '0')}`,
       archive: () => Promise.resolve(),
+      // A world played alone has no sockets, no wake-ups and no rooms.
+      sockets: () => [],
+      attach: () => undefined,
+      send: () => undefined,
+      close: () => undefined,
+      wakeAt: () => undefined,
+      makeRoom: () => Promise.resolve(null),
     },
     map,
   )
@@ -101,7 +108,9 @@ export function fakeWorld({
       if (id !== WORLD_ID) return refused('no-world')
       time += DAY
       const begun = await session.attack(who, target)
-      return begun.ok ? given(begun.attack) : { ok: false, error: begun.error }
+      if (!begun.ok) return { ok: false, error: begun.error }
+      // Only a player defends with a challenge, and a world played alone has one player.
+      return 'challenge' in begun.answer ? refused('busy') : given(begun.answer)
     },
     async handIn(id, who, attack, moves: readonly Move[]) {
       calls.push('handIn')
