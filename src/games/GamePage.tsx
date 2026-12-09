@@ -7,13 +7,15 @@ import { useText } from '../i18n/store.ts'
 import { CopyLink } from '../online/CopyLink.tsx'
 import { roomApi } from '../online/api.ts'
 import type { RoomApi } from '../online/api.ts'
-import { gamePath, navigate, roomPath } from '../online/route.ts'
+import { Link } from '../online/Link.tsx'
+import { gamePath, navigate, roomPath, worldPath } from '../online/route.ts'
 import { hasCharacters } from '../../shared/bots.ts'
 import { CHARACTER_NAMES, LEVEL_NAMES } from '../play/computer.ts'
 import { fieldLabel } from '../play/field.ts'
 import { keptNames, shapeOf, usePlayerNames } from '../play/players.ts'
 import { Replay } from '../replay/Replay.tsx'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
+import { countryName } from '../world/countryNames.ts'
 import { gamesApi } from './api.ts'
 import type { GamesApi } from './api.ts'
 import '../online/Online.css'
@@ -122,6 +124,11 @@ export function GamePage({ id, api = gamesApi, rooms = roomApi }: GamePageProps)
               {t('common.createRoomFailed')}
             </p>
           )}
+          {loaded.game.worldId !== undefined && (
+            <Link to={worldPath(loaded.game.worldId)} className="button">
+              {t('gamePage.toWorld')}
+            </Link>
+          )}
           <CopyLink
             link={`${window.location.origin}${gamePath(loaded.game.id)}`}
             lead={t('gamePage.share')}
@@ -134,7 +141,8 @@ export function GamePage({ id, api = gamesApi, rooms = roomApi }: GamePageProps)
 
 /**
  * Who played a game with bots, each bot with how it played: "Bot 2 (hart) · Moeilijk · Aanvaller",
- * without the character on a field where there is none to choose.
+ * without the character on a field where there is none to choose; the bot of a battle of a world
+ * by its country, "Frankrijk · Moeilijk · Wildebras".
  */
 function Players({ game }: { game: StoredGame }) {
   const t = useText()
@@ -151,12 +159,21 @@ function Players({ game }: { game: StoredGame }) {
       : t('gamePage.botLevel', { name, level: t(LEVEL_NAMES[level]) })
   return (
     <ul className="game-players game-page-players" aria-label={t('gamePage.players')}>
-      {game.players.map(({ id, ai }) => {
+      {game.players.map(({ id, ai, country }) => {
         const name = labelOf(id, names.get(id))
         return (
           <li key={id} className="game-player">
             <ShapeIcon shape={shapeOf(id)} size={28} decorative />
-            {ai === undefined ? name : botLabel(name, ai)}
+            {ai === undefined
+              ? name
+              : country === undefined
+                ? botLabel(name, ai)
+                : // The bot of a battle of a world, as the battle called it.
+                  t('world.battle.opponent', {
+                    country: countryName(t, country),
+                    level: t(LEVEL_NAMES[ai.level]),
+                    character: t(CHARACTER_NAMES[ai.character]),
+                  })}
           </li>
         )
       })}

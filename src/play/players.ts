@@ -4,6 +4,7 @@ import { useText } from '../i18n/store.ts'
 import type { Text } from '../i18n/types.ts'
 import { useShapeNames } from '../shapes/names.ts'
 import type { ShapeId } from '../shapes/shapes.ts'
+import { countryName } from '../world/countryNames.ts'
 
 /**
  * The shape of a player. A player of the game is its shape, so the id is the shape's id; only a
@@ -41,18 +42,23 @@ export interface KeptPlayer {
   id: string
   name?: string | undefined
   ai?: Bot | undefined
+  /** The country a bot played for, in a battle of a world. */
+  country?: string | undefined
 }
 
 /**
  * What to call each player of a kept game next to its shape: the name a person typed, and for a bot
- * "Bot", or "Bot 1", "Bot 2" … in the order of the players when the game had more than one. A bot is
- * never called by a typed name. A person who typed nothing has none: the shape is the name.
+ * "Bot", or "Bot 1", "Bot 2" … in the order of the players when the game had more than one. The bot
+ * of a battle of a world is called by its country ("Frankrijk"). A bot is never called by a typed
+ * name. A person who typed nothing has none: the shape is the name.
  */
 export function keptNames(t: Text, players: readonly KeptPlayer[]): Map<PlayerId, string> {
-  const bots = players.filter(({ ai }) => ai !== undefined)
+  const bots = players.filter(({ ai, country }) => ai !== undefined && country === undefined)
   const names = new Map<PlayerId, string>()
-  for (const { id, name, ai } of players) {
-    if (ai !== undefined) {
+  for (const { id, name, ai, country } of players) {
+    if (ai !== undefined && country !== undefined) {
+      names.set(id, countryName(t, country))
+    } else if (ai !== undefined) {
       const number = bots.findIndex((bot) => bot.id === id) + 1
       names.set(id, bots.length === 1 ? t('player.bot') : t('player.botNumbered', { number }))
     } else if (name !== undefined) {

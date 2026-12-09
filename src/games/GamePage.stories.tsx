@@ -41,9 +41,35 @@ const WITH_BOTS: StoredGame = {
   result: { kind: 'won', winner: 'heart' },
 }
 
+/** A battle of a world on 7 × 7, five in a row: the cross takes France along the top. */
+const BATTLE: StoredGame = {
+  id: 'battle-battle-ba',
+  finishedAt: Date.UTC(2026, 11, 6, 15, 42),
+  startedAt: Date.UTC(2026, 11, 6, 15, 39),
+  config: { width: 7, height: 7, winLength: 5, players: ['cross', 'circle'] },
+  moves: [
+    at('cross', 1, 0),
+    at('circle', 3, 3),
+    at('cross', 2, 0),
+    at('circle', 3, 4),
+    at('cross', 3, 0),
+    at('circle', 0, 0),
+    at('cross', 4, 0),
+    at('circle', 3, 2),
+    at('cross', 5, 0),
+  ],
+  players: [
+    { id: 'cross' },
+    { id: 'circle', ai: { level: 'hard', character: 'wild' }, country: 'FRA' },
+  ],
+  result: { kind: 'won', winner: 'cross' },
+  worldId: 'world-world-worl',
+}
+
 const api: GamesApi = {
   listGames: () => Promise.resolve({ games: [] }),
   getGame: () => Promise.resolve(WITH_BOTS),
+  listWorlds: () => Promise.resolve([]),
 }
 const rooms: RoomApi = {
   createRoom: () => Promise.reject(new Error('no rooms in the style guide')),
@@ -71,3 +97,9 @@ type Story = StoryObj<typeof meta>
 
 /** A played game of two people and two bots: who played, each bot with how it played, and the replay. */
 export const WithBots: Story = { name: 'Met twee bots' }
+
+/** A battle of a world: the bot is called by its country, and the page leads to the world. */
+export const WorldBattle: Story = {
+  name: 'Potje van een wereld',
+  args: { id: BATTLE.id, api: { ...api, getGame: () => Promise.resolve(BATTLE) } },
+}
