@@ -26,6 +26,10 @@ export type CardInfo =
   | { readonly kind: 'far'; readonly first: CountryCode | null }
   /** Another player's country, or one that can't be attacked now. */
   | { readonly kind: 'held'; readonly by: string | null }
+  /** A battle is going on that keeps it from being attacked: who plays, against which country. */
+  | { readonly kind: 'busy'; readonly by: string; readonly against: CountryCode }
+  /** Its player isn't there: their countries are locked until they are back. */
+  | { readonly kind: 'locked'; readonly by: string }
   /** When choosing where to begin: its neighbours, and the button. */
   | { readonly kind: 'start'; readonly neighbours: readonly CountryCode[] }
   /** When choosing where to begin: somebody else has it. */
@@ -40,6 +44,10 @@ interface WorldCardProps {
   onClose: () => void
   onAttack: (code: CountryCode) => void
   onStart: (code: CountryCode) => void
+  /** The player who holds it, in a world played together: "België, van Sanne". */
+  owner?: string | undefined
+  /** Attacking has to wait (no connection, or an attack of yours waits for an answer). */
+  waiting?: boolean
   /** Called with the button when a country is chosen by keyboard, which gets the focus. */
   actionRef?: React.RefObject<HTMLButtonElement | null>
 }
@@ -57,6 +65,8 @@ export function WorldCard({
   onClose,
   onAttack,
   onStart,
+  owner,
+  waiting = false,
   actionRef,
 }: WorldCardProps) {
   const t = useText()
@@ -66,7 +76,8 @@ export function WorldCard({
   const names = (codes: readonly CountryCode[]) => format.list(codes.map((c) => countryName(t, c)))
   const level = t(LEVEL_NAMES[state.level])
   const character = t(CHARACTER_NAMES[state.character])
-  const play = info.kind === 'attack' || info.kind === 'far' || info.kind === 'held'
+  const play =
+    info.kind === 'attack' || info.kind === 'far' || info.kind === 'held' || info.kind === 'busy'
   const buttonRef = actionRef ?? own
 
   return (
@@ -87,7 +98,9 @@ export function WorldCard({
           />
         </svg>
       </button>
-      <h3 className="world-card-name">{name}</h3>
+      <h3 className="world-card-name">
+        {owner === undefined ? name : t('world.card.of', { country: name, name: owner })}
+      </h3>
       {info.kind === 'own' && <p>{t('world.card.own')}</p>}
       {play && (
         <p className="world-card-level">
@@ -109,14 +122,34 @@ export function WorldCard({
             type="button"
             ref={buttonRef}
             className="button button-primary world-card-action"
+            aria-disabled={waiting || undefined}
+            aria-describedby={waiting ? 'world-card-wait' : undefined}
             onClick={() => {
-              onAttack(code)
+              if (!waiting) onAttack(code)
             }}
+          >
+            {t('world.card.attack', { country: name })}
+          </button>
+          {waiting && <p id="world-card-wait">{t('world.card.wait')}</p>}
+        </>
+      )}
+      {info.kind === 'busy' && (
+        <>
+          <p id="world-card-busy">
+            {t('world.card.busy', { name: info.by, country: countryName(t, info.against) })}
+          </p>
+          <button
+            type="button"
+            ref={buttonRef}
+            className="button button-primary world-card-action"
+            aria-disabled="true"
+            aria-describedby="world-card-busy"
           >
             {t('world.card.attack', { country: name })}
           </button>
         </>
       )}
+      {info.kind === 'locked' && <p>{t('world.card.locked', { name: info.by })}</p>}
       {info.kind === 'far' && (
         <p>
           {info.first
@@ -125,7 +158,11 @@ export function WorldCard({
         </p>
       )}
       {info.kind === 'held' && (
-        <p>{info.by ? t('world.card.ownedBy', { name: info.by }) : t('world.card.noAttack')}</p>
+        <p>
+          {info.by && owner === undefined
+            ? t('world.card.ownedBy', { name: info.by })
+            : t('world.card.noAttack')}
+        </p>
       )}
       {info.kind === 'start' && (
         <>

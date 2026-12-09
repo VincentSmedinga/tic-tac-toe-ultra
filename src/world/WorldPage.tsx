@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { botPause } from '../../shared/bots.ts'
 import type { Attack, WorldView } from '../../shared/world-protocol.ts'
+import { isIn } from '../../shared/world/rules.ts'
 import { useText } from '../i18n/store.ts'
+import type { Text } from '../i18n/types.ts'
 import { getToken, setLastWorld } from '../online/identity.ts'
 import { canGoBack, navigate } from '../online/route.ts'
 import { thinkOffThread } from '../play/think.ts'
 import type { Bots } from '../play/computer.ts'
+import type { RoomDeps } from '../online/useRoom.ts'
+import { useShapeNames } from '../shapes/names.ts'
+import { countryName } from './countryNames.ts'
+import { Duel } from './Duel.tsx'
+import type { DuelInfo } from './Duel.tsx'
+import { useWorldSocket } from './useWorldSocket.ts'
+import type { CreateWorldSocket } from './useWorldSocket.ts'
 import { worldApi } from './api.ts'
 import type { WorldApi, WorldFailure } from './api.ts'
 import { Battle } from './Battle.tsx'
@@ -26,6 +35,8 @@ type Stage =
   /** An attack has been asked for and the world hasn't answered yet. */
   | { readonly kind: 'asking' }
   | { readonly kind: 'battle'; readonly attack: Attack }
+  /** A battle against another player, in its room. */
+  | { readonly kind: 'duel'; readonly duel: DuelInfo }
   | { readonly kind: 'refused'; readonly error: WorldFailure }
 
 interface WorldPageProps {
@@ -35,6 +46,24 @@ interface WorldPageProps {
   think?: Bots['think']
   pause?: Bots['pause']
   load?: () => Promise<MapGeometry>
+  /** The socket of a world played together, and the room of a battle in it. */
+  createSocket?: CreateWorldSocket
+  roomDeps?: RoomDeps
+}
+
+/**
+ * What a battle that was played while you looked at the map means for you, in words: a country of
+ * yours that a bot defended for you, which is conquered or kept.
+ */
+function newsOf(t: Text, view: WorldView, from: number, nameOf: (id: string) => string): string[] {
+  return view.battles.slice(from).flatMap(({ attacker, defender, country, result }) => {
+    if (defender.kind !== 'player' || defender.id !== view.you) return []
+    const land = countryName(t, country)
+    if (result === 'attacker') {
+      return [t('world.result.conquered', { name: nameOf(attacker), country: land })]
+    }
+    return result === 'defender' ? [t('world.result.held', { country: land })] : []
+  })
 }
 
 /** ✕: back to where you came from, or to Spellen when this address was opened directly. */
@@ -54,8 +83,11 @@ export function WorldPage({
   think = thinkOffThread,
   pause = botPause,
   load,
+  createSocket,
+  roomDeps,
 }: WorldPageProps) {
   const t = useText()
+  const shapes = useShapeNames()
   const token = useMemo(() => getToken(), [])
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{ attempt: number; loaded: Loaded } | null>(null)
@@ -77,7 +109,46 @@ export function WorldPage({
     }
   }, [api, id, token, attempt])
   const loaded: Loaded = result?.attempt === attempt ? result.loaded : { status: 'loading' }
-  const view = loaded.status === 'ready' ? loaded.view : null
+  const fetched = loaded.status === 'ready' ? loaded.view : null
+
+  // A world with more than one player is played together: its socket says who is there, what is
+  // asked of you and where your battles are, and the world itself on every change.
+  const together = (fetched?.players.length ?? 0) > 1
+  const socket = useWorldSocket(id, token, together, createSocket)
+  const told = socket.state
+  // What the socket says is newer than what was fetched, except right after a battle was handed in.
+  const [handed, setHanded] = useState<WorldView | null>(null)
+  const view =
+    told && (!handed || told.world.battles.length >= handed.battles.length)
+      ? told.world
+      : (handed ?? fetched)
+  const me = view?.you
+  const nameOf = useCallback(
+    (player: string) => {
+      const found = view?.players.find((each) => each.id === player)
+      if (!found) return ''
+      return found.name === '' ? shapes.title(found.shape) : found.name
+    },
+    [view, shapes],
+  )
+
+  // The battles you have seen the end of: what is played after is news on the map.
+  const battles = view?.battles.length ?? null
+  const [seen, setSeen] = useState<number | null>(null)
+  if (seen === null && battles !== null) setSeen(battles)
+  const markSeen = () => {
+    setSeen(battles)
+  }
+  const news = useMemo(
+    () => (view && seen !== null ? newsOf(t, view, seen, nameOf) : []),
+    [view, seen, t, nameOf],
+  )
+
+  // The attacks and rooms of battles that are done here: the world may name them a moment longer.
+  const [done, setDone] = useState<ReadonlySet<string>>(new Set())
+  const finish = (what: string) => {
+    setDone((was) => new Set([...was, what]))
+  }
   const endedAt = view?.endedAt ?? null
   const reload = useCallback(() => {
     setAttempt((was) => was + 1)
@@ -91,15 +162,40 @@ export function WorldPage({
 
   const answered = (world: WorldView) => {
     setResult({ attempt, loaded: { status: 'ready', view: world } })
+    setHanded(world)
+  }
+
+  // What the world asks of you now: a battle against a bot (also one for a challenge that went
+  // unanswered), or the room of a battle against a player.
+  // It is taken up while the map is on: a state set while rendering, so the map never shows first.
+  if (stage.kind === 'map' || stage.kind === 'asking') {
+    const room = told?.room
+    const asked = told?.attack
+    if (room !== undefined && !done.has(room) && view && me !== undefined) {
+      const fight = view.fights.find(
+        ({ attacker, defender }) =>
+          defender.kind === 'player' && (attacker === me || defender.id === me),
+      )
+      if (fight?.defender.kind === 'player') {
+        const attacking = fight.attacker === me
+        const other = nameOf(attacking ? fight.defender.id : fight.attacker)
+        setStage({ kind: 'duel', duel: { room, country: fight.country, attacking, other } })
+      }
+    } else if (asked !== undefined && !done.has(asked.id)) {
+      setStage({ kind: 'battle', attack: asked })
+    }
   }
 
   const attack = (country: string) => {
     // A second tap while the world is still answering asks for nothing more.
     if (stage.kind === 'asking') return
+    markSeen()
     setStage({ kind: 'asking' })
     void api.attack(id, token, country).then((answer) => {
       if (answer.ok) {
-        setStage({ kind: 'battle', attack: answer.value })
+        // A challenge: the map waits with you until the other player or their bot defends.
+        if ('challenge' in answer.value) setStage({ kind: 'map' })
+        else setStage({ kind: 'battle', attack: answer.value })
         return
       }
       setStage({ kind: 'refused', error: answer.error })
@@ -140,12 +236,30 @@ export function WorldPage({
         pause={pause}
         onAnswer={answered}
         onBack={() => {
+          finish(stage.attack.id)
+          markSeen()
           setStage({ kind: 'map' })
           // The world ended with this battle: the map is for looking at, after how it ended.
-          if (endedAt !== null) setLooking(true)
+          if (endedAt !== null && !together) setLooking(true)
         }}
         onAgain={attack}
         onStale={reload}
+      />
+    )
+  }
+
+  if (stage.kind === 'duel') {
+    return (
+      <Duel
+        key={stage.duel.room}
+        duel={stage.duel}
+        token={token}
+        onBack={() => {
+          finish(stage.duel.room)
+          markSeen()
+          setStage({ kind: 'map' })
+        }}
+        {...(roomDeps ? { deps: roomDeps } : {})}
       />
     )
   }
@@ -171,7 +285,10 @@ export function WorldPage({
     )
   }
 
-  if (view && endedAt !== null && !looking) {
+  // The end, for everybody when the world has ended and for you alone when you are out of it.
+  const myself = view?.players.find((player) => player.id === me)
+  const out = view !== null && myself !== undefined && !isIn(worldOf(view), myself)
+  if (view && (endedAt !== null || out) && !looking) {
     return (
       <section className="world-end-page" aria-label={t('world.title')}>
         <WorldEnd
@@ -184,11 +301,21 @@ export function WorldPage({
     )
   }
 
+  const waiting = told?.challenges.find(({ attacker }) => attacker === me)
+  const challenge = told?.challenges.find(({ defender }) => defender === me)
   return (
     <WorldScreen
       mode="play"
       world={view ? worldOf(view) : null}
-      me={view?.you ?? ''}
+      me={me ?? ''}
+      {...(told ? { present: new Set(told.there) } : {})}
+      lost={socket.lost}
+      waitingFor={waiting ? nameOf(waiting.defender) : null}
+      challenge={challenge ?? null}
+      onDefend={(challengeId) => {
+        socket.send({ type: 'defend', challenge: challengeId })
+      }}
+      news={news}
       failed={loaded.status === 'failed'}
       onRetry={reload}
       onAttack={attack}

@@ -1,13 +1,13 @@
 import { z } from 'zod'
 import type { Move } from '../../shared/game/index.ts'
 import {
-  attackSchema,
+  attackAnswerSchema,
   battleAnswerSchema,
   worldErrorSchema,
   worldViewSchema,
 } from '../../shared/world-protocol.ts'
 import type {
-  Attack,
+  AttackAnswer,
   BattleAnswer,
   NewWorld,
   WorldErrorCode,
@@ -27,8 +27,11 @@ export interface WorldApi {
   createWorld: (token: string, settings: NewWorld) => Promise<WorldResult<string>>
   /** A world as the token sees it; without a token as anybody with the id does. */
   getWorld: (id: string, token: string | null) => Promise<WorldResult<WorldView>>
-  /** Begins an attack on a country. */
-  attack: (id: string, token: string, country: string) => Promise<WorldResult<Attack>>
+  /**
+   * Begins an attack on a country: the attack to play against a bot, or the challenge the player
+   * who holds the country is sent.
+   */
+  attack: (id: string, token: string, country: string) => Promise<WorldResult<AttackAnswer>>
   /** Hands in the moves of an attack's battle; the world answers as it is now. */
   handIn: (
     id: string,
@@ -74,7 +77,7 @@ export const worldApi: WorldApi = {
 
   attack: (id, token, country) =>
     ask(`/api/worlds/${encodeURIComponent(id)}/attacks`, post({ country }), token, (json) =>
-      attackSchema.parse(json),
+      attackAnswerSchema.parse(json),
     ),
 
   handIn: (id, token, attack, moves) =>
