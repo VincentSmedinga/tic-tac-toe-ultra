@@ -113,8 +113,10 @@ export class World extends DurableObject<Env> {
   }
 
   /**
-   * Runs for two reasons: a challenge's minute is up, or an attacker has been away for a minute
-   * (`WorldSession.wake`), and a battle the archive couldn't keep is tried again.
+   * Runs for two reasons: something in the world is due (`WorldSession.wake`, at the time
+   * `nextWake` gave: a challenge's minute, an attacker away for a minute, an answered challenge
+   * still without a room, a battle in a room that lapses), and a battle the archive couldn't keep
+   * is tried again.
    */
   override async alarm(): Promise<void> {
     this.session().wake()
