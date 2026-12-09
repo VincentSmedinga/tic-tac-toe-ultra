@@ -98,6 +98,50 @@ describe('a message from a person in a house', () => {
     expect(parse({ type: 'invite', people: ['b'], field, world: false })).toBeNull()
   })
 
+  it('invites up to four bots, each with a shape of its own, counted with the people', () => {
+    const people = (count: number) =>
+      Array.from({ length: count }, (_, index) => `p${index.toString()}`)
+    const bot = (shape: string) => ({ level: 'medium', character: 'balanced', shape })
+    const four = [bot('cross'), bot('circle'), bot('square'), bot('diamond')]
+    const big = { width: 15, height: 15, winLength: 5 }
+    expect(parse({ type: 'invite', people: ['b'], field: big, bots: four })).toEqual({
+      type: 'invite',
+      people: ['b'],
+      field: big,
+      bots: four,
+    })
+    expect(
+      parse({ type: 'invite', people: ['b'], field: big, bots: [...four, bot('star')] }),
+    ).toBeNull()
+    expect(parse({ type: 'invite', people: ['b'], field: big, bots: [] })).toBeNull()
+    // Never with bots alone.
+    expect(parse({ type: 'invite', people: [], field: big, bots: four })).toBeNull()
+    // Each its own shape, and one that exists, and a level and character that exist.
+    expect(
+      parse({ type: 'invite', people: ['b'], field: big, bots: [bot('cross'), bot('cross')] }),
+    ).toBeNull()
+    expect(parse({ type: 'invite', people: ['b'], field: big, bots: [bot('banana')] })).toBeNull()
+    expect(
+      parse({ type: 'invite', people: ['b'], field: big, bots: [{ ...bot('cross'), level: 'x' }] }),
+    ).toBeNull()
+    // Twelve in all: seven people and four bots, with the one who invites.
+    expect(parse({ type: 'invite', people: people(7), field: big, bots: four })).not.toBeNull()
+    expect(parse({ type: 'invite', people: people(8), field: big, bots: four })).toBeNull()
+    // And no more than the field takes: three on 3 × 3.
+    const classic = { width: 3, height: 3, winLength: 3 }
+    expect(
+      parse({ type: 'invite', people: ['b'], field: classic, bots: [bot('cross')] }),
+    ).not.toBeNull()
+    expect(
+      parse({ type: 'invite', people: people(2), field: classic, bots: [bot('cross')] }),
+    ).toBeNull()
+    // A world has no bots: the countries are the bots.
+    const seven = { width: 7, height: 7, winLength: 5 }
+    expect(
+      parse({ type: 'invite', people: ['b'], field: seven, world: true, bots: [bot('cross')] }),
+    ).toBeNull()
+  })
+
   it('answers yes or no', () => {
     expect(parse({ type: 'answer', yes: true })).toEqual({ type: 'answer', yes: true })
     expect(parse({ type: 'answer', yes: 'maybe' })).toBeNull()

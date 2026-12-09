@@ -9,7 +9,7 @@ import type { HouseHost } from './house-session.ts'
 import { newGameId } from './game-id.ts'
 import { newRoomCode } from './room-code.ts'
 import { EXPIRES_AFTER_MS, mayGo } from './room-expiry.ts'
-import type { HouseSeat } from './room-logic.ts'
+import type { HouseRoomSeat } from './room-logic.ts'
 import type { RoomReport } from './room-session.ts'
 
 const CODE_KEY = 'code'
@@ -154,7 +154,7 @@ export class House extends DurableObject<Env> {
   /** Makes a room for the people of an invitation, with a code that is free. */
   private async makeRoom(
     field: FieldSettings,
-    seats: HouseSeat[],
+    seats: HouseRoomSeat[],
     world: boolean,
   ): Promise<string | null> {
     const house = String(this.ctx.storage.kv.get(CODE_KEY) ?? '')

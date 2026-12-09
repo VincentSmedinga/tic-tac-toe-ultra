@@ -4,16 +4,18 @@ import {
   answer,
   choose,
   gameMade,
+  heldShapes,
   invite,
   join,
   playersOf,
   remove,
   reported,
+  seatsOf,
   settle,
   stateFor,
 } from './house-logic.ts'
 import type { HouseData, Invitation, Member, Person, Present } from './house-logic.ts'
-import type { HouseSeat } from './room-logic.ts'
+import type { HouseRoomSeat } from './room-logic.ts'
 import { CLOSE_REPLACED, CLOSE_ROOM_FULL } from './room-session.ts'
 import type { RoomReport } from './room-session.ts'
 
@@ -36,11 +38,16 @@ export interface HouseHost {
   /** Keeps them; the host also sets its alarm for the first invitation that lapses. */
   save(data: HouseData): void
   /**
-   * Makes a room of this house on the field, with these seats (the first one is its owner), and
+   * Makes a room of this house on the field, with these seats (the first one is its owner, the
+   * bots come after the people), and
    * answers its code (with `world`, the lobby of a world the seats play together); null when no
    * room could be made. Must not throw.
    */
-  makeRoom(field: Invitation['field'], seats: HouseSeat[], world: boolean): Promise<string | null>
+  makeRoom(
+    field: Invitation['field'],
+    seats: HouseRoomSeat[],
+    world: boolean,
+  ): Promise<string | null>
   /** A fresh id for somebody in the list who has no socket to the house, such as a guest. */
   newId(): string
   /** Remember this browser came in, so that the rooms of the house let it watch (`House.knows`). */
@@ -135,7 +142,16 @@ export class HouseSession {
 
     const changed =
       message.type === 'invite'
-        ? invite(present, data, self, message.people, message.field, now, message.world === true)
+        ? invite(
+            present,
+            data,
+            self,
+            message.people,
+            message.field,
+            now,
+            message.world === true,
+            message.bots,
+          )
         : answer(data, self.member.token, message.yes)
     if (!changed.ok) {
       this.error(socketId, changed.error)
@@ -161,16 +177,18 @@ export class HouseSession {
     this.broadcast()
     for (const invitation of start) {
       const players = playersOf(invitation)
-      const room = await this.host.makeRoom(
-        invitation.field,
-        players.map(({ token, name, shape }) => ({ token, name, shape })),
-        invitation.world === true,
+      // The bots come along, with a shape that is still nobody's in the house.
+      const seats = seatsOf(
+        invitation,
+        heldShapes(this.present(), this.host.load(), this.host.now()),
       )
+      const room = await this.host.makeRoom(invitation.field, seats, invitation.world === true)
       if (room === null) {
         this.tell(players, 'no-room')
         continue
       }
-      this.host.save(gameMade(this.host.load(), invitation, room, this.host.now()))
+      const bots = seats.flatMap((seat) => ('ai' in seat ? [seat.shape] : []))
+      this.host.save(gameMade(this.host.load(), invitation, room, this.host.now(), bots))
       this.broadcast()
     }
   }
