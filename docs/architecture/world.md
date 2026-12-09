@@ -88,6 +88,6 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - While a finger moves, only a CSS `transform` of `.world-wrapper` changes. When the gesture ends the view moves into the SVG's `viewBox` and the transform is reset in the same commit, so the map is sharp again (Safari on iOS draws a transformed SVG as a bitmap) and the borders keep their width (`vector-effect: non-scaling-stroke`).
 - A tap moves less than 8 px; a drag that moves further takes the pointer (`setPointerCapture`), and the click that follows it is stopped (`onClickCapture`).
 - `touch-action: none` is on the map's surface only. `gesturestart` and `gesturechange` are stopped there, so Safari doesn't zoom the page; the page keeps allowing zoom elsewhere.
-- - and − animate the transform for about 200 ms with the Web Animations API, and jump when `useMotion` isn't `full`. There is no inertia.
+- The + and − buttons animate the transform for about 200 ms with the Web Animations API, and jump when `useMotion` isn't `full`. There is no inertia.
 - The screen opens before anything is drawn on `opening` (your countries and what you can attack, with a margin), so the whole map is never seen first; "Naar jouw landen" goes back to it.
 - Tests: `mapView.test.ts`, `useMapView.test.tsx`, `WorldScreen.test.tsx` (Dutch, English and Frisian) and the stories "Wereld" in the style guide.
