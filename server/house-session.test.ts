@@ -377,6 +377,21 @@ describe('an invitation to a world', () => {
     expect(statuses(house.lastState(bas))).toEqual(['Anna free', 'Bas free', 'Cor free'])
   })
 
+  it('is refused with bots, and sends nothing: the countries are its bots', async () => {
+    const { house, anna, bas } = await family()
+    await house.say(anna, {
+      type: 'invite',
+      people: ['2'],
+      field: WORLD_FIELD,
+      world: true,
+      bots: [{ level: 'hard', character: 'wild', shape: 'circle' }],
+    })
+    expect(anna.sent.at(-1)).toEqual({ type: 'error', error: 'invalid-message' })
+    expect(house.data().invitations).toEqual([])
+    expect(house.lastState(bas)?.invitation).toBeUndefined()
+    expect(statuses(house.lastState(bas))).toEqual(['Anna free', 'Bas free', 'Cor free'])
+  })
+
   it('makes the room for the lobby of a world, with those who said yes', async () => {
     const { house, anna, bas, cor } = await family()
     await house.say(anna, { type: 'invite', people: ['2', '3'], field: WORLD_FIELD, world: true })

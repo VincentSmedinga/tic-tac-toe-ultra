@@ -1364,6 +1364,7 @@ describe.each([
     inviteButton: 'Invite',
     invited: 'Bas invites you',
     body: 'To a game on 7 × 7, five in a row, with one bot. You have a minute to answer.',
+    world: 'World',
   },
   {
     language: 'fy',
@@ -1378,6 +1379,7 @@ describe.each([
     inviteButton: 'Noegje út',
     invited: 'Bas noeget dy út',
     body: 'Foar in spul op 7 × 7, fiif op in rige, mei ien bot. Do hast in minút om te antwurdzjen.',
+    world: 'Wrâld',
   },
 ] as const)(
   'bots in the house in $language',
@@ -1393,7 +1395,38 @@ describe.each([
     inviteButton,
     invited,
     body,
+    world,
   }) => {
+    it('has no bots in a world', async () => {
+      setLanguage(language)
+      setName('Anna')
+      const { sockets } = setup()
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: button }))
+      const socket = await connected(sockets)
+      socket.receive(
+        house([
+          { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
+          { id: 'b', name: 'Bas', shape: 'star', status: 'free' },
+        ]),
+      )
+      const form = within(screen.getByRole('form', { name: invite }))
+      await user.click(
+        within(form.getByRole('group', { name: bots })).getByRole('button', { name: add }),
+      )
+      await user.click(form.getByRole('button', { name: world }))
+      expect(form.queryByRole('group', { name: bots })).not.toBeInTheDocument()
+      expect(dutchLeaks(language)).toEqual([])
+      await user.click(form.getByRole('checkbox', { name: 'Bas' }))
+      await user.click(form.getByRole('button', { name: inviteButton }))
+      expect(socket.sent.at(-1)).toEqual({
+        type: 'invite',
+        people: ['b'],
+        field: { width: 7, height: 7, winLength: 5 },
+        world: true,
+      })
+    })
+
     it('adds bots, says what stops them, and shows an invitation with a bot', async () => {
       setLanguage(language)
       setName('Anna')
