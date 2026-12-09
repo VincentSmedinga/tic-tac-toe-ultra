@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { computeOwnStats, computeStats } from '../shared/stats.ts'
 import worker from './index.ts'
 import type { Env } from './env.ts'
+import { worldListSchema } from '../shared/world-protocol.ts'
 import { WorldSession } from './world-session.ts'
 import type { WorldData } from './world-session.ts'
 
@@ -13,6 +14,22 @@ const STORED = {
   moves: [],
   players: [{ id: 'X' }, { id: 'O' }],
   result: { kind: 'draw' },
+}
+
+/** A battle of a world, as the archive answers it: with its world. */
+const BATTLE = { ...STORED, id: 'battlebattlebatt', worldId: 'worldworldworldw' }
+
+/** A world of a browser, as the archive lists it. */
+const LISTED = {
+  id: 'worldworldworldw',
+  field: { width: 7, height: 7, winLength: 5 },
+  players: [{ id: '1', shape: 'cross', name: '', country: 'NLD', lives: 3, countries: 1 }],
+  owners: { NLD: { kind: 'player', id: '1' } },
+  status: 'going',
+  startedAt: 1,
+  endedAt: null,
+  you: '1',
+  changedAt: 2,
 }
 
 const STATS = computeStats([], 0)
@@ -32,6 +49,7 @@ function fakeWorld() {
     hash: (token) => Promise.resolve(`hash-of-${token}`),
     newId: () => `id${String((ids += 1)).padStart(14, '0')}`,
     archive: () => Promise.resolve(),
+    summarise: () => undefined,
     sockets: () => [],
     attach: () => undefined,
     send: () => undefined,
@@ -50,6 +68,7 @@ function fakeEnv(existing: readonly string[] = []) {
   const seatCounts: number[] = []
   const forWorlds: boolean[] = []
   const listed: { token: string; limit: number; before?: string | undefined }[] = []
+  const worldsAsked: string[] = []
   const env = {
     ARCHIVE: {
       getByName: () => ({
@@ -58,7 +77,12 @@ function fakeEnv(existing: readonly string[] = []) {
           askedFor.push(token)
           return Promise.resolve(OWN)
         },
-        get: (id: string) => Promise.resolve(id === STORED.id ? STORED : null),
+        get: (id: string) =>
+          Promise.resolve(id === STORED.id ? STORED : id === BATTLE.id ? BATTLE : null),
+        listWorlds: (token: string) => {
+          worldsAsked.push(token)
+          return Promise.resolve({ worlds: [LISTED] })
+        },
         list: (token: string, limit: number, before?: string) => {
           listed.push({ token, limit, before })
           return Promise.resolve({ games: [] })
@@ -110,7 +134,18 @@ function fakeEnv(existing: readonly string[] = []) {
       }),
     },
   } as unknown as Env
-  return { env, rooms, houses, worlds, forwarded, listed, fields, seatCounts, forWorlds }
+  return {
+    env,
+    rooms,
+    houses,
+    worlds,
+    forwarded,
+    listed,
+    worldsAsked,
+    fields,
+    seatCounts,
+    forWorlds,
+  }
 }
 
 const call = (path: string, init?: RequestInit, env = fakeEnv().env) =>
@@ -309,6 +344,11 @@ describe('a finished game', () => {
     expect(await response.json()).toEqual(STORED)
   })
 
+  it('says the world of a battle of a world', async () => {
+    const response = await call(`/api/games/${BATTLE.id}`)
+    expect(await response.json()).toMatchObject({ id: BATTLE.id, worldId: BATTLE.worldId })
+  })
+
   it('is a 404 for an id nothing was kept under, and for something that is no id', async () => {
     expect((await call('/api/games/zzzzzzzzzzzzzzzz')).status).toBe(404)
     expect((await call('/api/games/short')).status).toBe(404)
@@ -318,6 +358,44 @@ describe('a finished game', () => {
   it('is only for GET', async () => {
     const response = await call(`/api/games/${STORED.id}`, { method: 'POST' })
     expect(response.status).toBe(405)
+  })
+})
+
+describe('the worlds of a browser', () => {
+  const TOKEN = 'abcdefghijklmnopqrstuvwx'
+  const ask = (token: string | null = TOKEN, env = fakeEnv().env, query = '') =>
+    call(
+      `/api/worlds${query}`,
+      token === null ? undefined : { headers: { 'X-Player-Token': token } },
+      env,
+    )
+
+  it('are answered from the archive in one call, without asking any world', async () => {
+    const { env, worlds, worldsAsked } = fakeEnv()
+    const response = await ask(TOKEN, env)
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body).toEqual({ worlds: [LISTED] })
+    expect(worldListSchema.safeParse(body).success).toBe(true)
+    expect(worldsAsked).toEqual([TOKEN])
+    expect(worlds.size).toBe(0)
+  })
+
+  it('are never kept by a cache that others use', async () => {
+    expect((await ask()).headers.get('Cache-Control')).toBe('private, no-store')
+  })
+
+  it('are refused without a token, or with one that is no token, also one in the address', async () => {
+    const { env, worldsAsked } = fakeEnv()
+    for (const response of [
+      await ask(null, env),
+      await ask('short', env),
+      await ask(null, env, `?token=${TOKEN}`),
+    ]) {
+      expect(response.status).toBe(401)
+      expect(await response.json()).toEqual({ error: 'no-token' })
+    }
+    expect(worldsAsked).toEqual([])
   })
 })
 
@@ -510,7 +588,9 @@ describe('a world', () => {
       expect(response.status, JSON.stringify(body)).toBe(400)
       expect(await response.json()).toEqual({ error: 'bad-world' })
     }
-    expect((await call('/api/worlds', { method: 'GET' }, env)).status).toBe(405)
+    const other = await call('/api/worlds', { method: 'DELETE' }, env)
+    expect(other.status).toBe(405)
+    expect(other.headers.get('Allow')).toBe('GET, POST')
     // The field, the country and the shape are checked before a world is asked; the size of the
     // field and the map by the world itself.
     expect(worlds.size).toBe(2)

@@ -46,10 +46,28 @@ const BOT_WINS: StoredGame = {
   ],
 }
 
+/** A battle of a world: Anna, who typed no name there, beats France on 7 × 7. */
+const BATTLE: StoredGame = {
+  ...GAME,
+  id: 'battlebattlebatt',
+  config: { width: 7, height: 7, winLength: 5, players: ['cross', 'circle'] },
+  moves: [0, 1, 2, 3, 4].flatMap((x) => [
+    { player: 'cross', x, y: 0 },
+    ...(x < 4 ? [{ player: 'circle', x, y: 6 }] : []),
+  ]),
+  players: [
+    { id: 'cross' },
+    { id: 'circle', ai: { level: 'hard', character: 'wild' }, country: 'FRA' },
+  ],
+  result: { kind: 'won', winner: 'cross' },
+  worldId: 'worldworldworldw',
+}
+
 function apis(game: StoredGame | null = GAME) {
   const games: GamesApi = {
     listGames: vi.fn(() => Promise.resolve({ games: [] })),
     getGame: vi.fn(() => Promise.resolve(game)),
+    listWorlds: vi.fn(() => Promise.resolve([])),
   }
   const rooms: RoomApi = {
     createRoom: vi.fn(() => Promise.resolve('BCDF')),
@@ -108,6 +126,57 @@ describe('GamePage', () => {
     expect(players).not.toHaveTextContent('Gewoon')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Naar het einde' }))
     expect(screen.getByRole('status')).toHaveTextContent('Bot (kruis) heeft gewonnen!')
+  })
+
+  describe('of a battle of a world', () => {
+    it('calls the bot by its country, with its level and character, in the list of players', async () => {
+      const { games, rooms } = apis(BATTLE)
+      render(<GamePage id={BATTLE.id} api={games} rooms={rooms} />)
+      const players = await screen.findByRole('list', { name: 'Spelers' })
+      expect(
+        within(players)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Kruis', 'Frankrijk · Moeilijk · Wildebras'])
+      expect(document.body).not.toHaveTextContent(/\bBot\b/)
+    })
+
+    it('calls the bot by its country in the replay and the summary', async () => {
+      const { games, rooms } = apis({ ...BATTLE, result: { kind: 'won', winner: 'circle' } })
+      const lost = BATTLE.moves.map((move) => ({
+        ...move,
+        player: move.player === 'cross' ? 'circle' : 'cross',
+      }))
+      vi.mocked(games.getGame).mockResolvedValue({
+        ...BATTLE,
+        config: { ...BATTLE.config, players: ['circle', 'cross'] },
+        moves: lost,
+        result: { kind: 'won', winner: 'circle' },
+      })
+      render(<GamePage id={BATTLE.id} api={games} rooms={rooms} />)
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'Naar het einde' }))
+      expect(screen.getByRole('status')).toHaveTextContent('Frankrijk (cirkel) heeft gewonnen!')
+      const summary = await screen.findByRole('region', { name: 'Samenvatting' })
+      expect(summary).toHaveTextContent('Frankrijk (cirkel)')
+      expect(document.body).not.toHaveTextContent(/\bBot\b/)
+    })
+
+    it('links to its world with "Naar de wereld"', async () => {
+      const { games, rooms } = apis(BATTLE)
+      render(<GamePage id={BATTLE.id} api={games} rooms={rooms} />)
+      expect(await screen.findByRole('link', { name: 'Naar de wereld' })).toHaveAttribute(
+        'href',
+        `/wereld/${BATTLE.worldId ?? ''}`,
+      )
+    })
+
+    it('has no such link on the page of any other game', async () => {
+      const { games, rooms } = apis(WITH_BOTS)
+      render(<GamePage id={WITH_BOTS.id} api={games} rooms={rooms} />)
+      await screen.findByRole('list', { name: 'Spelers' })
+      expect(screen.queryByRole('link', { name: 'Naar de wereld' })).not.toBeInTheDocument()
+    })
   })
 
   it('sums the game up, without sending or storing anything about it', async () => {
@@ -209,6 +278,8 @@ describe.each([
     failed: /cannot be fetched/,
     players: 'Players',
     bots: ['Bot 1 (heart) · Hard · Attacker', 'Bot 2 (star) · Easy · Daredevil'],
+    country: 'France · Hard · Daredevil',
+    toWorld: 'To the world',
   },
   {
     language: 'fy',
@@ -223,6 +294,8 @@ describe.each([
     failed: /net op te heljen/,
     players: 'Spilers',
     bots: ['Bot 1 (hert) · Dreech · Oanfaller', 'Bot 2 (stjer) · Maklik · Wyldebras'],
+    country: 'Frankryk · Dreech · Wyldebras',
+    toWorld: 'Nei de wrâld',
   },
 ] as const)('the page of a game in $language', (text) => {
   const { language } = text
@@ -250,6 +323,15 @@ describe.each([
     render(<GamePage id={WITH_BOTS.id} api={games} rooms={rooms} />)
     const players = await screen.findByRole('list', { name: text.players })
     for (const bot of text.bots) expect(players).toHaveTextContent(bot)
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('names the country of a battle of a world, and links to the world, in the language', async () => {
+    setLanguage(language)
+    const { games, rooms } = apis(BATTLE)
+    render(<GamePage id={BATTLE.id} api={games} rooms={rooms} />)
+    expect(await screen.findByRole('list', { name: text.players })).toHaveTextContent(text.country)
+    expect(screen.getByRole('link', { name: text.toWorld })).toBeVisible()
     expect(dutchLeaks(language)).toEqual([])
   })
 

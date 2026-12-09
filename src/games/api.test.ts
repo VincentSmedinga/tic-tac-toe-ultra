@@ -61,3 +61,30 @@ describe('getting a game', () => {
     await expect(gamesApi.getGame(STORED.id)).rejects.toThrow()
   })
 })
+
+describe('listing the worlds', () => {
+  const WORLD = {
+    id: 'worldworldworldw',
+    field: { width: 7, height: 7, winLength: 5 },
+    players: [{ id: '1', shape: 'cross', name: '', country: 'NLD', lives: 3, countries: 1 }],
+    owners: { NLD: { kind: 'player', id: '1' } },
+    status: 'going',
+    startedAt: 1,
+    endedAt: null,
+    you: '1',
+    changedAt: 2,
+  }
+
+  it('asks /api/worlds with the token in a header, never in the address', async () => {
+    const fetch = answer({ worlds: [WORLD] })
+    expect(await gamesApi.listWorlds(TOKEN)).toEqual([WORLD])
+    expect(fetch).toHaveBeenCalledWith('/api/worlds', { headers: { 'X-Player-Token': TOKEN } })
+  })
+
+  it('fails when the server says it could not, or answers something else', async () => {
+    answer({ error: 'x' }, 500)
+    await expect(gamesApi.listWorlds(TOKEN)).rejects.toThrow('500')
+    answer({ worlds: [{ ...WORLD, status: 'paused' }] })
+    await expect(gamesApi.listWorlds(TOKEN)).rejects.toThrow()
+  })
+})

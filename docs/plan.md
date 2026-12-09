@@ -769,6 +769,17 @@ Issue #156, part of #151. How it works is in [architecture/world.md](architectur
 - **After a won battle the result lists every country you border now, easiest first** (2026-12-09, #156).
   Why: that is what to attack next; a long list is still short beside the map.
   Alternative: the three easiest, with "en N andere".
+- **The archive keeps a summary per world, and Spellen lists the worlds from it** (2026-12-09, #157).
+  The summary also holds who holds each country, for the small map of a card, and the archive knows which player a browser is in a world.
+  Why: one call lists every world of a browser without waking each world; the owners are 47 short entries.
+  Alternative: asking every world for its state when Spellen opens.
+- **A world made before the summaries is listed from its next change on** (2026-12-09, #157).
+  Why: the archive can't know a world it was never told about, and the worlds don't know each other; any battle or attack that changes the world tells it.
+  Alternative: a one-time run over all worlds.
+- **A card of a world is one link; "Verder spelen" and "Bekijk" only look like buttons** (2026-12-09, #157).
+  Why: one thing to press, named by all the card's words, and no button inside a link.
+  Alternative: a card with a separate button.
+- **Assumed, until Vincent says otherwise** (2026-12-09, #157): a world that ended shows the day it ended and no lives; in the playful look the cards of the worlds stay in one column on a wide screen, since the page is one card there.
 
 ## Milestones
 

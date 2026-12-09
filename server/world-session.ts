@@ -24,8 +24,10 @@ import type {
   WorldErrorCode,
   WorldServerMessage,
   WorldState as WorldStateMessage,
+  WorldSummary,
   WorldView,
 } from '../shared/world-protocol.ts'
+import type { Owner } from './archive-store.ts'
 import { EXPIRES_AFTER_MS } from './room-expiry.ts'
 import { AWAY_MS } from './room-logic.ts'
 import type { Finished, HouseSeat } from './room-logic.ts'
@@ -100,6 +102,12 @@ export interface WorldHost {
    * Must not throw.
    */
   archive(id: string, game: Finished): Promise<void>
+  /**
+   * Hands the archive what a card of this world shows (`summaryOf`), with the hashed token of each
+   * player and the player it is, after a change that changed it; the host keeps it until the
+   * archive has it. Must not throw.
+   */
+  summarise(summary: WorldSummary, owners: Owner[]): void
   /** Every socket there is, in any state. */
   sockets(): WorldSocket[]
   /** Remembers that this socket has joined, and whose it is (null: somebody who looks). */
@@ -174,7 +182,7 @@ export class WorldSession {
       now: this.host.now(),
     })
     if (!made.ok) return { ok: false, error: 'bad-world' }
-    this.host.save({ id, world: made.world, tokens: { [SOLO_PLAYER]: hash }, attacks: [] })
+    this.keep({ id, world: made.world, tokens: { [SOLO_PLAYER]: hash }, attacks: [] })
     return { ok: true }
   }
 
@@ -204,7 +212,7 @@ export class WorldSession {
       now: this.host.now(),
     })
     if (!made.ok) return { ok: false, error: 'bad-world' }
-    this.host.save({
+    this.keep({
       id,
       world: made.world,
       tokens: Object.fromEntries(hashes.map((hash, index) => [playerId(index), hash])),
@@ -597,10 +605,25 @@ export class WorldSession {
       duels: (changed.duels ?? []).filter(going),
       away,
     }
-    this.host.save(data)
+    this.keep(data)
     this.host.wakeAt(nextWake(data, present))
     this.broadcast(data, present)
     return data
+  }
+
+  /**
+   * Stores the world, and hands its summary to the archive when it is new or differs from the one
+   * of the world as it was: who is there and a battle that begins change nothing a card shows.
+   */
+  private keep(data: WorldData): void {
+    const before = this.host.load()
+    this.host.save(data)
+    const summary = summaryOf(data)
+    if (before !== null && JSON.stringify(summaryOf(before)) === JSON.stringify(summary)) return
+    this.host.summarise(
+      summary,
+      Object.entries(data.tokens).map(([player, token]) => ({ token, player })),
+    )
   }
 
   private broadcast(data: WorldData, present: ReadonlySet<string>): void {
@@ -725,5 +748,26 @@ function viewOf(data: WorldData, you: string | undefined): WorldView {
     battles: [...world.battles],
     fights: [...world.fights],
     ...(you === undefined ? {} : { you }),
+  }
+}
+
+/**
+ * What a card of this world shows in Spellen: per player the name, shape, the country they began
+ * in, how many countries they hold and their lives; who holds every country; the field; whether it
+ * is going, won or over; and when it began and ended. Never a token.
+ */
+export function summaryOf({ id, world }: WorldData): WorldSummary {
+  const owners = Object.values(world.owners)
+  return {
+    id,
+    field: { ...world.field },
+    players: world.players.map((player) => ({
+      ...player,
+      countries: owners.filter((owner) => owner.kind === 'player' && owner.id === player.id).length,
+    })),
+    owners: { ...world.owners },
+    status: world.endedAt === null ? 'going' : world.winner === null ? 'over' : 'won',
+    startedAt: world.startedAt,
+    endedAt: world.endedAt,
   }
 }

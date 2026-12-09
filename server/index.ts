@@ -48,9 +48,12 @@ const STATS_MAX_AGE = 30
  *   POST /api/houses         make a house, answers { code }, six digits
  *   GET  /api/houses/:code   answers { exists }
  *   GET  /api/houses/:code/ws the WebSocket of the house, which is a Durable Object
- *   GET  /api/games/:id      a finished game as it was kept, for anyone who has the id
+ *   GET  /api/games/:id      a finished game as it was kept, for anyone who has the id; a battle
+ *                            of a world says which world (worldId)
  *   GET  /api/games          the games of the browser whose token is in the X-Player-Token header
  *                            (never in the address), newest first, ?before=<next> and ?limit=<n>
+ *   GET  /api/worlds         the worlds of the browser whose token is in the header, the one
+ *                            changed last first, from the archive
  *   POST /api/worlds         make a world for the browser whose token is in the header, answers
  *                            { id }; the body says the field, the country and the shape
  *   GET  /api/worlds/:id     the world, for anyone with the id; with a token also which player
@@ -168,16 +171,23 @@ function privately(body: unknown, status = 200): Response {
 }
 
 /**
- * /api/worlds: make one, look at one, begin an attack and hand its battle in. Everything but
- * looking needs the browser's token; the world itself checks the rules (world-session.ts).
+ * /api/worlds: list the ones of this browser, make one, look at one, begin an attack and hand its
+ * battle in. Everything but looking needs the browser's token; the world itself checks the rules
+ * (world-session.ts).
  */
 async function worlds(parts: string[], request: Request, env: Env): Promise<Response> {
   const header = request.headers.get('X-Player-Token')
   const parsedToken = tokenSchema.safeParse(header)
   const token = parsedToken.success ? parsedToken.data : null
 
+  if (parts.length === 2 && request.method === 'GET') {
+    if (token === null) return worldError('no-token')
+    // From the archive alone: no world is asked. What one browser plays is for that browser only.
+    return privately(await env.ARCHIVE.getByName(ARCHIVE_NAME).listWorlds(token))
+  }
+
   if (parts.length === 2) {
-    if (request.method !== 'POST') return methodNotAllowed('POST')
+    if (request.method !== 'POST') return methodNotAllowed('GET, POST')
     if (token === null) return worldError('no-token')
     const settings = newWorldSchema.safeParse(await jsonOf(request))
     if (!settings.success) return worldError('bad-world')

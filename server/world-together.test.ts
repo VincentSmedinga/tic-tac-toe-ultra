@@ -7,13 +7,16 @@ import {
   attackAnswerSchema,
   attackSchema,
   worldServerMessageSchema,
+  worldSummarySchema,
 } from '../shared/world-protocol.ts'
 import type {
   Challenge,
   SharedWorld,
   WorldServerMessage,
   WorldState,
+  WorldSummary,
 } from '../shared/world-protocol.ts'
+import type { Owner } from './archive-store.ts'
 import { AWAY_MS } from './room-logic.ts'
 import type { Finished, HouseSeat } from './room-logic.ts'
 import {
@@ -59,6 +62,7 @@ class FakeWorldHost implements WorldHost {
   roomsWork = true
   readonly rooms: { field: FieldSettings; seats: HouseSeat[] }[] = []
   readonly archived: { id: string; game: Finished }[] = []
+  readonly summaries: { summary: WorldSummary; owners: Owner[] }[] = []
   readonly sent: { id: string; message: WorldServerMessage }[] = []
   readonly closes: { id: string; code: number; reason: string }[] = []
   private readonly sockets_ = new Map<string, WorldSocket>()
@@ -82,6 +86,11 @@ class FakeWorldHost implements WorldHost {
   archive(id: string, game: Finished) {
     this.archived.push({ id, game })
     return Promise.resolve()
+  }
+  summarise(summary: WorldSummary, owners: Owner[]) {
+    // What the world hands the archive must be what the archive reads back.
+    expect(worldSummarySchema.parse(JSON.parse(JSON.stringify(summary)))).toEqual(summary)
+    this.summaries.push({ summary, owners })
   }
   sockets() {
     return [...this.sockets_.values()]
@@ -571,5 +580,47 @@ describe('a battle between two players', () => {
     expect(await session.attack(ANNA, 'DDD')).toEqual({ ok: false, error: 'out' })
     const next = await challenged(world, CEES, 'BBB')
     expect(next).toMatchObject({ attacker: '3', defender: '2' })
+  })
+})
+
+describe('the summary of a shared world for the archive', () => {
+  it('names every player with the hash of their token, so each of them finds the world', async () => {
+    const { host } = await shared()
+    expect(host.summaries).toHaveLength(1)
+    expect(host.summaries[0]?.owners).toEqual([
+      { token: `hash-of-${ANNA}`, player: '1' },
+      { token: `hash-of-${BAS}`, player: '2' },
+      { token: `hash-of-${CEES}`, player: '3' },
+    ])
+    expect(host.summaries[0]?.summary.players).toEqual([
+      { id: '1', name: 'Anna', shape: 'cross', country: 'AAA', lives: 3, countries: 1 },
+      { id: '2', name: 'Bas', shape: 'heart', country: 'BBB', lives: 3, countries: 1 },
+      { id: '3', name: 'Cees', shape: 'circle', country: 'CCC', lives: 3, countries: 1 },
+    ])
+  })
+
+  it('is not handed over when somebody comes or goes, or is challenged: no card changes', async () => {
+    const world = await annaAndBas()
+    await challenged(world, ANNA, 'BBB')
+    leave(world, 'bas')
+    expect(world.host.summaries).toHaveLength(1)
+  })
+
+  it('is handed over when a battle between two players changes who holds a country', async () => {
+    const world = await annaAndBas()
+    const challenge = await challenged(world, ANNA, 'BBB')
+    await defend(world, 'bas', challenge.id)
+    world.session.report('BCDF', {
+      kind: 'over',
+      round: 0,
+      winner: 'cross',
+      gameId: 'game000000000001',
+    })
+    expect(world.host.summaries).toHaveLength(2)
+    expect(world.host.summaries[1]?.summary).toMatchObject({
+      status: 'going',
+      players: [{ countries: 2 }, { countries: 0 }, { countries: 1 }],
+      owners: { BBB: { kind: 'player', id: '1' } },
+    })
   })
 })

@@ -467,6 +467,16 @@ export const ro: Dictionary = {
   'gamePage.players': 'Jucători',
   'gamePage.bot': '{name} · {level} · {character}',
   'gamePage.botLevel': '{name} · {level}',
+  'gamePage.toWorld': 'Spre lume',
+  // The worlds of this browser on Spellen (docs/architecture/replay-and-games.md).
+  'worlds.title': 'Lumi',
+  'worlds.with': 'Cu {names}',
+  'worlds.you': 'Tu, pornind din {country}',
+  'worlds.going': '{countries} · {field}',
+  'worlds.ended': '{countries} · {date}',
+  'worlds.won': 'Ai câștigat!',
+  'worlds.over': 'S-a terminat',
+  'worlds.view': 'Privește',
 
   'stats.title': 'Statistici',
   'stats.loading': 'Se aduc statisticile…',

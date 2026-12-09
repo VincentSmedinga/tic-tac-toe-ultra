@@ -446,6 +446,16 @@ export const en: Dictionary = {
   'gamePage.players': 'Players',
   'gamePage.bot': '{name} · {level} · {character}',
   'gamePage.botLevel': '{name} · {level}',
+  'gamePage.toWorld': 'To the world',
+  // The worlds of this browser on Spellen (docs/architecture/replay-and-games.md).
+  'worlds.title': 'Worlds',
+  'worlds.with': 'With {names}',
+  'worlds.you': 'You from {country}',
+  'worlds.going': '{countries} · {field}',
+  'worlds.ended': '{countries} · {date}',
+  'worlds.won': 'Won!',
+  'worlds.over': 'Over',
+  'worlds.view': 'Look',
 
   'stats.title': 'Statistics',
   'stats.loading': 'Fetching the statistics…',

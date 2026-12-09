@@ -225,6 +225,11 @@ export const storedGameSchema = z.object({
     z.object({ kind: z.literal('won'), winner: z.string() }),
     z.object({ kind: z.literal('draw') }),
   ]),
+  /**
+   * The world this game was a battle of, so that its page can link to it. It is kept next to the
+   * game and added when one game is asked for; a game of no world has none.
+   */
+  worldId: gameIdSchema.optional(),
 })
 export type StoredGame = z.infer<typeof storedGameSchema>
 

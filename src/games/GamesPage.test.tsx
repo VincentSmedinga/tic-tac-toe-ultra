@@ -4,9 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import type { GameSummary, GamesPage as Page } from '../../shared/protocol.ts'
+import type { ListedWorld } from '../../shared/world-protocol.ts'
 import { getToken } from '../online/identity.ts'
 import type { GamesApi } from './api.ts'
 import { GamesPage } from './GamesPage.tsx'
+import { realGeometry } from '../world/testMap.ts'
+import { SHARED_GOING, SOLO_GOING, SOLO_OVER, SOLO_WON } from './worlds-fixture.ts'
 
 const idOf = (n: number) => n.toString().padStart(16, 'g')
 
@@ -38,12 +41,19 @@ const TWO_BOTS = summary(1, {
   height: 5,
 })
 
-function fakeApi(pages: Page[]): GamesApi & { listGames: ReturnType<typeof vi.fn> } {
+function fakeApi(
+  pages: Page[],
+  worlds: ListedWorld[] = [],
+): GamesApi & { listGames: ReturnType<typeof vi.fn>; listWorlds: ReturnType<typeof vi.fn> } {
   const listGames = vi.fn((_token: string, before?: string) => {
     const index = before === undefined ? 0 : Number(before)
     return Promise.resolve(pages[index] ?? { games: [] })
   })
-  return { listGames, getGame: vi.fn(() => Promise.resolve(null)) }
+  return {
+    listGames,
+    getGame: vi.fn(() => Promise.resolve(null)),
+    listWorlds: vi.fn((_token: string) => Promise.resolve(worlds)),
+  }
 }
 
 beforeEach(() => {
@@ -211,6 +221,181 @@ describe('GamesPage', () => {
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Opnieuw proberen' }))
     expect(await screen.findByRole('list')).toBeVisible()
+  })
+})
+
+/** The map at once, as the app has it after its file has come. */
+const loadMap = () => Promise.resolve(realGeometry())
+
+describe('the worlds on Spellen', () => {
+  it('shows no part "Werelden" for a browser without a world, and never fetches the map', async () => {
+    const api = fakeApi([{ games: [summary(1)] }])
+    const map = vi.fn(loadMap)
+    render(<GamesPage api={api} loadMap={map} />)
+    await screen.findAllByRole('link', { name: /2026/ })
+    expect(api.listWorlds).toHaveBeenCalledWith(getToken())
+    expect(screen.queryByRole('heading', { name: 'Werelden' })).not.toBeInTheDocument()
+    expect(map).not.toHaveBeenCalled()
+  })
+
+  it('shows a world played alone above the played games: where from, countries, field and lives', async () => {
+    render(<GamesPage api={fakeApi([{ games: [summary(1)] }], [SOLO_GOING])} loadMap={loadMap} />)
+    const part = await screen.findByRole('region', { name: 'Werelden' })
+    const card = within(part).getByRole('link')
+    expect(card).toHaveAttribute('href', `/wereld/${SOLO_GOING.id}`)
+    // The card is one link, and its words are its name; the small map says nothing more.
+    expect(card).toHaveAccessibleName(
+      'Vanuit Nederland 12 van 47 landen · 7 × 7, vijf op een rij 2 van 3 levens over Verder spelen',
+    )
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+    const games = screen.getByRole('heading', { name: 'Gespeelde spellen' })
+    expect(part.compareDocumentPosition(games) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('draws a small map of who holds what, hidden from a screen reader', async () => {
+    const { container } = render(
+      <GamesPage api={fakeApi([{ games: [] }], [SOLO_GOING])} loadMap={loadMap} />,
+    )
+    await screen.findByRole('region', { name: 'Werelden' })
+    const map = await vi.waitFor(() => {
+      const svg = container.querySelector('svg.world-mini')
+      if (!svg) throw new Error('no map yet')
+      return svg
+    })
+    expect(map).toHaveAttribute('aria-hidden', 'true')
+    expect(map.querySelectorAll('path.world-land[data-holder="me"]')).toHaveLength(12)
+    expect(map.querySelectorAll('path.world-land[data-holder="bot"]')).toHaveLength(35)
+    expect(map.querySelector('[tabindex], [role="button"]')).toBeNull()
+  })
+
+  it('shows the words of a card without the map while the map loads, or when it does not come', async () => {
+    const never = () => new Promise<never>(() => undefined)
+    const { container, unmount } = render(
+      <GamesPage api={fakeApi([{ games: [] }], [SOLO_GOING])} loadMap={never} />,
+    )
+    expect(await screen.findByRole('link', { name: /Vanuit Nederland/ })).toBeVisible()
+    expect(container.querySelector('svg.world-mini')).toBeNull()
+    unmount()
+
+    const failing = vi.fn(() => Promise.reject(new Error('offline')))
+    render(<GamesPage api={fakeApi([{ games: [] }], [SOLO_GOING])} loadMap={failing} />)
+    expect(await screen.findByRole('link', { name: /Vanuit Nederland/ })).toBeVisible()
+    expect(failing).toHaveBeenCalledOnce()
+  })
+
+  it('names who a shared world is with, and where you began', async () => {
+    render(<GamesPage api={fakeApi([{ games: [] }], [SHARED_GOING])} loadMap={loadMap} />)
+    const card = await screen.findByRole('link', { name: /Met Sanne en Ties/ })
+    expect(card).toHaveTextContent('Jij vanuit Nederland')
+    expect(card).toHaveTextContent('3 van 47 landen · 7 × 7, vijf op een rij')
+    expect(within(card).getByRole('img', { name: '3 van 3 levens over' })).toBeVisible()
+    expect(card).toHaveTextContent('Verder spelen')
+  })
+
+  it('says of a world that ended that it was won, or is over, with "Bekijk"', async () => {
+    render(<GamesPage api={fakeApi([{ games: [] }], [SOLO_WON, SOLO_OVER])} loadMap={loadMap} />)
+    const won = await screen.findByRole('link', { name: /Vanuit Malta/ })
+    expect(won).toHaveTextContent('Gewonnen!')
+    expect(won).toHaveTextContent('47 van 47 landen · 3 november')
+    expect(won).toHaveTextContent('Bekijk')
+    expect(won).not.toHaveTextContent('Verder spelen')
+    expect(within(won).queryByRole('img')).not.toBeInTheDocument()
+
+    const over = screen.getByRole('link', { name: /Vanuit Nederland/ })
+    expect(over).toHaveTextContent('Voorbij')
+    expect(over).toHaveTextContent('0 van 47 landen · 3 november')
+    expect(over).toHaveTextContent('Bekijk')
+  })
+
+  it('is over, not won, for a player of a shared world that somebody else won', async () => {
+    const lost = {
+      ...SHARED_GOING,
+      status: 'won' as const,
+      endedAt: SHARED_GOING.changedAt,
+      players: SHARED_GOING.players.map((player) => ({
+        ...player,
+        countries: player.id === '1' ? 47 : 0,
+      })),
+    }
+    render(<GamesPage api={fakeApi([{ games: [] }], [lost])} loadMap={loadMap} />)
+    const card = await screen.findByRole('link', { name: /Met Sanne en Ties/ })
+    expect(card).toHaveTextContent('Voorbij')
+    expect(card).not.toHaveTextContent('Gewonnen!')
+  })
+
+  it('puts the worlds that are going first, then the ones that ended, each as the server ordered them', async () => {
+    const worlds = [SOLO_WON, SHARED_GOING, SOLO_OVER, SOLO_GOING]
+    render(<GamesPage api={fakeApi([{ games: [] }], worlds)} loadMap={loadMap} />)
+    const part = await screen.findByRole('region', { name: 'Werelden' })
+    expect(
+      within(part)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([SHARED_GOING, SOLO_GOING, SOLO_WON, SOLO_OVER].map(({ id }) => `/wereld/${id}`))
+  })
+
+  it('shows the games as ever when the worlds cannot be fetched', async () => {
+    const api = fakeApi([{ games: [summary(1)] }])
+    api.listWorlds.mockRejectedValueOnce(new Error('offline'))
+    render(<GamesPage api={api} loadMap={loadMap} />)
+    expect(await screen.findAllByRole('link', { name: /2026/ })).toHaveLength(1)
+    expect(screen.queryByRole('heading', { name: 'Werelden' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe.each([
+  {
+    language: 'en',
+    title: 'Worlds',
+    solo: 'From Netherlands 12 of 47 countries · 7 × 7, five in a row 2 of 3 lives left Keep playing',
+    shared: /^With Sanne and Ties You from Netherlands 3 of 47 countries/,
+    won: /^From Malta Won! 47 of 47 countries · 3 November Look$/,
+    over: /^From Netherlands Over 0 of 47 countries · 3 November Look$/,
+  },
+  {
+    language: 'fy',
+    title: 'Wrâlden',
+    solo: 'Begûn yn Nederlân 12 fan 47 lannen · 7 × 7, fiif op in rige 2 fan 3 libbens oer Fierder spylje',
+    shared: /^Mei Sanne en Ties Do begûn yn Nederlân 3 fan 47 lannen/,
+    won: /^Begûn yn Malta Wûn! 47 fan 47 lannen · 3 novimber Besjoch$/i,
+    over: /^Begûn yn Nederlân Foarby 0 fan 47 lannen · 3 novimber Besjoch$/i,
+  },
+] as const)('the worlds on Spellen in $language', (text) => {
+  const { language } = text
+
+  it('shows no worlds, and then the games only', async () => {
+    setLanguage(language)
+    render(<GamesPage api={fakeApi([{ games: [summary(1)] }])} loadMap={loadMap} />)
+    await screen.findAllByRole('link', { name: /2026/ })
+    expect(screen.queryByRole('heading', { name: text.title })).not.toBeInTheDocument()
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('shows a world played alone that is going', async () => {
+    setLanguage(language)
+    render(<GamesPage api={fakeApi([{ games: [] }], [SOLO_GOING])} loadMap={loadMap} />)
+    const part = await screen.findByRole('region', { name: text.title })
+    expect(within(part).getByRole('link')).toHaveAccessibleName(text.solo)
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('shows a shared world', async () => {
+    setLanguage(language)
+    render(<GamesPage api={fakeApi([{ games: [] }], [SHARED_GOING])} loadMap={loadMap} />)
+    const part = await screen.findByRole('region', { name: text.title })
+    expect(within(part).getByRole('link')).toHaveAccessibleName(text.shared)
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('shows a world won and one that is over', async () => {
+    setLanguage(language)
+    render(<GamesPage api={fakeApi([{ games: [] }], [SOLO_WON, SOLO_OVER])} loadMap={loadMap} />)
+    const part = await screen.findByRole('region', { name: text.title })
+    const [won, over] = within(part).getAllByRole('link')
+    expect(won).toHaveAccessibleName(text.won)
+    expect(over).toHaveAccessibleName(text.over)
+    expect(dutchLeaks(language)).toEqual([])
   })
 })
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { GameSummary } from '../../shared/protocol.ts'
+import type { ListedWorld } from '../../shared/world-protocol.ts'
 import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
 import { getToken } from '../online/identity.ts'
@@ -10,8 +11,10 @@ import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import { OwnStats } from '../stats/OwnStats.tsx'
 import type { OwnStatsApi } from '../stats/api.ts'
+import type { MapGeometry } from '../world/geometry.ts'
 import { gamesApi } from './api.ts'
 import type { GamesApi } from './api.ts'
+import { Worlds } from './Worlds.tsx'
 import '../online/Online.css'
 import './Games.css'
 
@@ -19,10 +22,15 @@ interface GamesPageProps {
   api?: GamesApi
   /** Where "your statistics" come from, when it isn't the server. */
   ownStats?: OwnStatsApi
+  /** Where the map of the worlds' cards comes from, when it isn't the app's own file. */
+  loadMap?: () => Promise<MapGeometry>
 }
 
-/** "Gespeelde spellen": the finished games of this browser, newest first, a page at a time. */
-export function GamesPage({ api = gamesApi, ownStats }: GamesPageProps) {
+/**
+ * Spellen: the worlds of this browser, when it has any, and under them "Gespeelde spellen", its
+ * finished games, newest first, a page at a time.
+ */
+export function GamesPage({ api = gamesApi, ownStats, loadMap }: GamesPageProps) {
   const t = useText()
   const [token] = useState(getToken)
   const [games, setGames] = useState<GameSummary[]>([])
@@ -33,6 +41,22 @@ export function GamesPage({ api = gamesApi, ownStats }: GamesPageProps) {
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreFailed, setMoreFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [worlds, setWorlds] = useState<ListedWorld[]>([])
+
+  // The worlds are a part of their own, never in the way of the games: when they can't be fetched,
+  // the part isn't there.
+  useEffect(() => {
+    let current = true
+    api.listWorlds(token).then(
+      (listed) => {
+        if (current) setWorlds(listed)
+      },
+      () => undefined,
+    )
+    return () => {
+      current = false
+    }
+  }, [api, token, attempt])
 
   useEffect(() => {
     let current = true
@@ -67,6 +91,7 @@ export function GamesPage({ api = gamesApi, ownStats }: GamesPageProps) {
 
   return (
     <div className="games">
+      <Worlds worlds={worlds} {...(loadMap ? { loadMap } : {})} />
       <h2>{t('games.title')}</h2>
 
       {status === 'loading' && <p role="status">{t('games.loading')}</p>}
