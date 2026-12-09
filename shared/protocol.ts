@@ -158,11 +158,18 @@ export const gameIdSchema = z
   .string()
   .regex(new RegExp(`^[A-Za-z0-9_-]{${GAME_ID_LENGTH.toString()}}$`))
 
-/** A player of a kept game: a person (with the name they typed, if any) or a bot. */
+/**
+ * A player of a kept game: a person (with the name they typed, if any) or a bot. The bot of a
+ * world's battle also has the country it played for (`country`, its ISO 3166 alpha-3 code).
+ */
 export const storedPlayerSchema = z.object({
   id: z.string(),
   name: z.string().optional(),
   ai: botSchema.optional(),
+  country: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
 })
 export type StoredPlayer = z.infer<typeof storedPlayerSchema>
 
