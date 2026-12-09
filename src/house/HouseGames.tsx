@@ -92,7 +92,7 @@ export function HouseGames({ state, played, failed = false, worlds = {} }: House
           <h4 id="house-games-worlds">{t('worlds.title')}</h4>
           <ul className="house-game-list" aria-labelledby="house-games-worlds">
             {started.map((world) => {
-              const names = list(world.players.map(({ name }) => name))
+              const names = list(world.players.map((player) => nameOf(t, player)))
               const view = worlds[world.id]
               let how: string | null = null
               if (view !== undefined && view !== 'failed') {
@@ -110,7 +110,7 @@ export function HouseGames({ state, played, failed = false, worlds = {} }: House
                     {world.players.map((player) => (
                       <span key={player.shape} className="game-player">
                         <ShapeIcon shape={player.shape} size={28} decorative />
-                        {player.name}
+                        {nameOf(t, player)}
                       </span>
                     ))}
                   </span>

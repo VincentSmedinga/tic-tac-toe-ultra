@@ -205,6 +205,25 @@ describe('the games of a house', () => {
     expect(worlds[2]).toHaveTextContent('Wereld · 9 × 9, vijf op een rij · Voorbij')
   })
 
+  it('numbers a name in a world that somebody before in the house has', () => {
+    const worlds: NonNullable<HouseState['worlds']> = [
+      {
+        id: 'annasworldannas1',
+        field: FIELD,
+        players: [
+          { name: 'Anna', shape: 'heart' },
+          { name: 'Anna', number: 2, shape: 'star' },
+        ],
+      },
+    ]
+    render(<HouseView state={{ ...house(), worlds }} send={vi.fn()} played={[]} />)
+    const row = within(screen.getByRole('list', { name: 'Werelden' })).getByRole('listitem')
+    expect(row.querySelector('.game-players')).toHaveTextContent('AnnaAnna (2)')
+    expect(
+      screen.getByRole('link', { name: 'Bekijk de wereld van Anna en Anna (2)' }),
+    ).toBeVisible()
+  })
+
   it('shows nothing while the house has no games', () => {
     const state = { ...house(), games: [], played: 0 }
     render(<HouseView state={state} send={vi.fn()} played={[]} />)

@@ -476,7 +476,11 @@ export function stateFor(
             {
               id: game.worldId,
               field: { ...game.field },
-              players: game.players.map(({ name, shape }) => ({ name, shape })),
+              players: game.players.map(({ token, name, shape }) => {
+                // The number the house gives this name now, while the person is in its list.
+                const number = numbers[people.findIndex((person) => person.token === token)]
+                return { name, ...(number === undefined ? {} : { number }), shape }
+              }),
             },
           ],
     )

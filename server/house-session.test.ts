@@ -360,6 +360,21 @@ describe('an invitation to a world', () => {
 describe('the worlds of a house', () => {
   const WORLD_FIELD = { width: 7, height: 7, winLength: 5 }
 
+  it('numbers a name in a world as the house does, while the person is in its list', async () => {
+    const house = fakeHouse()
+    const anna = house.connect('1')
+    const second = house.connect('2')
+    await house.say(anna, { type: 'join', token: tokenA, name: 'Anna', shape: 'heart' })
+    await house.say(second, { type: 'join', token: tokenB, name: 'Anna', shape: 'star' })
+    await house.say(anna, { type: 'invite', people: ['2'], field: WORLD_FIELD, world: true })
+    await house.say(second, { type: 'answer', yes: true })
+    house.session.report('BCDF', { kind: 'world', world: 'a-world' })
+    expect(house.lastState(anna)?.worlds?.[0]?.players).toEqual([
+      { name: 'Anna', shape: 'heart' },
+      { name: 'Anna', number: 2, shape: 'star' },
+    ])
+  })
+
   it('lists none before a world is made, and only the newest ten after', async () => {
     const { house, anna, bas, cor } = await family()
     await house.say(anna, { type: 'invite', people: ['2'], field: WORLD_FIELD, world: true })

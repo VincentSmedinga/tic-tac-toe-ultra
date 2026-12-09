@@ -44,7 +44,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - The house keeps the SHA-256 of the token of every browser that joins it, the newest 200 (`known` in its storage), and forgets one that is removed; a room of the house asks `House.knows` before it lets somebody watch (`house-session.test.ts`).
 - The played games are in the archive under the house's own id (`archiveId` in `house.ts`, made the first time it is asked for and kept as `archive-id`), never under its code.
 - The lobby of a world is not among the `games` and has no guests: there is no game in it to watch.
-- The state has `worlds`: the worlds the house's people started (a game with `worldId`), newest first and at most ten (`WORLDS_SHOWN`), each with its id, its field and its players' names and shapes as the house knew them (`house-session.test.ts`).
+- The state has `worlds`: the worlds the house's people started (a game with `worldId`), newest first and at most ten (`WORLDS_SHOWN`), each with its id, its field and its players' names and shapes as the house knew them, with the `number` the house gives a name while that person is in its list (`house-session.test.ts`).
 - The house doesn't know how a world goes: the app asks each world (`GET /api/worlds/:id`, without a token) when the list of ids changes (`HouseDeps.worlds`, `HousePage.test.tsx`).
 
 ## Inviting to a world

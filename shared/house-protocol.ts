@@ -154,7 +154,14 @@ export const houseStateSchema = z.object({
         /** A world's id is a game id (`worldIdSchema`), not imported to keep the modules apart. */
         id: gameIdSchema,
         field: toldFieldSchema,
-        players: z.array(z.object({ name: houseNameSchema, shape: shapeSchema })),
+        players: z.array(
+          z.object({
+            name: houseNameSchema,
+            /** As in `members`, while the person is in the house's list. */
+            number: z.number().int().min(2).optional(),
+            shape: shapeSchema,
+          }),
+        ),
       }),
     )
     .optional(),
