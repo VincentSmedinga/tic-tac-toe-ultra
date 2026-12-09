@@ -323,8 +323,20 @@ export const nl = {
   'house.invite.needShape': 'Kies eerst je vorm, dan kun je anderen uitnodigen.',
   'house.invite.button': 'Nodig uit',
   'house.invite.pickSomeone': 'Kies wie er meespeelt.',
+  'house.invite.bots': 'Bots',
+  'house.invite.twelve': 'Twaalf spelers is het meeste. Haal iemand of een bot weg.',
+  'house.invite.botsAlone':
+    'Nodig ook iemand uit. Bots spelen mee met de familie; alleen tegen bots speel je bij Tegen een bot.',
   'house.invited.title': '{name} nodigt je uit',
   'house.invited.body': 'Voor een spel op {field}. Je hebt een minuut om te antwoorden.',
+  'house.invited.bodyBots.1':
+    'Voor een spel op {field}, met één bot. Je hebt een minuut om te antwoorden.',
+  'house.invited.bodyBots.2':
+    'Voor een spel op {field}, met twee bots. Je hebt een minuut om te antwoorden.',
+  'house.invited.bodyBots.3':
+    'Voor een spel op {field}, met drie bots. Je hebt een minuut om te antwoorden.',
+  'house.invited.bodyBots.4':
+    'Voor een spel op {field}, met vier bots. Je hebt een minuut om te antwoorden.',
   'house.invited.yes': 'Speel mee',
   'house.invited.no': 'Nee, dank je',
   'house.waiting':

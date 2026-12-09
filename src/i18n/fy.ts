@@ -320,8 +320,20 @@ export const fy: Dictionary = {
   'house.invite.needShape': 'Kies earst dyn foarm, dan kinsto oaren útnoegje.',
   'house.invite.button': 'Noegje út',
   'house.invite.pickSomeone': 'Kies wa’t meidocht.',
+  'house.invite.bots': 'Bots',
+  'house.invite.twelve': 'Tolve spilers is it measte. Helje ien of in bot fuort.',
+  'house.invite.botsAlone':
+    'Noegje ek ien út. Bots spylje mei de famylje mei; allinnich tsjin bots spilest by Tsjin in bot.',
   'house.invited.title': '{name} noeget dy út',
   'house.invited.body': 'Foar in spul op {field}. Do hast in minút om te antwurdzjen.',
+  'house.invited.bodyBots.1':
+    'Foar in spul op {field}, mei ien bot. Do hast in minút om te antwurdzjen.',
+  'house.invited.bodyBots.2':
+    'Foar in spul op {field}, mei twa bots. Do hast in minút om te antwurdzjen.',
+  'house.invited.bodyBots.3':
+    'Foar in spul op {field}, mei trije bots. Do hast in minút om te antwurdzjen.',
+  'house.invited.bodyBots.4':
+    'Foar in spul op {field}, mei fjouwer bots. Do hast in minút om te antwurdzjen.',
   'house.invited.yes': 'Doch mei',
   'house.invited.no': 'Nee, tankewol',
   'house.waiting':
