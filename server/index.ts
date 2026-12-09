@@ -54,7 +54,9 @@ const STATS_MAX_AGE = 30
  *                            { id }; the body says the field, the country and the shape
  *   GET  /api/worlds/:id     the world, for anyone with the id; with a token also which player
  *                            that browser is
- *   POST /api/worlds/:id/attacks          begin an attack on { country }, answers the attack
+ *   GET  /api/worlds/:id/ws  the WebSocket of the world: who is there, and the challenges
+ *   POST /api/worlds/:id/attacks          begin an attack on { country }, answers the attack,
+ *                            or the challenge sent to the player who owns it
  *   POST /api/worlds/:id/attacks/:attack  hand in the { moves } of its battle, answers the world
  *                            and the game's id
  */
@@ -139,6 +141,9 @@ async function houses(parts: string[], request: Request, env: Env): Promise<Resp
 const WORLD_STATUS: Readonly<Record<WorldErrorCode, number>> = {
   'no-token': 401,
   'bad-request': 400,
+  'invalid-message': 400,
+  'not-joined': 400,
+  'no-challenge': 409,
   'bad-world': 400,
   'bad-game': 400,
   'not-player': 403,
@@ -196,6 +201,7 @@ async function worlds(parts: string[], request: Request, env: Env): Promise<Resp
     return header === null ? Response.json(seen.world) : privately(seen.world)
   }
 
+  if (parts.length === 4 && parts[3] === 'ws') return refusedSocket(request) ?? world.fetch(request)
   if (parts[3] !== 'attacks' || parts.length > 5) return notFound()
   if (request.method !== 'POST') return methodNotAllowed('POST')
   if (token === null) return worldError('no-token')
@@ -204,7 +210,7 @@ async function worlds(parts: string[], request: Request, env: Env): Promise<Resp
     const asked = attackRequestSchema.safeParse(await jsonOf(request))
     if (!asked.success) return worldError('bad-request')
     const begun = await world.attack(token, asked.data.country)
-    return begun.ok ? privately(begun.attack, 201) : worldError(begun.error)
+    return begun.ok ? privately(begun.answer, 201) : worldError(begun.error)
   }
 
   const attack = attackIdSchema.safeParse(parts[4])

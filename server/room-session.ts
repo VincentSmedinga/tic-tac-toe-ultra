@@ -3,6 +3,7 @@ import { parseClientMessage } from '../shared/protocol.ts'
 import type { ErrorCode, ServerMessage } from '../shared/protocol.ts'
 import {
   addBot,
+  awayLoser,
   botToMove,
   changeBot,
   choose,
@@ -12,6 +13,7 @@ import {
   isOver,
   join,
   leave,
+  loseAway,
   play,
   playBot,
   playingTokens,
@@ -20,16 +22,18 @@ import {
   removeBot,
   startGame,
   stateFor,
+  withAway,
 } from './room-logic.ts'
 import type { Change, Finished, RoomState } from './room-logic.ts'
 
 /**
- * What a room made by a house tells that house about its rounds: a round started (a rematch) with
- * these people, or the round is over, won by a player (a shape) or drawn (`winner` null).
+ * What a room made by a house or a world tells it about its rounds: a round started (a rematch)
+ * with these people, or the round is over, won by a player (a shape) or drawn (`winner` null), with
+ * the id its game is kept under (`gameId`; none for a world's battle lost by being away).
  */
 export type RoomReport =
   | { kind: 'started'; round: number; playing: string[] }
-  | { kind: 'over'; round: number; winner: string | null }
+  | { kind: 'over'; round: number; winner: string | null; gameId?: string }
 
 /** What a room needs from Cloudflare, so that the session below can be tested without it. */
 export interface Host {
@@ -62,7 +66,10 @@ export interface Host {
    * for its alarm at once; nothing is deleted from the session itself.
    */
   remove(): void
-  /** Tells the house this room was made from about a round; nothing when it has none. Must not throw. */
+  /**
+   * Tells the house or the world this room was made by about a round; nothing when it has neither.
+   * Must not throw.
+   */
   report(report: RoomReport): void
 }
 
@@ -175,7 +182,13 @@ export class RoomSession {
    */
   wake(): void {
     const room = this.host.load()
-    if (room?.botAt === undefined || room.botAt > this.host.now()) return
+    if (room === null) return
+    const loser = awayLoser(room, this.host.now())
+    if (loser !== undefined) {
+      this.lostAway(room, loser)
+      return
+    }
+    if (room.botAt === undefined || room.botAt > this.host.now()) return
     const change = playBot(room, () => this.host.random())
     if (change?.ok !== true) {
       // Not a bot's turn any more: nothing to wait for. (Should the engine refuse the bot's move,
@@ -205,10 +218,22 @@ export class RoomSession {
     const gameId = this.host.newGameId()
     this.host.archive(gameId, finished)
     this.commit({ ...played, gameId }, before)
-    if (played.house !== undefined) {
+    if (played.house !== undefined || played.world !== undefined) {
       const winner = finished.result.kind === 'won' ? finished.result.winner : null
-      this.host.report({ kind: 'over', round: played.round, winner })
+      this.host.report({ kind: 'over', round: played.round, winner, gameId })
     }
+  }
+
+  /**
+   * A player of a world's battle has been away from the room for a minute (or both have, and the
+   * attacker, who sits first, loses): the battle ends there, the other one wins it, and the world
+   * is told. No game is kept, as it didn't finish.
+   */
+  private lostAway(room: RoomState, seat: string): void {
+    const lost = loseAway(room, seat)
+    this.commit(lost, room)
+    const winner = room.seats.find(({ id }) => id !== seat)?.shape ?? null
+    this.host.report({ kind: 'over', round: room.round, winner })
   }
 
   /**
@@ -238,15 +263,20 @@ export class RoomSession {
     this.commit({ ...room, archived: true }, room)
   }
 
-  /** A socket went away: whoever is left sees that their opponent is no longer connected. */
+  /**
+   * A socket went away: whoever is left sees that their opponent is no longer connected. In a
+   * world's room, the one without a socket is away from now on.
+   */
   closed(): void {
     const room = this.host.load()
-    if (room) this.broadcast(room)
+    if (!room) return
+    if (room.world !== undefined) this.commit(room, room)
+    else this.broadcast(room)
   }
 
   /** Saves the room as it is after a change of `before`, and tells everybody. */
   private commit(after: RoomState, before: RoomState): void {
-    const room = this.withBotTurn(after, before)
+    const room = withAway(this.withBotTurn(after, before), this.connected(), this.host.now())
     this.host.save(room)
     this.host.touch()
     this.broadcast(room)
@@ -274,10 +304,17 @@ export class RoomSession {
     return { ...room, botAt: this.host.now() + pause }
   }
 
+  /** The tokens of the people with an open socket. */
+  private connected(): Set<string> {
+    const connected = new Set<string>()
+    for (const { token, open } of this.host.sockets())
+      if (open && token !== null) connected.add(token)
+    return connected
+  }
+
   private broadcast(room: RoomState): void {
     const sockets = this.host.sockets().filter((socket) => socket.open)
-    const connected = new Set<string>()
-    for (const { token } of sockets) if (token !== null) connected.add(token)
+    const connected = this.connected()
     for (const { id, token } of sockets) {
       if (token === null) continue
       const state = stateFor(room, token, this.host.code, connected)

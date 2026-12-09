@@ -1,12 +1,20 @@
 import { DurableObject } from 'cloudflare:workers'
-import { ARCHIVE_NAME } from './archive.ts'
+import { parseClientMessage } from '../shared/protocol.ts'
+import { ARCHIVE_NAME, hashToken } from './archive.ts'
 import { ArchiveQueue } from './archive-queue.ts'
 import type { Pending } from './archive-queue.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { Env } from './env.ts'
 import { newGameId } from './game-id.ts'
 import { EXPIRES_AFTER_MS, mayGo } from './room-expiry.ts'
-import { newHouseRoom, newRoom, seatCountOf, upgradeRoom } from './room-logic.ts'
+import {
+  awayUntil,
+  newHouseRoom,
+  newRoom,
+  newWorldRoom,
+  seatCountOf,
+  upgradeRoom,
+} from './room-logic.ts'
 import type { HouseSeat, RoomState } from './room-logic.ts'
 import { RoomSession } from './room-session.ts'
 import type { Host } from './room-session.ts'
@@ -41,10 +49,13 @@ export class Room extends DurableObject<Env> {
     },
     save: ({ id, finishedAt, game }) => {
       const roomId = this.ctx.storage.kv.get<string>(ROOM_ID_KEY)
-      return this.env.ARCHIVE.getByName(ARCHIVE_NAME).save(
-        { id, ...(roomId === undefined ? {} : { roomId }), ...game },
-        finishedAt,
-      )
+      const worldId = this.ctx.storage.kv.get<RoomState>(ROOM_KEY)?.world
+      const archive = this.env.ARCHIVE.getByName(ARCHIVE_NAME)
+      const kept = { id, ...(roomId === undefined ? {} : { roomId }), ...game }
+      // A world's room seats its players by the hash of their token, as the world keeps them.
+      return worldId === undefined
+        ? archive.save(kept, finishedAt)
+        : archive.saveHashed({ ...kept, worldId }, finishedAt)
     },
     saved: (id) => {
       this.session().archived(id)
@@ -71,6 +82,20 @@ export class Room extends DurableObject<Env> {
     house: string,
   ): Promise<boolean> {
     return this.make(code, newHouseRoom(field, seats, house))
+  }
+
+  /**
+   * Makes the room with this code for a battle between two players of a world (`world` is its id),
+   * the attacker first; the seats hold the SHA-256 of each one's token, as the world keeps it, so
+   * the room hashes the token a player joins with. False when the code is taken. Called by the world.
+   */
+  async createForWorld(
+    code: string,
+    field: FieldSettings,
+    seats: HouseSeat[],
+    world: string,
+  ): Promise<boolean> {
+    return this.make(code, newWorldRoom(field, seats, world, Date.now()))
   }
 
   private async make(code: string, room: RoomState): Promise<boolean> {
@@ -106,8 +131,19 @@ export class Room extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client })
   }
 
-  override webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
-    this.session().message(attachmentOf(ws).id, message)
+  override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    this.session().message(attachmentOf(ws).id, await this.withHashedToken(message))
+  }
+
+  /**
+   * In a world's room a player is seated by the hash of their token (the world keeps no token), so
+   * the token of a `join` is hashed before the session reads it; anything else is left as it is.
+   */
+  private async withHashedToken(raw: string | ArrayBuffer): Promise<string | ArrayBuffer> {
+    if (this.ctx.storage.kv.get<RoomState>(ROOM_KEY)?.world === undefined) return raw
+    const message = parseClientMessage(raw)
+    if (message?.type !== 'join') return raw
+    return JSON.stringify({ ...message, token: await hashToken(message.token) })
   }
 
   override webSocketClose(ws: WebSocket, code: number, reason: string): void {
@@ -147,16 +183,19 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * The next alarm, the earliest of three: when a bot plays, soon when a game is waiting for the
-   * archive, else when the room expires.
+   * The next alarm, the earliest of four: when a bot plays, when a player of a world's battle has
+   * been away for a minute, soon when a game is waiting for the archive, else when the room expires.
    */
   private schedule(): void {
     const later =
       this.queue.size() > 0
         ? Date.now() + RETRY_AFTER_MS
         : (this.ctx.storage.kv.get<number>(TOUCHED_KEY) ?? Date.now()) + EXPIRES_AFTER_MS
-    const botAt = this.ctx.storage.kv.get<RoomState>(ROOM_KEY)?.botAt
-    void this.ctx.storage.setAlarm(botAt === undefined ? later : Math.min(botAt, later))
+    const room = this.ctx.storage.kv.get<RoomState>(ROOM_KEY)
+    const soon = [room?.botAt, room === undefined ? undefined : awayUntil(room)].filter(
+      (at): at is number => at !== undefined,
+    )
+    void this.ctx.storage.setAlarm(Math.min(later, ...soon))
   }
 
   private async keepGames(): Promise<void> {
@@ -209,11 +248,20 @@ export class Room extends DurableObject<Env> {
         this.ctx.waitUntil(this.keepGames())
       },
       report: (report) => {
-        const house = this.ctx.storage.kv.get<RoomState>(ROOM_KEY)?.house
-        if (house === undefined) return
+        const room = this.ctx.storage.kv.get<RoomState>(ROOM_KEY)
         const code = String(this.ctx.storage.kv.get(CODE_KEY) ?? '')
+        if (room?.world !== undefined) {
+          const tell = this.env.WORLD.getByName(room.world)
+            .roomReport(code, report)
+            .catch((error: unknown) => {
+              console.error('could not tell the world how the battle ended', error)
+            })
+          this.ctx.waitUntil(tell)
+          return
+        }
+        if (room?.house === undefined) return
         // Only what the house shows is lost when it can't be told: the game goes on.
-        const tell = this.env.HOUSE.getByName(house)
+        const tell = this.env.HOUSE.getByName(room.house)
           .roomReport(code, report)
           .catch((error: unknown) => {
             console.error('could not tell the house about the round', error)

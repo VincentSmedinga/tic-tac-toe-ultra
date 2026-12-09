@@ -1,10 +1,11 @@
 import { applyMove, createGame } from '../shared/game/index.ts'
 import type { GameConfig, GameState, Move } from '../shared/game/index.ts'
+import type { FieldSettings } from '../shared/room.ts'
 import type { StoredPlayer } from '../shared/protocol.ts'
 import { SHAPE_IDS } from '../shared/shapes.ts'
 import type { ShapeId } from '../shared/shapes.ts'
 import { EUROPE } from '../shared/world/europe.ts'
-import { createWorld, finishBattle, startBattle } from '../shared/world/rules.ts'
+import { createWorld, finishBattle, startBattle, WORLD_PLAYERS } from '../shared/world/rules.ts'
 import type {
   BattleResult,
   CountryCode,
@@ -12,21 +13,50 @@ import type {
   WorldMap,
   WorldPlayer,
 } from '../shared/world/rules.ts'
+import { parseWorldClientMessage } from '../shared/world-protocol.ts'
 import type {
   Attack,
+  AttackAnswer,
   BattleAnswer,
+  Challenge,
   NewWorld,
+  SharedWorld,
   WorldErrorCode,
+  WorldServerMessage,
+  WorldState as WorldStateMessage,
   WorldView,
 } from '../shared/world-protocol.ts'
-import type { Finished } from './room-logic.ts'
+import { AWAY_MS } from './room-logic.ts'
+import type { Finished, HouseSeat } from './room-logic.ts'
+import type { RoomReport } from './room-session.ts'
 
 /** An attack that was begun and not handed in yet, with who began it. */
 export interface OpenAttack extends Attack {
   readonly attacker: string
 }
 
-/** What a world keeps: its id, the state of the rules, the hashed token of each player and the attacks going on. */
+/**
+ * A challenge waiting for its defender. Once they said "defend" it is `answered` while the world
+ * makes the room, and no minute or going away ends it any more.
+ */
+export interface WaitingChallenge extends Challenge {
+  readonly answered?: true
+}
+
+/** A battle between two players, going on in a room the world made (its `room` code). */
+export interface Duel {
+  /** The id of the challenge it came from. */
+  readonly id: string
+  readonly country: CountryCode
+  readonly attacker: string
+  readonly defender: string
+  readonly room: string
+}
+
+/**
+ * What a world keeps: its id, the state of the rules, the hashed token of each player and the
+ * battles going on, each as the attack of a battle against a bot, a challenge or a duel.
+ */
 export interface WorldData {
   readonly id: string
   readonly world: WorldState
@@ -34,6 +64,20 @@ export interface WorldData {
   readonly tokens: Readonly<Record<string, string>>
   /** At most one per attacker, and only for a battle that is going on (`world.fights`). */
   readonly attacks: readonly OpenAttack[]
+  /** The challenges sent and not ended yet; a world from before shared worlds has none. */
+  readonly challenges?: readonly WaitingChallenge[]
+  /** The battles between two players in a room. */
+  readonly duels?: readonly Duel[]
+  /** By player id: since when a player who isn't there has had no open socket. */
+  readonly away?: Readonly<Record<string, number>>
+}
+
+/** A socket of the world: `joined` once it said `join`, and `player` when its token is a player's. */
+export interface WorldSocket {
+  readonly id: string
+  readonly open: boolean
+  readonly joined: boolean
+  readonly player: string | null
 }
 
 /** What a world needs from Cloudflare, so that the session below can be tested without it. */
@@ -53,6 +97,19 @@ export interface WorldHost {
    * Must not throw.
    */
   archive(id: string, game: Finished): Promise<void>
+  /** Every socket there is, in any state. */
+  sockets(): WorldSocket[]
+  /** Remembers that this socket has joined, and whose it is (null: somebody who looks). */
+  attach(id: string, player: string | null): void
+  send(id: string, message: WorldServerMessage): void
+  close(id: string, code: number, reason: string): void
+  /** When `wake` has to run next, or null when nothing waits for a time. */
+  wakeAt(at: number | null): void
+  /**
+   * Makes a room for a battle between two players, with these seats (the hashed tokens), the
+   * attacker first, on the world's field; its code, or null when it couldn't be made. Must not throw.
+   */
+  makeRoom(field: FieldSettings, seats: HouseSeat[]): Promise<string | null>
 }
 
 interface Refused {
@@ -63,10 +120,17 @@ interface Refused {
 /** The id of the one player of a world played alone. */
 const SOLO_PLAYER = '1'
 
+/** How long a challenged player has to say "defend". */
+export const ANSWER_MS = 60 * 1000
+
+/** The socket is for a world that doesn't exist. */
+export const CLOSE_UNKNOWN_WORLD = 4404
+
 /**
- * What a world does when somebody asks it something: make it, show it, begin an attack and take a
- * battle in. The rules are in `shared/world/rules.ts`; this applies them to what is kept, checks a
- * battle with the engine and hands it to the archive. A world is never deleted.
+ * What a world does when somebody asks it something: make it, show it, begin an attack, take a
+ * battle in, and, for a shared world, who is there, the challenge and the battles between players.
+ * The rules are in `shared/world/rules.ts`; this applies them to what is kept, checks a battle with
+ * the engine and hands it to the archive. A world is never deleted.
  */
 export class WorldSession {
   private readonly host: WorldHost
@@ -98,6 +162,41 @@ export class WorldSession {
     return { ok: true }
   }
 
+  /**
+   * Makes a world shared by two to eight players, made by a room for its players: the players are
+   * `1`, `2`, … in the order given. Fewer or more players, two with one token, shape or country, or
+   * a field too small is `bad-world`; `taken` when this id already has a world.
+   */
+  async createTogether(
+    id: string,
+    { field, players }: SharedWorld,
+  ): Promise<{ readonly ok: true } | Refused | { readonly ok: false; readonly error: 'taken' }> {
+    if (players.length < 2 || players.length > WORLD_PLAYERS.max) {
+      return { ok: false, error: 'bad-world' }
+    }
+    const hashes = await Promise.all(players.map(({ token }) => this.host.hash(token)))
+    if (this.host.load() !== null) return { ok: false, error: 'taken' }
+    if (new Set(hashes).size !== hashes.length) return { ok: false, error: 'bad-world' }
+    const made = createWorld(this.map, {
+      field,
+      players: players.map(({ name, shape, country }, index) => ({
+        id: playerId(index),
+        name,
+        shape,
+        country,
+      })),
+      now: this.host.now(),
+    })
+    if (!made.ok) return { ok: false, error: 'bad-world' }
+    this.host.save({
+      id,
+      world: made.world,
+      tokens: Object.fromEntries(hashes.map((hash, index) => [playerId(index), hash])),
+      attacks: [],
+    })
+    return { ok: true }
+  }
+
   /** The world for anyone with its id, and with a token of one of its players, which one that is. */
   async view(
     token: string | null,
@@ -105,30 +204,52 @@ export class WorldSession {
     const hash = token === null ? null : await this.host.hash(token)
     const data = this.host.load()
     if (data === null) return { ok: false, error: 'no-world' }
-    return { ok: true, world: viewOf(data, hash) }
+    return { ok: true, world: viewOf(data, hash === null ? undefined : playerOf(data, hash)?.id) }
   }
 
   /**
-   * Begins an attack on a country, as the rules allow it, against the bot country that holds it;
-   * an attack of this player that was never handed in is dropped and changes nothing.
+   * Begins an attack on a country, as the rules allow it. Against a bot country it answers the
+   * attack, to be played in the browser; an attack of this player that was never handed in is
+   * dropped and changes nothing. On a country of a player who is there it sends that player a
+   * challenge and answers it. A player who is in a battle with another player can't attack (`busy`).
    */
   async attack(
     token: string,
     country: CountryCode,
-  ): Promise<{ readonly ok: true; readonly attack: Attack } | Refused> {
+  ): Promise<{ readonly ok: true; readonly answer: AttackAnswer } | Refused> {
     const hash = await this.host.hash(token)
     const data = this.host.load()
     if (data === null) return { ok: false, error: 'no-world' }
     const player = playerOf(data, hash)
     if (player === undefined) return { ok: false, error: 'not-player' }
+    // A challenge or a battle in a room is never dropped for a new attack, as a bot battle is.
+    const withPlayer = [...(data.challenges ?? []), ...(data.duels ?? [])]
+    if (withPlayer.some(({ attacker }) => attacker === player.id)) {
+      return { ok: false, error: 'busy' }
+    }
 
-    // Alone in a world, the player is the only one there: until worlds are shared (#158) nobody
-    // else's country can be attacked.
-    const present = new Set([player.id])
-    const begun = startBattle(data.world, this.map, player.id, country, present, this.host.now())
+    const now = this.host.now()
+    const begun = startBattle(data.world, this.map, player.id, country, this.present(), now)
     if (!begun.ok) return begun
     const { defender } = begun
-    if (defender.kind !== 'bot') return { ok: false, error: 'locked' }
+    const attacks = data.attacks.filter(({ attacker }) => attacker !== player.id)
+
+    if (defender.kind === 'player') {
+      const challenge: Challenge = {
+        id: this.host.newId(),
+        country,
+        attacker: player.id,
+        defender: defender.id,
+        until: now + ANSWER_MS,
+      }
+      this.commit({
+        ...data,
+        world: begun.world,
+        attacks,
+        challenges: [...(data.challenges ?? []), challenge],
+      })
+      return { ok: true, answer: { challenge } }
+    }
 
     const attack: Attack = {
       id: this.host.newId(),
@@ -136,21 +257,19 @@ export class WorldSession {
       defender: { country: defender.country, level: defender.level, character: defender.character },
       shapes: [player.shape, botShape(player.shape)],
     }
-    this.host.save({
+    this.commit({
       ...data,
       world: begun.world,
-      attacks: [
-        ...data.attacks.filter(({ attacker }) => attacker !== player.id),
-        { ...attack, attacker: player.id },
-      ],
+      attacks: [...attacks, { ...attack, attacker: player.id }],
     })
-    return { ok: true, attack }
+    return { ok: true, answer: attack }
   }
 
   /**
-   * Takes in the moves of an attack's battle: replays them on the world's field, with the attacker
-   * first, and accepts only a finished game of legal moves. Then the rules apply the result, and the
-   * game gets an id and goes to the archive with the world's id next to it.
+   * Takes in the moves of an attack's battle against a bot: replays them on the world's field, with
+   * the attacker first, and accepts only a finished game of legal moves. Then the rules apply the
+   * result, as if the defender had played when the bot stood in for a player, and the game gets an
+   * id and goes to the archive with the world's id next to it.
    */
   async handIn(
     token: string,
@@ -187,20 +306,11 @@ export class WorldSession {
       now,
     })
     if (!finished.ok) return { ok: false, error: 'no-battle' }
-    const world = finished.world
-    const next: WorldData = {
+    const next = this.commit({
       ...data,
-      world,
-      // The world's end ends every battle going on, and their attacks with them.
-      attacks: data.attacks.filter(
-        (each) =>
-          each !== attack &&
-          world.fights.some(
-            ({ attacker, country }) => attacker === each.attacker && country === each.country,
-          ),
-      ),
-    }
-    this.host.save(next)
+      world: finished.world,
+      attacks: data.attacks.filter((each) => each !== attack),
+    })
 
     const [attacker, bot] = attack.shapes
     const players: StoredPlayer[] = [
@@ -219,7 +329,342 @@ export class WorldSession {
       result: status.kind === 'won' ? { kind: 'won', winner: status.winner } : { kind: 'draw' },
       owners: [{ token: hash, player: attacker }],
     })
-    return { ok: true, answer: { world: viewOf(next, hash), gameId } }
+    return { ok: true, answer: { world: viewOf(next, player.id), gameId } }
+  }
+
+  /**
+   * A socket says something: `join` with a token makes a player there (anybody else only looks),
+   * and `defend` answers a challenge to the player of the socket. The sender alone hears an error.
+   */
+  async message(socketId: string, raw: unknown): Promise<void> {
+    const message = parseWorldClientMessage(raw)
+    if (message === null) {
+      this.error(socketId, 'invalid-message')
+      return
+    }
+    if (this.host.load() === null) {
+      this.host.close(socketId, CLOSE_UNKNOWN_WORLD, 'no-world')
+      return
+    }
+
+    if (message.type === 'join') {
+      const hash = await this.host.hash(message.token)
+      const data = this.host.load()
+      if (data === null) return
+      const player = playerOf(data, hash)?.id ?? null
+      this.host.attach(socketId, player)
+      this.commit(data)
+      return
+    }
+
+    const socket = this.host.sockets().find(({ id }) => id === socketId)
+    if (socket?.joined !== true) {
+      this.error(socketId, 'not-joined')
+      return
+    }
+    if (socket.player === null) {
+      this.error(socketId, 'not-player')
+      return
+    }
+    await this.defend(socketId, socket.player, message.challenge)
+  }
+
+  /**
+   * A socket went away. A player without an open socket isn't there any more: their countries are
+   * locked, and a challenge to them becomes a battle against a bot, as when nobody answers.
+   */
+  closed(): void {
+    const data = this.host.load()
+    if (data === null) return
+    const present = this.present()
+    let next = data
+    for (const challenge of data.challenges ?? []) {
+      if (challenge.answered !== true && !present.has(challenge.defender)) {
+        next = this.standIn(next, challenge)
+      }
+    }
+    this.commit(next)
+  }
+
+  /**
+   * The world's alarm went off: a challenge nobody answered within the minute becomes a battle
+   * against a bot, and such a battle whose attacker has been away for a minute is dropped, so that
+   * the player it stood in for isn't kept busy for ever.
+   */
+  wake(): void {
+    const data = this.host.load()
+    if (data === null) return
+    const now = this.host.now()
+    const present = this.present()
+    let next = data
+    for (const challenge of data.challenges ?? []) {
+      if (challenge.answered !== true && challenge.until <= now) {
+        next = this.standIn(next, challenge)
+      }
+    }
+    const lapsed = next.attacks.filter(
+      (attack) =>
+        standsIn(next, attack) &&
+        !present.has(attack.attacker) &&
+        (next.away?.[attack.attacker] ?? now) + AWAY_MS <= now,
+    )
+    if (lapsed.length > 0) {
+      next = {
+        ...next,
+        world: {
+          ...next.world,
+          fights: next.world.fights.filter(
+            (fight) =>
+              !lapsed.some(
+                ({ attacker, country }) => attacker === fight.attacker && country === fight.country,
+              ),
+          ),
+        },
+        attacks: next.attacks.filter((attack) => !lapsed.includes(attack)),
+      }
+    }
+    this.commit(next)
+  }
+
+  /**
+   * A room this world made says how its battle ended: the winner's shape, or null for a draw, and
+   * the id its game is kept under (none when somebody lost by being away). The rules apply it: only
+   * the attacker can lose a life, and the defender who loses gives up only the country.
+   */
+  report(room: string, report: RoomReport): void {
+    if (report.kind !== 'over') return
+    const data = this.host.load()
+    const duel = data?.duels?.find((each) => each.room === room)
+    if (data === null || duel === undefined) return
+    const shapeOf = (id: string) => data.world.players.find((player) => player.id === id)?.shape
+    const result: BattleResult =
+      report.winner === null
+        ? 'draw'
+        : report.winner === shapeOf(duel.attacker)
+          ? 'attacker'
+          : report.winner === shapeOf(duel.defender)
+            ? 'defender'
+            : 'draw'
+    const finished = finishBattle(data.world, {
+      country: duel.country,
+      attacker: duel.attacker,
+      result,
+      gameId: report.gameId ?? null,
+      now: this.host.now(),
+    })
+    this.commit({
+      ...data,
+      world: finished.ok ? finished.world : data.world,
+      duels: (data.duels ?? []).filter((each) => each !== duel),
+    })
+  }
+
+  /**
+   * The defender answers a challenge within its minute: the world makes a room for the two, the
+   * attacker first, and sends both its code. A room that can't be made turns the challenge into a
+   * battle against a bot, as when nobody answers.
+   */
+  private async defend(socketId: string, player: string, id: string): Promise<void> {
+    const data = this.host.load()
+    if (data === null) return
+    const challenge = data.challenges?.find(
+      (each) =>
+        each.id === id &&
+        each.defender === player &&
+        each.answered !== true &&
+        each.until >= this.host.now(),
+    )
+    if (challenge === undefined) {
+      this.error(socketId, 'no-challenge')
+      return
+    }
+    // Answered before the room is asked for, so that the minute or going away can't end it meanwhile.
+    this.commit({
+      ...data,
+      challenges: (data.challenges ?? []).map((each) =>
+        each === challenge ? { ...each, answered: true as const } : each,
+      ),
+    })
+
+    const seat = (playerId: string): HouseSeat | null => {
+      const one = data.world.players.find(({ id: each }) => each === playerId)
+      const token = data.tokens[playerId]
+      return one === undefined || token === undefined
+        ? null
+        : { token, name: one.name, shape: one.shape }
+    }
+    const seats = [seat(challenge.attacker), seat(challenge.defender)]
+    const room = seats.every((each) => each !== null)
+      ? await this.host.makeRoom(data.world.field, seats)
+      : null
+
+    const after = this.host.load()
+    const answered = after?.challenges?.find((each) => each.id === challenge.id)
+    // The world may have ended meanwhile, which ends every battle going on.
+    if (after === null || answered === undefined) return
+    if (room === null) {
+      this.commit(this.standIn(after, answered))
+      return
+    }
+    this.commit({
+      ...after,
+      challenges: (after.challenges ?? []).filter((each) => each !== answered),
+      duels: [
+        ...(after.duels ?? []),
+        {
+          id: challenge.id,
+          country: challenge.country,
+          attacker: challenge.attacker,
+          defender: challenge.defender,
+          room,
+        },
+      ],
+    })
+  }
+
+  /**
+   * A challenge becomes a battle against a bot at the country's own level and character, played in
+   * the attacker's browser and handed in as any attack. The battle goes on (`fights`), so the
+   * defender stays busy until it is handed in; its result counts as if they had played.
+   */
+  private standIn(data: WorldData, challenge: WaitingChallenge): WorldData {
+    const country = this.map.find(({ code }) => code === challenge.country)
+    const attacker = data.world.players.find(({ id }) => id === challenge.attacker)
+    const challenges = (data.challenges ?? []).filter((each) => each !== challenge)
+    if (country === undefined || attacker === undefined) return { ...data, challenges }
+    const attack: OpenAttack = {
+      id: challenge.id,
+      country: country.code,
+      defender: { country: country.code, level: country.level, character: country.character },
+      shapes: [attacker.shape, botShape(attacker.shape)],
+      attacker: attacker.id,
+    }
+    return {
+      ...data,
+      challenges,
+      attacks: [...data.attacks.filter((each) => each.attacker !== attacker.id), attack],
+    }
+  }
+
+  /** The ids of the players who are there: with at least one open socket that joined. */
+  private present(): Set<string> {
+    const present = new Set<string>()
+    for (const { open, joined, player } of this.host.sockets()) {
+      if (open && joined && player !== null) present.add(player)
+    }
+    return present
+  }
+
+  /**
+   * Saves the world after a change, with only the attacks, challenges and duels of battles that are
+   * still going on, and who is away since when; asks for the next wake and tells every socket.
+   */
+  private commit(changed: WorldData): WorldData {
+    const now = this.host.now()
+    const present = this.present()
+    const { fights } = changed.world
+    const going = (each: { readonly attacker: string; readonly country: CountryCode }) =>
+      fights.some(({ attacker, country }) => attacker === each.attacker && country === each.country)
+    const away: Record<string, number> = {}
+    for (const { id } of changed.world.players) {
+      if (!present.has(id)) away[id] = changed.away?.[id] ?? now
+    }
+    const data: WorldData = {
+      ...changed,
+      attacks: changed.attacks.filter(going),
+      challenges: (changed.challenges ?? []).filter(going),
+      duels: (changed.duels ?? []).filter(going),
+      away,
+    }
+    this.host.save(data)
+    this.host.wakeAt(nextWake(data, present))
+    this.broadcast(data, present)
+    return data
+  }
+
+  private broadcast(data: WorldData, present: ReadonlySet<string>): void {
+    for (const socket of this.host.sockets()) {
+      if (socket.open && socket.joined)
+        this.host.send(socket.id, stateFor(data, socket.player, present))
+    }
+  }
+
+  private error(socketId: string, error: WorldErrorCode): void {
+    this.host.send(socketId, { type: 'error', error })
+  }
+}
+
+/** The id of the player at this place: `1`, `2`, … */
+function playerId(index: number): string {
+  return String(index + 1)
+}
+
+/** Whether this attack is a battle against a bot that stands in for a player who didn't answer. */
+function standsIn(data: WorldData, attack: OpenAttack): boolean {
+  return data.world.fights.some(
+    ({ attacker, country, defender }) =>
+      attacker === attack.attacker && country === attack.country && defender.kind === 'player',
+  )
+}
+
+/**
+ * When the world has to wake next: when the first challenge's minute is up, or when the first
+ * attacker who is away of a battle that stands in for a player has been away for a minute.
+ */
+export function nextWake(data: WorldData, present: ReadonlySet<string>): number | null {
+  const times = [
+    ...(data.challenges ?? []).flatMap((challenge) =>
+      challenge.answered === true ? [] : [challenge.until],
+    ),
+    ...data.attacks.flatMap((attack) => {
+      const since = data.away?.[attack.attacker]
+      return standsIn(data, attack) && !present.has(attack.attacker) && since !== undefined
+        ? [since + AWAY_MS]
+        : []
+    }),
+  ]
+  return times.length === 0 ? null : Math.min(...times)
+}
+
+/** The world as one socket sees it: the world, who is there, the challenges, and the player's own battle. */
+function stateFor(
+  data: WorldData,
+  player: string | null,
+  present: ReadonlySet<string>,
+): WorldStateMessage {
+  const attack = player === null ? undefined : data.attacks.find((each) => each.attacker === player)
+  const duel =
+    player === null
+      ? undefined
+      : data.duels?.find((each) => each.attacker === player || each.defender === player)
+  return {
+    type: 'state',
+    world: viewOf(data, player ?? undefined),
+    there: data.world.players.flatMap(({ id }) => (present.has(id) ? [id] : [])),
+    challenges: (data.challenges ?? []).flatMap((challenge) =>
+      challenge.answered === true
+        ? []
+        : [
+            {
+              id: challenge.id,
+              country: challenge.country,
+              attacker: challenge.attacker,
+              defender: challenge.defender,
+              until: challenge.until,
+            },
+          ],
+    ),
+    ...(attack === undefined
+      ? {}
+      : {
+          attack: {
+            id: attack.id,
+            country: attack.country,
+            defender: { ...attack.defender },
+            shapes: [...attack.shapes],
+          },
+        }),
+    ...(duel === undefined ? {} : { room: duel.room }),
   }
 }
 
@@ -248,8 +693,7 @@ function playerOf(data: WorldData, hash: string): WorldPlayer | undefined {
   return data.world.players.find(({ id }) => data.tokens[id] === hash)
 }
 
-function viewOf(data: WorldData, hash: string | null): WorldView {
-  const you = hash === null ? undefined : playerOf(data, hash)?.id
+function viewOf(data: WorldData, you: string | undefined): WorldView {
   const { world } = data
   return {
     id: data.id,
