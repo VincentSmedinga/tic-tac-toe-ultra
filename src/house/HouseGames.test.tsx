@@ -137,6 +137,21 @@ describe('the games of a house', () => {
     expect(game).toHaveTextContent('7 × 7, vijf op een rij · 1 kijkt mee')
   })
 
+  it('names the bots of a game after its people, as a played game does', async () => {
+    const state = house()
+    const withBots: HouseState = {
+      ...state,
+      games: (state.games ?? []).map((game) => ({ ...game, bots: ['square', 'diamond'] })),
+    }
+    render(<HouseView state={withBots} send={vi.fn()} played={[]} />)
+    const [game] = within(screen.getByRole('list', { name: 'Nu bezig' })).getAllByRole('listitem')
+    expect(game).toHaveTextContent(/^BasCorBot 1Bot 2/)
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Kijk mee met Bas, Cor, Bot 1 en Bot 2' }))
+    expect(window.location.pathname).toBe('/kamer/BCDF')
+  })
+
   it('goes to the room of a game to watch it', async () => {
     render(<HouseView state={house()} send={vi.fn()} played={[]} />)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Kijk mee met Bas en Cor' }))

@@ -346,7 +346,7 @@ export const ConnectionLost: Story = {
   ),
 }
 
-/** Opa and Anna (2) play on 7 × 7 and Bas watches; below, the games played in the house. */
+/** Opa, Anna (2) and a bot play on 7 × 7 and Bas watches; below, the games played in the house. */
 const withGames: HouseState = {
   ...family,
   members: [
@@ -361,6 +361,8 @@ const withGames: HouseState = {
       field: { width: 7, height: 7, winLength: 5 },
       players: ['b', 'c'],
       guests: ['d'],
+      // A bot plays along (#139).
+      bots: ['square'],
     },
   ],
   played: 2,
