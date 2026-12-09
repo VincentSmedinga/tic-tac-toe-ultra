@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HouseState } from '../../shared/house-protocol.ts'
 import type { GameSummary } from '../../shared/protocol.ts'
+import type { ShapeId } from '../../shared/shapes.ts'
+import type { WorldView } from '../../shared/world-protocol.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import { HouseView } from './HousePage.tsx'
@@ -50,6 +52,81 @@ afterEach(() => {
   window.history.pushState(null, '', '/')
 })
 
+const FIELD = { width: 7, height: 7, winLength: 5 }
+
+/** Three worlds started in the house: Bas and Cor's is going, Anna's and Bas's won, one over. */
+const WORLDS: NonNullable<HouseState['worlds']> = [
+  {
+    id: 'goinggoinggoing1',
+    field: FIELD,
+    players: [
+      { name: 'Bas', shape: 'cross' },
+      { name: 'Cor', shape: 'circle' },
+    ],
+  },
+  {
+    id: 'wonwonwonwonwon1',
+    field: FIELD,
+    players: [
+      { name: 'Anna', shape: 'heart' },
+      { name: 'Bas', shape: 'cross' },
+    ],
+  },
+  {
+    id: 'overoveroverove1',
+    field: { width: 9, height: 9, winLength: 5 },
+    players: [
+      { name: 'Anna', shape: 'heart' },
+      { name: 'Cor', shape: 'circle' },
+    ],
+  },
+]
+
+/** How a world goes, as `GET /api/worlds/:id` answers. */
+function view(
+  id: string,
+  players: [string, ShapeId][],
+  end: { winner: string | null } | null,
+): WorldView {
+  return {
+    id,
+    field: FIELD,
+    players: players.map(([name, shape], index) => ({
+      id: String(index + 1),
+      name,
+      shape,
+      country: index === 0 ? 'NLD' : 'BEL',
+      lives: 3,
+    })),
+    owners: {},
+    battles: [],
+    fights: [],
+    startedAt: Date.UTC(2026, 11, 9),
+    endedAt: end === null ? null : Date.UTC(2026, 11, 10),
+    winner: end?.winner ?? null,
+  }
+}
+
+const VIEWS: Record<string, WorldView | 'failed'> = {
+  goinggoinggoing1: view(
+    'goinggoinggoing1',
+    [
+      ['Bas', 'cross'],
+      ['Cor', 'circle'],
+    ],
+    null,
+  ),
+  wonwonwonwonwon1: view(
+    'wonwonwonwonwon1',
+    [
+      ['Anna', 'heart'],
+      ['Bas', 'cross'],
+    ],
+    { winner: '2' },
+  ),
+  overoveroverove1: 'failed',
+}
+
 describe('the games of a house', () => {
   it('lists the games being played, with who plays, the field and who watches', () => {
     render(<HouseView state={house()} send={vi.fn()} played={PLAYED} />)
@@ -79,6 +156,92 @@ describe('the games of a house', () => {
     expect(link).toHaveTextContent(/Cor \(cirkel\) heeft gewonnen/)
   })
 
+  it('lists the worlds of the house as "Wereld", with who plays, how it goes and a link', () => {
+    render(
+      <HouseView
+        state={{ ...house(), worlds: WORLDS }}
+        send={vi.fn()}
+        played={[]}
+        worlds={VIEWS}
+      />,
+    )
+    const worlds = within(screen.getByRole('list', { name: 'Werelden' })).getAllByRole('listitem')
+    expect(worlds.map((item) => item.querySelector('.game-when')?.textContent)).toEqual([
+      'Wereld · 7 × 7, vijf op een rij · Bezig',
+      'Wereld · 7 × 7, vijf op een rij · Bas heeft gewonnen',
+      // A world that could not be asked shows no more than the house knows.
+      'Wereld · 9 × 9, vijf op een rij',
+    ])
+    expect(worlds[0]).toHaveTextContent('Bas')
+    expect(worlds[0]).toHaveTextContent('Cor')
+    const link = screen.getByRole('link', { name: 'Bekijk de wereld van Bas en Cor' })
+    expect(link).toHaveAttribute('href', '/wereld/goinggoinggoing1')
+    // Somebody who plays can look at a world too.
+    expect(link).toHaveTextContent('Bekijk')
+  })
+
+  it('says a world is over when nobody won it, and shows a world before it is asked', () => {
+    const over = view(
+      'overoveroverove1',
+      [
+        ['Anna', 'heart'],
+        ['Cor', 'circle'],
+      ],
+      { winner: null },
+    )
+    render(
+      <HouseView
+        state={{ ...house(), games: [], played: 0, worlds: WORLDS }}
+        send={vi.fn()}
+        played={[]}
+        worlds={{ overoveroverove1: over }}
+      />,
+    )
+    // The worlds are enough for "Spellen in het huis".
+    expect(screen.getByRole('heading', { name: 'Spellen in het huis' })).toBeVisible()
+    const worlds = within(screen.getByRole('list', { name: 'Werelden' })).getAllByRole('listitem')
+    expect(worlds[0]?.querySelector('.game-when')).toHaveTextContent(
+      /^Wereld · 7 × 7, vijf op een rij$/,
+    )
+    expect(worlds[2]).toHaveTextContent('Wereld · 9 × 9, vijf op een rij · Voorbij')
+  })
+
+  it('numbers a name in a world that somebody before in the house has', () => {
+    const worlds: NonNullable<HouseState['worlds']> = [
+      {
+        id: 'annasworldannas1',
+        field: FIELD,
+        players: [
+          { name: 'Anna', shape: 'heart' },
+          { name: 'Anna', number: 2, shape: 'star' },
+        ],
+      },
+    ]
+    const won = view(
+      'annasworldannas1',
+      [
+        ['Anna', 'heart'],
+        ['Anna', 'star'],
+      ],
+      { winner: '2' },
+    )
+    render(
+      <HouseView
+        state={{ ...house(), worlds }}
+        send={vi.fn()}
+        played={[]}
+        worlds={{ annasworldannas1: won }}
+      />,
+    )
+    const row = within(screen.getByRole('list', { name: 'Werelden' })).getByRole('listitem')
+    // The winner too, as the house calls them.
+    expect(row).toHaveTextContent('Anna (2) heeft gewonnen')
+    expect(row.querySelector('.game-players')).toHaveTextContent('AnnaAnna (2)')
+    expect(
+      screen.getByRole('link', { name: 'Bekijk de wereld van Anna en Anna (2)' }),
+    ).toBeVisible()
+  })
+
   it('shows nothing while the house has no games', () => {
     const state = { ...house(), games: [], played: 0 }
     render(<HouseView state={state} send={vi.fn()} played={[]} />)
@@ -102,6 +265,13 @@ describe.each([
     field: '7 × 7, five in a row · 1 watching',
     watch: 'Watch Bas and Cor',
     won: /Cor \(circle\) won/,
+    worlds: 'Worlds',
+    worldRows: [
+      'World · 7 × 7, five in a row · Going on',
+      'World · 7 × 7, five in a row · Bas won',
+      'World · 9 × 9, five in a row',
+    ],
+    view: 'See the world of Bas and Cor',
   },
   {
     language: 'fy',
@@ -111,10 +281,17 @@ describe.each([
     field: '7 × 7, fiif op in rige · 1 sjocht mei',
     watch: 'Sjoch mei by Bas en Cor',
     won: /Cor \(.+\) hat wûn/,
+    worlds: 'Wrâlden',
+    worldRows: [
+      'Wrâld · 7 × 7, fiif op in rige · Dwaande',
+      'Wrâld · 7 × 7, fiif op in rige · Bas hat wûn',
+      'Wrâld · 9 × 9, fiif op in rige',
+    ],
+    view: 'Besjoch de wrâld fan Bas en Cor',
   },
 ] as const)(
   'the games of a house in $language',
-  ({ language, title, playing, played, field, watch, won }) => {
+  ({ language, title, playing, played, field, watch, won, worlds, worldRows, view: viewLabel }) => {
     afterEach(() => {
       setLanguage('nl')
     })
@@ -130,6 +307,22 @@ describe.each([
       expect(
         within(screen.getByRole('list', { name: played })).getByRole('link'),
       ).toHaveTextContent(won)
+      expect(dutchLeaks(language)).toEqual([])
+    })
+
+    it('lists the worlds of the house in the language', () => {
+      setLanguage(language)
+      render(
+        <HouseView
+          state={{ ...house(), worlds: WORLDS }}
+          send={vi.fn()}
+          played={[]}
+          worlds={VIEWS}
+        />,
+      )
+      const rows = within(screen.getByRole('list', { name: worlds })).getAllByRole('listitem')
+      expect(rows.map((item) => item.querySelector('.game-when')?.textContent)).toEqual(worldRows)
+      expect(screen.getByRole('link', { name: viewLabel })).toBeVisible()
       expect(dutchLeaks(language)).toEqual([])
     })
   },

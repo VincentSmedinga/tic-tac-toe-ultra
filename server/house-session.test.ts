@@ -52,7 +52,7 @@ function fakeHouse() {
     makeRoom: (field, seats, world) => {
       if (roomsFail) return Promise.resolve(null)
       rooms.push({ field, seats, world })
-      return Promise.resolve(`BCD${'FGHJ'[rooms.length - 1] ?? 'K'}`)
+      return Promise.resolve(`BCD${'FGHJKLMNPQRSTVWXZ'[rooms.length - 1] ?? 'Z'}`)
     },
     newId: () => `new-${(ids += 1).toString()}`,
     know: (token) => {
@@ -340,9 +340,58 @@ describe('an invitation to a world', () => {
     expect(statuses(house.lastState(cor))).toEqual(['Anna free', 'Bas free', 'Cor free'])
     expect(house.lastState(anna)?.room).toBeUndefined()
     expect(house.data().games[0]?.worldId).toBe('a-world')
+    // Everybody in the house sees the world in its list, with who plays it.
+    expect(house.lastState(cor)?.worlds).toEqual([
+      {
+        id: 'a-world',
+        field: WORLD_FIELD,
+        players: [
+          { name: 'Anna', shape: 'heart' },
+          { name: 'Bas', shape: 'star' },
+        ],
+      },
+    ])
     // They can invite again, to a game or another world.
     await house.say(anna, { type: 'invite', people: ['2'], field: CLASSIC })
     expect(statuses(house.lastState(cor))).toEqual(['Anna inviting', 'Bas invited', 'Cor free'])
+  })
+})
+
+describe('the worlds of a house', () => {
+  const WORLD_FIELD = { width: 7, height: 7, winLength: 5 }
+
+  it('numbers a name in a world as the house does, while the person is in its list', async () => {
+    const house = fakeHouse()
+    const anna = house.connect('1')
+    const second = house.connect('2')
+    await house.say(anna, { type: 'join', token: tokenA, name: 'Anna', shape: 'heart' })
+    await house.say(second, { type: 'join', token: tokenB, name: 'Anna', shape: 'star' })
+    await house.say(anna, { type: 'invite', people: ['2'], field: WORLD_FIELD, world: true })
+    await house.say(second, { type: 'answer', yes: true })
+    house.session.report('BCDF', { kind: 'world', world: 'a-world' })
+    expect(house.lastState(anna)?.worlds?.[0]?.players).toEqual([
+      { name: 'Anna', shape: 'heart' },
+      { name: 'Anna', number: 2, shape: 'star' },
+    ])
+  })
+
+  it('lists none before a world is made, and only the newest ten after', async () => {
+    const { house, anna, bas, cor } = await family()
+    await house.say(anna, { type: 'invite', people: ['2'], field: WORLD_FIELD, world: true })
+    await house.say(bas, { type: 'answer', yes: true })
+    // The lobby isn't a world yet.
+    expect(house.lastState(cor)).not.toHaveProperty('worlds')
+    house.session.report('BCDF', { kind: 'world', world: 'world-0' })
+    for (let index = 1; index <= 11; index++) {
+      await house.say(anna, { type: 'invite', people: ['2'], field: WORLD_FIELD, world: true })
+      await house.say(bas, { type: 'answer', yes: true })
+      const room = house.lastState(anna)?.room ?? ''
+      house.session.report(room, { kind: 'world', world: `world-${index.toString()}` })
+    }
+    const ids = house.lastState(cor)?.worlds?.map(({ id }) => id)
+    expect(ids).toHaveLength(10)
+    expect(ids?.[0]).toBe('world-11')
+    expect(ids?.at(-1)).toBe('world-2')
   })
 })
 

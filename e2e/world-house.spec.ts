@@ -33,7 +33,7 @@ async function chooseCountry(page: Page, country: string) {
     .click()
 }
 
-test('one invites another to a world from a house, they choose countries, start it and come back to the house', async ({
+test('one invites another to a world from a house, they choose countries, start it, come back to the house and find it there', async ({
   browser,
 }) => {
   test.setTimeout(90_000)
@@ -86,5 +86,13 @@ test('one invites another to a world from a house, they choose countries, start 
   await expect(anna.getByRole('region', { name: 'Wie er is' }).getByRole('listitem')).toHaveText([
     'Anna – jij – vrij',
   ])
+
+  // The house lists the world, going, with a link to it.
+  const worlds = anna.getByRole('list', { name: 'Werelden' })
+  await expect(worlds.getByRole('listitem')).toContainText(
+    'Wereld · 7 × 7, vijf op een rij · Bezig',
+  )
+  await worlds.getByRole('link', { name: 'Bekijk de wereld van Anna en Bo' }).click()
+  await expect(anna).toHaveURL(bo.url())
   expect(errors).toEqual([])
 })

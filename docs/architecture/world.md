@@ -145,3 +145,4 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - The field picker takes an `allowed` test (`isWorldField`): only fields of more than 36 cells are offered, a field of your own included; 7 × 7 with five in a row is the first.
 - "Start de wereld" makes the world (`POST /api/worlds`), remembers it and goes to its address; without a country it puts the focus on "Kies op de kaart".
 - A house starts a world too (#160, [house.md](house.md), Inviting to a world): "Een spel beginnen" has the same choice, and the invited go to a room made as the lobby of the world, where they choose countries and the first seat starts it; the world's ✕ then goes back to the house, because the room was replaced by the world in the history.
+- The house's "Spellen in het huis" lists the worlds started in it, with how each goes and a link to it ([house.md](house.md), Games and guests).

@@ -4,6 +4,8 @@ import type { HouseClientMessage, HouseErrorCode, HouseState } from '../../share
 import type { ShapeId } from '../../shared/shapes.ts'
 import { RECONNECT_DELAYS_MS } from '../online/useRoom.ts'
 import type { Connection } from '../online/useRoom.ts'
+import { worldApi } from '../world/api.ts'
+import type { WorldApi } from '../world/api.ts'
 import type { HouseApi } from './api.ts'
 import { houseApi } from './api.ts'
 
@@ -58,10 +60,13 @@ export interface HouseView {
 export interface HouseDeps {
   api: HouseApi
   createSocket: (code: string) => WebSocket
+  /** How each world in the house's list goes; the real worlds when left out. */
+  worlds?: Pick<WorldApi, 'getWorld'>
 }
 
 export const browserHouseDeps: HouseDeps = {
   api: houseApi,
+  worlds: worldApi,
   createSocket: (code) => {
     const url = new URL(`/api/houses/${code}/ws`, window.location.href)
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'

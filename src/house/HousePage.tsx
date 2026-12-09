@@ -4,6 +4,7 @@ import type { HouseClientMessage, HouseState } from '../../shared/house-protocol
 import { MAX_NAME_LENGTH } from '../../shared/protocol.ts'
 import type { GameSummary } from '../../shared/protocol.ts'
 import type { ShapeId } from '../../shared/shapes.ts'
+import type { WorldView } from '../../shared/world-protocol.ts'
 import { useText } from '../i18n/store.ts'
 import type { PlainKey } from '../i18n/types.ts'
 import { CopyLink } from '../online/CopyLink.tsx'
@@ -28,6 +29,7 @@ import { InvitationCard, InviteForm, PlayingCard } from './Invite.tsx'
 import type { InviteHandle } from './Invite.tsx'
 import { nameOf } from './names.ts'
 import { People } from './People.tsx'
+import { worldApi } from '../world/api.ts'
 import { browserHouseDeps, isNotice, useHouse } from './useHouse.ts'
 import type { HouseDeps, HouseIdentity, HouseNotice, HouseProblem } from './useHouse.ts'
 import '../online/Online.css'
@@ -122,6 +124,24 @@ export function HousePage({ code, deps = browserHouseDeps }: HousePageProps) {
     }
   }, [code, kept, deps])
 
+  // How each world in the list goes, asked of the world itself whenever the list changes.
+  const worldIds = (state?.worlds ?? []).map(({ id }) => id).join(' ')
+  const [worlds, setWorlds] = useState<Readonly<Record<string, WorldView | 'failed'>>>({})
+  useEffect(() => {
+    if (worldIds === '') return
+    let active = true
+    const api = deps.worlds ?? worldApi
+    for (const id of worldIds.split(' ')) {
+      void api.getWorld(id, null).then((answer) => {
+        if (active)
+          setWorlds((before) => ({ ...before, [id]: answer.ok ? answer.value : 'failed' }))
+      })
+    }
+    return () => {
+      active = false
+    }
+  }, [worldIds, deps])
+
   if (identity === null) {
     return (
       <HouseEnter
@@ -154,6 +174,7 @@ export function HousePage({ code, deps = browserHouseDeps }: HousePageProps) {
       send={send}
       played={played.games}
       playedFailed={played.failed}
+      worlds={worlds}
       problem={isNotice(problem) ? problem : null}
       banner={
         connection === 'open' ? null : (
@@ -258,6 +279,8 @@ interface HouseViewProps {
   played?: readonly GameSummary[] | null
   /** The played games could not be fetched. */
   playedFailed?: boolean
+  /** How each world in the house's list goes, by its id; missing while it is asked. */
+  worlds?: Readonly<Record<string, WorldView | 'failed'>>
 }
 
 /**
@@ -271,6 +294,7 @@ export function HouseView({
   banner = null,
   played = null,
   playedFailed = false,
+  worlds = {},
 }: HouseViewProps) {
   const t = useText()
   useScrollToTop('house')
@@ -328,7 +352,7 @@ export function HouseView({
           }}
         />
       )}
-      <HouseGames state={state} played={played} failed={playedFailed} />
+      <HouseGames state={state} played={played} failed={playedFailed} worlds={worlds} />
     </div>
   )
 }
