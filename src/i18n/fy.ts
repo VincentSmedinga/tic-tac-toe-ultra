@@ -448,6 +448,16 @@ export const fy: Dictionary = {
   'gamePage.players': 'Spilers',
   'gamePage.bot': '{name} · {level} · {character}',
   'gamePage.botLevel': '{name} · {level}',
+  'gamePage.toWorld': 'Nei de wrâld',
+  // The worlds of this browser on Spellen (docs/architecture/replay-and-games.md).
+  'worlds.title': 'Wrâlden',
+  'worlds.with': 'Mei {names}',
+  'worlds.you': 'Do begûn yn {country}',
+  'worlds.going': '{countries} · {field}',
+  'worlds.ended': '{countries} · {date}',
+  'worlds.won': 'Wûn!',
+  'worlds.over': 'Foarby',
+  'worlds.view': 'Besjoch',
 
   'stats.title': 'Statistiken',
   'stats.loading': 'Statistiken ophelje…',

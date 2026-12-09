@@ -452,6 +452,16 @@ export const nl = {
   'gamePage.players': 'Spelers',
   'gamePage.bot': '{name} · {level} · {character}',
   'gamePage.botLevel': '{name} · {level}',
+  'gamePage.toWorld': 'Naar de wereld',
+  // The worlds of this browser on Spellen (docs/architecture/replay-and-games.md).
+  'worlds.title': 'Werelden',
+  'worlds.with': 'Met {names}',
+  'worlds.you': 'Jij vanuit {country}',
+  'worlds.going': '{countries} · {field}',
+  'worlds.ended': '{countries} · {date}',
+  'worlds.won': 'Gewonnen!',
+  'worlds.over': 'Voorbij',
+  'worlds.view': 'Bekijk',
 
   'stats.title': 'Statistieken',
   'stats.loading': 'Statistieken ophalen…',

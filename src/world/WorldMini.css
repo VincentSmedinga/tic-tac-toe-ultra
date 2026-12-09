@@ -1,0 +1,28 @@
+/*
+ * The small map of a world's card in Spellen: the colours of the world screen (WorldScreen.css),
+ * with thinner lines and nothing to press.
+ */
+
+.world-mini {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.world-mini .world-land,
+.world-mini .world-sea {
+  cursor: inherit;
+}
+
+.world-mini .world-land {
+  stroke-width: 0.4px;
+}
+
+/* The land outside the world: plain, as hatching is noise at this size. */
+.world-mini .world-mini-outside {
+  fill: var(--world-out);
+}
+
+.world-mini .world-border-land {
+  stroke-width: 0.5px;
+}

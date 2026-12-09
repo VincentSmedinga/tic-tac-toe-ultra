@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react'
+import type { KeyboardEvent, MouseEvent } from 'react'
 import type { CountryCode } from '../../shared/world/rules.ts'
 import { OUTSIDE } from '../../shared/world/country.ts'
 import { useText } from '../i18n/store.ts'
@@ -10,6 +10,7 @@ import { countryLabel, countryName } from './countryNames.ts'
 import type { MapGeometry } from './geometry.ts'
 import { pixelsPerUnit, viewBoxOf } from './mapView.ts'
 import type { Size, View } from './mapView.ts'
+import { paint } from './paint.ts'
 import type { CountryState } from './view.ts'
 
 /** How big the label of a country is, how wide the stripes are and how far apart, in pixels. */
@@ -38,32 +39,6 @@ interface WorldMapViewProps {
 export interface Home {
   readonly code: CountryCode
   readonly shape: ShapeId
-}
-
-/** The attributes the stylesheet paints a country with. */
-interface Paint {
-  'data-holder'?: string
-  'data-level'?: string
-  'data-away'?: string
-  style?: CSSProperties
-}
-
-function paint(states: ReadonlyMap<CountryCode, CountryState>, code: CountryCode): Paint {
-  const state = states.get(code)
-  if (!state) return {}
-  const { holder } = state
-  if (holder.kind === 'me') return { 'data-holder': 'me' }
-  if (holder.kind === 'player') {
-    return {
-      'data-holder': 'player',
-      ...(holder.away ? { 'data-away': '' } : {}),
-      // Away: the stylesheet mixes the colour into grey, so it goes in a name of its own.
-      style: { [holder.away ? '--shape-colour' : '--fill']: `var(--shape-${holder.shape})` },
-    }
-  }
-  // A bot country that has been taken by another one plays, and is drawn, as the one that took it.
-  const level = states.get(holder.country)?.level ?? state.level
-  return { 'data-holder': 'bot', 'data-level': level }
 }
 
 /**

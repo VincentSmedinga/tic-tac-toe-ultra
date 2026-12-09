@@ -69,3 +69,83 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+/* "Werelden": a card per world of this browser, above the played games. */
+.worlds {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.world-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * Side by side where the screen is wide: the part grows out of the page's column, to both sides.
+ * Not in the playful look, where the page is one card and the worlds stay inside it.
+ */
+@media (min-width: 64rem) {
+  html:not([data-look='playful']) .worlds[data-many] {
+    align-self: center;
+    width: min(100vw - 4rem, 61rem);
+  }
+
+  html:not([data-look='playful']) .worlds[data-many] .world-items {
+    grid-template-columns: repeat(2, minmax(0, 30rem));
+    justify-content: center;
+    gap: 1rem;
+  }
+}
+
+.world-item {
+  box-sizing: border-box;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 0.75rem;
+}
+
+/* The small map; the box is there before the map is, so the words don't move when it comes. */
+.world-item-map {
+  flex: none;
+  overflow: hidden;
+  width: 6rem;
+  /* The map's own proportions (`bbox` of map.topo.json). */
+  aspect-ratio: 6 / 7;
+  border: 2px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.world-item-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+  text-align: start;
+}
+
+.world-item-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.world-item-sub {
+  font-size: 0.875rem;
+}
+
+.world-item .world-item-action {
+  align-self: flex-start;
+  min-height: 2.75rem;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem 1rem;
+}

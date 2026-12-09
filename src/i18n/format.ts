@@ -8,6 +8,8 @@ export interface Format {
   locale: string
   /** "12 okt 2026, 14:05": a moment, in the browser's time zone. */
   dateTime: (when: number | Date, dateStyle: 'medium' | 'long') => string
+  /** "3 november": the day of a moment, in the browser's time zone. */
+  day: (when: number | Date) => string
   /** "12 okt": a day that comes as YYYY-MM-DD, whatever the time zone. */
   shortDate: (date: string) => string
   /** The name of a day of the week: 0 is Monday. */
@@ -28,6 +30,7 @@ export function makeFormat(language: LanguageId): Format {
     locale,
     dateTime: (when, dateStyle) =>
       new Intl.DateTimeFormat(locale, { dateStyle, timeStyle: 'short' }).format(when),
+    day: (when) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(when),
     shortDate: (date) =>
       new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
         .format(new Date(`${date}T00:00:00Z`))

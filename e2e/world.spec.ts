@@ -74,5 +74,14 @@ test('one player starts a world, attacks a neighbour, plays the game to its end 
   await expect(going.getByText('Vanuit Nederland')).toBeVisible()
   await going.getByRole('button', { name: 'Verder spelen' }).click()
   await expect(page).toHaveURL(address)
+
+  // Spellen lists the world, with its small map, and leads back to it.
+  await page.goto('/spellen')
+  const worlds = page.getByRole('region', { name: 'Werelden' })
+  const card = worlds.getByRole('link', { name: /Vanuit Nederland .* Verder spelen/ })
+  await expect(card).toContainText(countries ?? '')
+  await expect(card.locator('svg.world-mini path.world-land').first()).toBeVisible()
+  await card.click()
+  await expect(page).toHaveURL(address)
   expect(errors).toEqual([])
 })
