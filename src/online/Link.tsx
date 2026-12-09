@@ -9,14 +9,24 @@ interface LinkProps {
   current?: boolean
   /** A second way to the same place, for a pointer only (the logo): out of the tab order and hidden from screen readers. */
   decorative?: boolean
+  /** A name that says more than the text, as "Bekijk" for a row of names. */
+  'aria-label'?: string
 }
 
 /** A link inside the app: a click goes there without loading the page again. */
-export function Link({ to, children, className, current, decorative }: LinkProps) {
+export function Link({
+  to,
+  children,
+  className,
+  current,
+  decorative,
+  'aria-label': label,
+}: LinkProps) {
   return (
     <a
       href={to}
       className={className}
+      aria-label={label}
       aria-current={current ? 'page' : undefined}
       aria-hidden={decorative ? true : undefined}
       tabIndex={decorative ? -1 : undefined}

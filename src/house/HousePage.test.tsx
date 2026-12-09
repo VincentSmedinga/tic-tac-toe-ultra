@@ -44,9 +44,10 @@ class FakeSocket {
   }
 }
 
-function setup(exists = true, played: GameSummary[] = []) {
+function setup(exists = true, played: GameSummary[] = [], worlds?: HouseDeps['worlds']) {
   const sockets: FakeSocket[] = []
   const deps: HouseDeps = {
+    ...(worlds === undefined ? {} : { worlds }),
     api: {
       createHouse: vi.fn(() => Promise.resolve('123456')),
       houseExists: vi.fn(() => Promise.resolve(exists)),
@@ -212,6 +213,53 @@ describe('HousePage', () => {
     socket.receive({ type: 'error', error: 'house-full' })
     socket.closeFromServer(4409)
     expect(screen.getByRole('alert')).toHaveTextContent('Dit huis is vol')
+  })
+})
+
+describe('the worlds of a house', () => {
+  it('asks each world how it goes, and shows it in "Spellen in het huis"', async () => {
+    const getWorld = vi.fn((id: string) =>
+      Promise.resolve({
+        ok: true as const,
+        value: {
+          id,
+          field: { width: 7, height: 7, winLength: 5 },
+          players: [
+            { id: '1', name: 'Anna', shape: 'heart' as const, country: 'NLD', lives: 3 },
+            { id: '2', name: 'Bas', shape: 'star' as const, country: 'BEL', lives: 0 },
+          ],
+          owners: {},
+          battles: [],
+          fights: [],
+          startedAt: 0,
+          endedAt: 1,
+          winner: '1',
+        },
+      }),
+    )
+    const { sockets } = setup(true, [], { getWorld })
+    await enter()
+    const socket = await connected(sockets)
+    const state: HouseState = {
+      ...house([{ id: 'a', name: 'Anna', shape: 'heart', status: 'free' }]),
+      worlds: [
+        {
+          id: 'worldworldworld1',
+          field: { width: 7, height: 7, winLength: 5 },
+          players: [
+            { name: 'Anna', shape: 'heart' as const },
+            { name: 'Bas', shape: 'star' as const },
+          ],
+        },
+      ],
+    }
+    socket.receive(state)
+    expect(await screen.findByText(/Anna heeft gewonnen/)).toBeVisible()
+    // Without a token: anybody with the link sees the world the same way.
+    expect(getWorld).toHaveBeenCalledWith('worldworldworld1', null)
+    // A new state with the same worlds asks nothing again.
+    socket.receive({ ...state })
+    expect(getWorld).toHaveBeenCalledTimes(1)
   })
 })
 

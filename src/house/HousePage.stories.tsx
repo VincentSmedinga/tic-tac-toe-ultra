@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { HouseState } from '../../shared/house-protocol.ts'
+import type { WorldView } from '../../shared/world-protocol.ts'
 import type { GameSummary } from '../../shared/protocol.ts'
 import { Lost } from '../online/RoomPage.tsx'
 import { Screen } from '../styleguide/Screen.tsx'
@@ -9,7 +10,7 @@ import { HouseEnter, HouseStopped, HouseView } from './HousePage.tsx'
  * A house (issues #95, #96, #97 and #104): who you are before you come in, and the house from the
  * inside, with who is there, the numbers after names that people share, what you can do with
  * somebody who is free, the shapes the others have, starting a game, an invitation and how the
- * others invited with you answered, the games of the house with "Kijk mee", and what somebody sees
+ * others invited with you answered, the games of the house with "Kijk mee" and its worlds, and what somebody sees
  * who was taken out. Use the toolbar's
  * Thema, Licht of donker and Taal, and a phone's viewport, to see it in every look and language.
  */
@@ -327,4 +328,72 @@ export const Games: Story = {
 export const GamesFailed: Story = {
   name: 'Spellen in het huis: niet op te halen',
   render: () => <HouseView state={withGames} send={nothing} played={null} playedFailed />,
+}
+
+const WORLD_FIELD = { width: 7, height: 7, winLength: 5 }
+
+/** How a world goes, as the world answers: going, or ended with a winner (a player id) or none. */
+function worldView(id: string, winner: string | null, ended: boolean): WorldView {
+  return {
+    id,
+    field: WORLD_FIELD,
+    players: [
+      { id: '1', name: 'Opa', shape: 'fort', country: 'NLD', lives: 3 },
+      { id: '2', name: 'Anna', shape: 'heart', country: 'BEL', lives: ended ? 0 : 2 },
+    ],
+    owners: {},
+    battles: [],
+    fights: [],
+    startedAt: Date.UTC(2026, 11, 8),
+    endedAt: ended ? Date.UTC(2026, 11, 9) : null,
+    winner,
+  }
+}
+
+/** Opa and Anna play a world, won one before, and a third one ended without a winner. */
+const withWorlds: HouseState = {
+  ...withGames,
+  worlds: [
+    {
+      id: 'worldgoingworld1',
+      field: WORLD_FIELD,
+      players: [
+        { name: 'Opa', shape: 'fort' },
+        { name: 'Anna', shape: 'heart' },
+      ],
+    },
+    {
+      id: 'worldwonworldwo1',
+      field: WORLD_FIELD,
+      players: [
+        { name: 'Opa', shape: 'fort' },
+        { name: 'Anna', shape: 'heart' },
+      ],
+    },
+    {
+      id: 'worldoverworldo1',
+      field: { width: 9, height: 9, winLength: 5 },
+      players: [
+        { name: 'Opa', shape: 'fort' },
+        { name: 'Bas', shape: 'moon' },
+      ],
+    },
+  ],
+}
+
+/** The worlds of the house under "Werelden": going, won by Opa, and over; each with "Bekijk". */
+export const Worlds: Story = {
+  name: 'Spellen in het huis: werelden',
+  render: () => (
+    <HouseView
+      state={withWorlds}
+      send={nothing}
+      played={PLAYED}
+      worlds={{
+        worldgoingworld1: worldView('worldgoingworld1', null, false),
+        worldwonworldwo1: worldView('worldwonworldwo1', '1', true),
+        worldoverworldo1: worldView('worldoverworldo1', null, true),
+      }}
+    />
+  ),
 }

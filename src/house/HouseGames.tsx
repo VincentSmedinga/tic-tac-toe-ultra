@@ -1,11 +1,14 @@
 import type { HouseState } from '../../shared/house-protocol.ts'
 import type { GameSummary } from '../../shared/protocol.ts'
+import type { WorldView } from '../../shared/world-protocol.ts'
 import { GameItem } from '../games/GamesPage.tsx'
 import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
-import { navigate, roomPath } from '../online/route.ts'
+import { Link } from '../online/Link.tsx'
+import { navigate, roomPath, worldPath } from '../online/route.ts'
 import { fieldLabel } from '../play/field.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
+import { useShapeNames } from '../shapes/names.ts'
 import { nameOf } from './names.ts'
 import '../games/Games.css'
 
@@ -15,19 +18,24 @@ interface HouseGamesProps {
   played: readonly GameSummary[] | null
   /** The played games could not be fetched. */
   failed?: boolean
+  /** How each of the house's worlds goes, by its id; missing while it is asked. */
+  worlds?: Readonly<Record<string, WorldView | 'failed'>>
 }
 
 /**
  * "Spellen in het huis": the games being played in rooms of the house, with who plays, the field and
  * "Kijk mee" for somebody who is free, and the games that were played, with who won, each a link
- * to watch it again. Nothing while the house has neither.
+ * to watch it again, and the worlds its people started together (#160), each with how it goes and a
+ * link to it. Nothing while the house has none of these.
  */
-export function HouseGames({ state, played, failed = false }: HouseGamesProps) {
+export function HouseGames({ state, played, failed = false, worlds = {} }: HouseGamesProps) {
   const t = useText()
   const { list } = useFormat()
+  const shapes = useShapeNames()
   const running = state.games ?? []
   const done = played ?? []
-  if (running.length === 0 && done.length === 0 && !failed) return null
+  const started = state.worlds ?? []
+  if (running.length === 0 && done.length === 0 && started.length === 0 && !failed) return null
   const free = state.members.find((member) => member.id === state.you)?.status === 'free'
   const member = (id: string) => state.members.find((candidate) => candidate.id === id)
 
@@ -73,6 +81,50 @@ export function HouseGames({ state, played, failed = false }: HouseGamesProps) {
                       {t('house.games.watch')}
                     </button>
                   )}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+      {started.length > 0 && (
+        <>
+          <h4 id="house-games-worlds">{t('worlds.title')}</h4>
+          <ul className="house-game-list" aria-labelledby="house-games-worlds">
+            {started.map((world) => {
+              const names = list(world.players.map(({ name }) => name))
+              const view = worlds[world.id]
+              let how: string | null = null
+              if (view !== undefined && view !== 'failed') {
+                const winner = view.players.find(({ id }) => id === view.winner)
+                if (winner !== undefined) {
+                  const name = winner.name === '' ? shapes.title(winner.shape) : winner.name
+                  how = t('house.worlds.won', { name })
+                } else {
+                  how = t(view.endedAt === null ? 'house.worlds.going' : 'worlds.over')
+                }
+              }
+              return (
+                <li key={world.id} className="house-game">
+                  <span className="game-players">
+                    {world.players.map((player) => (
+                      <span key={player.shape} className="game-player">
+                        <ShapeIcon shape={player.shape} size={28} decorative />
+                        {player.name}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="game-when">
+                    {t('house.worlds.row', { field: fieldLabel(t, world.field) })}
+                    {how !== null && ` · ${how}`}
+                  </span>
+                  <Link
+                    to={worldPath(world.id)}
+                    className="button"
+                    aria-label={t('house.worlds.viewLabel', { names })}
+                  >
+                    {t('worlds.view')}
+                  </Link>
                 </li>
               )
             })}
