@@ -25,6 +25,7 @@ describe('InfoPage', () => {
       'Grotere velden en meer spelers',
       'Samen spelen',
       'Tegen een bot',
+      'Wereld',
       'Gespeelde spellen en statistieken',
       'Volledig scherm',
       'Uiterlijk en taal',
@@ -40,6 +41,7 @@ describe('InfoPage', () => {
     expect(link('Samen spelen', 'Samen op één scherm')).toHaveAttribute('href', '/samen')
     expect(link('Samen spelen', 'Naar de start')).toHaveAttribute('href', '/')
     expect(link('Tegen een bot', 'Tegen een bot')).toHaveAttribute('href', '/bot')
+    expect(link('Wereld', 'Tegen een bot')).toHaveAttribute('href', '/bot')
     expect(link('Gespeelde spellen en statistieken', 'Gespeelde spellen')).toHaveAttribute(
       'href',
       '/spellen',
@@ -88,7 +90,7 @@ describe('InfoPage', () => {
       )
       expect(screen.getByRole('link', { name: settings })).toHaveAttribute('href', '/instellingen')
       expect(screen.getByRole('region', { name: about })).toBeVisible()
-      expect(screen.getAllByRole('region')).toHaveLength(9)
+      expect(screen.getAllByRole('region')).toHaveLength(10)
       expect(dutchLeaks(language)).toEqual([])
     },
   )
