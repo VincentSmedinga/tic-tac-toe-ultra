@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { computeOwnStats, computeStats } from '../shared/stats.ts'
 import worker from './index.ts'
 import type { Env } from './env.ts'
+import { WorldSession } from './world-session.ts'
+import type { WorldData } from './world-session.ts'
 
 /** The rooms of a fake Cloudflare: a list of codes, and what a request to a room answers. */
 const STORED = {
@@ -17,7 +19,24 @@ const STATS = computeStats([], 0)
 const OWN = computeOwnStats([])
 const askedFor: string[] = []
 
+/** A world behind a fake Durable Object: the real session, with its data in memory. */
+function fakeWorld() {
+  let data: WorldData | null = null
+  let ids = 0
+  return new WorldSession({
+    load: () => data,
+    save: (next) => {
+      data = next
+    },
+    now: () => 1_700_000_000_000,
+    hash: (token) => Promise.resolve(`hash-of-${token}`),
+    newId: () => `id${String((ids += 1)).padStart(14, '0')}`,
+    archive: () => Promise.resolve(),
+  })
+}
+
 function fakeEnv(existing: readonly string[] = []) {
+  const worlds = new Map<string, WorldSession>()
   const rooms = new Set(existing)
   const houses = new Set(existing)
   const forwarded: Request[] = []
@@ -53,6 +72,13 @@ function fakeEnv(existing: readonly string[] = []) {
         },
       }),
     },
+    WORLD: {
+      getByName: (id: string) => {
+        const world = worlds.get(id) ?? fakeWorld()
+        worlds.set(id, world)
+        return world
+      },
+    },
     ROOM: {
       getByName: (code: string) => ({
         create: (newCode: string, field: unknown, seats: number) => {
@@ -70,7 +96,7 @@ function fakeEnv(existing: readonly string[] = []) {
       }),
     },
   } as unknown as Env
-  return { env, rooms, houses, forwarded, listed, fields, seatCounts }
+  return { env, rooms, houses, worlds, forwarded, listed, fields, seatCounts }
 }
 
 const call = (path: string, init?: RequestInit, env = fakeEnv().env) =>
@@ -331,7 +357,7 @@ describe('GET /api/stats/mine', () => {
   const ask = (token: string | null = TOKEN, init: RequestInit = {}) =>
     call('/api/stats/mine', {
       ...init,
-      headers: token === null ? {} : { 'X-Player-Token': token },
+      headers: token === null ? new Headers() : new Headers({ 'X-Player-Token': token }),
     })
 
   it('counts the games of the browser whose token is in the header', async () => {
@@ -391,5 +417,150 @@ describe('a house', () => {
     const here = { ...upgrade, Origin: 'https://game.example' }
     expect((await call('/api/houses/123456/ws', { headers: here }, env)).status).toBe(200)
     expect(forwarded).toHaveLength(1)
+  })
+})
+
+describe('a world', () => {
+  const TOKEN = 'token-of-anna-0001'
+  const NEW = { field: { width: 7, height: 7, winLength: 5 }, country: 'NLD', shape: 'cross' }
+  const json = (body: unknown, token: string | null = TOKEN) => ({
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: token === null ? new Headers() : new Headers({ 'X-Player-Token': token }),
+  })
+
+  async function made() {
+    const { env, worlds } = fakeEnv()
+    const response = await call('/api/worlds', json(NEW), env)
+    expect(response.status).toBe(201)
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+    const { id } = await response.json<{ id: string }>()
+    return { env, worlds, id }
+  }
+
+  it('is made with an id of 16 URL-safe characters, and then shown to anyone who has it', async () => {
+    const { env, worlds, id } = await made()
+    expect(id).toMatch(/^[A-Za-z0-9_-]{16}$/)
+    expect([...worlds.keys()]).toEqual([id])
+    const seen = await call(`/api/worlds/${id}`, undefined, env)
+    expect(seen.status).toBe(200)
+    expect(seen.headers.get('Cache-Control')).toBeNull()
+    const world = await seen.json<{ id: string; you?: string; owners: Record<string, unknown> }>()
+    expect(world.id).toBe(id)
+    expect(world.you).toBeUndefined()
+    expect(world.owners.NLD).toEqual({ kind: 'player', id: '1' })
+    expect(JSON.stringify(world)).not.toContain(TOKEN)
+  })
+
+  it('says to the browser with a token which player it is, and then no cache may keep it', async () => {
+    const { env, id } = await made()
+    for (const token of [TOKEN, 'token-of-somebody-else']) {
+      const seen = await call(`/api/worlds/${id}`, { headers: { 'X-Player-Token': token } }, env)
+      expect(seen.headers.get('Cache-Control')).toBe('private, no-store')
+      const { you } = await seen.json<{ you?: string }>()
+      expect(you).toBe(token === TOKEN ? '1' : undefined)
+    }
+  })
+
+  it('is not made without a token, and is bad-world for a small field, a country or shape it does not know', async () => {
+    const { env, worlds } = fakeEnv()
+    expect((await call('/api/worlds', json(NEW, null), env)).status).toBe(401)
+    const bad = [
+      { ...NEW, field: { width: 5, height: 7, winLength: 5 } },
+      { ...NEW, field: { width: 4, height: 4, winLength: 3 } },
+      { ...NEW, country: 'ZZZ' },
+      { ...NEW, country: 'nld' },
+      { ...NEW, shape: 'unicorn' },
+      'no world',
+    ]
+    for (const body of bad) {
+      const response = await call('/api/worlds', json(body), env)
+      expect(response.status, JSON.stringify(body)).toBe(400)
+      expect(await response.json()).toEqual({ error: 'bad-world' })
+    }
+    expect((await call('/api/worlds', { method: 'GET' }, env)).status).toBe(405)
+    // The field, the country and the shape are checked before a world is asked; the size of the
+    // field and the map by the world itself.
+    expect(worlds.size).toBe(2)
+  })
+
+  it('is no-world for an id nothing was made under, and for something that is no id', async () => {
+    for (const path of ['/api/worlds/abcdefghijklmnop', '/api/worlds/short']) {
+      const response = await call(path)
+      expect(response.status, path).toBe(404)
+      expect(await response.json()).toEqual({ error: 'no-world' })
+    }
+  })
+
+  it('begins an attack and takes its battle in', async () => {
+    const { env, id } = await made()
+    const begun = await call(`/api/worlds/${id}/attacks`, json({ country: 'BEL' }), env)
+    expect(begun.status).toBe(201)
+    expect(begun.headers.get('Cache-Control')).toBe('private, no-store')
+    const attack = await begun.json<{ id: string; shapes: [string, string] }>()
+    expect(attack).toMatchObject({
+      country: 'BEL',
+      defender: { country: 'BEL', level: 'easy', character: 'balanced' },
+      shapes: ['cross', 'circle'],
+    })
+    const [cross, circle] = attack.shapes
+    const moves = [0, 1, 2, 3, 4].flatMap((x) => [
+      { player: cross, x, y: 0 },
+      ...(x < 4 ? [{ player: circle, x, y: 6 }] : []),
+    ])
+    const handed = await call(`/api/worlds/${id}/attacks/${attack.id}`, json({ moves }), env)
+    expect(handed.status).toBe(200)
+    expect(handed.headers.get('Cache-Control')).toBe('private, no-store')
+    const answer = await handed.json<{
+      gameId: string
+      world: { owners: Record<string, unknown> }
+    }>()
+    expect(answer.gameId).toMatch(/^[A-Za-z0-9_-]{16}$/)
+    expect(answer.world.owners.BEL).toEqual({ kind: 'player', id: '1' })
+  })
+
+  it('refuses an attack with the code of the rules, or not-player for a token not in the world', async () => {
+    const { env, id } = await made()
+    const attack = (body: unknown, token: string | null = TOKEN) =>
+      call(`/api/worlds/${id}/attacks`, json(body, token), env)
+    const own = await attack({ country: 'NLD' })
+    expect([own.status, await own.json()]).toEqual([409, { error: 'own' }])
+    const far = await attack({ country: 'ESP' })
+    expect([far.status, await far.json()]).toEqual([409, { error: 'not-neighbour' }])
+    const stranger = await attack({ country: 'BEL' }, 'token-of-somebody-else')
+    expect([stranger.status, await stranger.json()]).toEqual([403, { error: 'not-player' }])
+    expect((await attack({ country: 'BEL' }, null)).status).toBe(401)
+    expect((await attack({ land: 'BEL' })).status).toBe(400)
+    const nowhere = await call(
+      '/api/worlds/abcdefghijklmnop/attacks',
+      json({ country: 'BEL' }),
+      env,
+    )
+    expect([nowhere.status, await nowhere.json()]).toEqual([404, { error: 'no-world' }])
+  })
+
+  it('refuses a battle that is no finished game, or of an attack that is not going on', async () => {
+    const { env, id } = await made()
+    const begun = await call(`/api/worlds/${id}/attacks`, json({ country: 'BEL' }), env)
+    const attack = await begun.json<{ id: string }>()
+    const handIn = (path: string, body: unknown, token: string | null = TOKEN) =>
+      call(`/api/worlds/${id}/attacks/${path}`, json(body, token), env)
+    const unfinished = await handIn(attack.id, { moves: [{ player: 'cross', x: 0, y: 0 }] })
+    expect([unfinished.status, await unfinished.json()]).toEqual([400, { error: 'bad-game' }])
+    expect((await handIn(attack.id, { moves: 'none' })).status).toBe(400)
+    const other = await handIn('abcdefghijklmnop', { moves: [] })
+    expect([other.status, await other.json()]).toEqual([409, { error: 'no-battle' }])
+    const stranger = await handIn(attack.id, { moves: [] }, 'token-of-somebody-else')
+    expect([stranger.status, await stranger.json()]).toEqual([403, { error: 'not-player' }])
+    expect((await handIn(attack.id, { moves: [] }, null)).status).toBe(401)
+  })
+
+  it('takes only POST for attacks, and knows nothing below them', async () => {
+    const { env, id } = await made()
+    expect((await call(`/api/worlds/${id}/attacks`, undefined, env)).status).toBe(405)
+    expect((await call(`/api/worlds/${id}`, { method: 'POST' }, env)).status).toBe(405)
+    expect((await call(`/api/worlds/${id}/other`, undefined, env)).status).toBe(404)
+    const deep = `/api/worlds/${id}/attacks/abcdefghijklmnop/more`
+    expect((await call(deep, json({ moves: [] }), env)).status).toBe(404)
   })
 })

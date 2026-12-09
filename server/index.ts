@@ -8,10 +8,19 @@ import {
   tokenSchema,
 } from '../shared/protocol.ts'
 import { houseCodeSchema } from '../shared/house-protocol.ts'
+import {
+  attackIdSchema,
+  attackRequestSchema,
+  battleRequestSchema,
+  newWorldSchema,
+  worldIdSchema,
+} from '../shared/world-protocol.ts'
+import type { WorldErrorCode } from '../shared/world-protocol.ts'
 import { CLASSIC_FIELD, DEFAULT_PLAYERS } from '../shared/room.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import { ARCHIVE_NAME } from './archive.ts'
 import type { Env } from './env.ts'
+import { newGameId } from './game-id.ts'
 import { newHouseCode } from './house-code.ts'
 import { isPage, servePage } from './page.ts'
 import { newRoomCode } from './room-code.ts'
@@ -19,6 +28,7 @@ import { newRoomCode } from './room-code.ts'
 export { Archive } from './archive.ts'
 export { House } from './house.ts'
 export { Room } from './room.ts'
+export { World } from './world.ts'
 
 /** How often a new room code is tried before giving up: a clash is rare, 160,000 codes are free. */
 const CREATE_ATTEMPTS = 10
@@ -40,6 +50,13 @@ const STATS_MAX_AGE = 30
  *   GET  /api/games/:id      a finished game as it was kept, for anyone who has the id
  *   GET  /api/games          the games of the browser whose token is in the X-Player-Token header
  *                            (never in the address), newest first, ?before=<next> and ?limit=<n>
+ *   POST /api/worlds         make a world for the browser whose token is in the header, answers
+ *                            { id }; the body says the field, the country and the shape
+ *   GET  /api/worlds/:id     the world, for anyone with the id; with a token also which player
+ *                            that browser is
+ *   POST /api/worlds/:id/attacks          begin an attack on { country }, answers the attack
+ *   POST /api/worlds/:id/attacks/:attack  hand in the { moves } of its battle, answers the world
+ *                            and the game's id
  */
 export default {
   async fetch(request, env): Promise<Response> {
@@ -55,6 +72,7 @@ export default {
     if (parts[1] === 'stats' && parts[2] === 'mine' && parts.length === 3)
       return getOwnStats(request, env)
     if (parts[1] === 'houses') return houses(parts, request, env)
+    if (parts[1] === 'worlds') return worlds(parts, request, env)
     if (parts[1] !== 'rooms') return notFound()
 
     if (parts.length === 2) {
@@ -115,6 +133,95 @@ async function houses(parts: string[], request: Request, env: Env): Promise<Resp
   }
   if (parts.length === 4 && parts[3] === 'ws') return refusedSocket(request) ?? house.fetch(request)
   return notFound()
+}
+
+/** The HTTP status of each refusal of a world. */
+const WORLD_STATUS: Readonly<Record<WorldErrorCode, number>> = {
+  'no-token': 401,
+  'bad-request': 400,
+  'bad-world': 400,
+  'bad-game': 400,
+  'not-player': 403,
+  'no-world': 404,
+  'no-battle': 409,
+  'world-over': 409,
+  out: 409,
+  own: 409,
+  'not-neighbour': 409,
+  busy: 409,
+  locked: 409,
+}
+
+function worldError(error: WorldErrorCode): Response {
+  return Response.json({ error }, { status: WORLD_STATUS[error] })
+}
+
+/** What a browser in a world is told: only for that browser, so no cache may keep it. */
+function privately(body: unknown, status = 200): Response {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+/**
+ * /api/worlds: make one, look at one, begin an attack and hand its battle in. Everything but
+ * looking needs the browser's token; the world itself checks the rules (world-session.ts).
+ */
+async function worlds(parts: string[], request: Request, env: Env): Promise<Response> {
+  const header = request.headers.get('X-Player-Token')
+  const parsedToken = tokenSchema.safeParse(header)
+  const token = parsedToken.success ? parsedToken.data : null
+
+  if (parts.length === 2) {
+    if (request.method !== 'POST') return methodNotAllowed('POST')
+    if (token === null) return worldError('no-token')
+    const settings = newWorldSchema.safeParse(await jsonOf(request))
+    if (!settings.success) return worldError('bad-world')
+    for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
+      const id = newGameId()
+      const made = await env.WORLD.getByName(id).create(id, token, settings.data)
+      if (made.ok) return privately({ id }, 201)
+      if (made.error !== 'taken') return worldError(made.error)
+    }
+    return Response.json({ error: 'no-free-code' }, { status: 503 })
+  }
+
+  const id = worldIdSchema.safeParse(parts[2])
+  if (!id.success) return worldError('no-world')
+  const world = env.WORLD.getByName(id.data)
+
+  if (parts.length === 3) {
+    if (request.method !== 'GET') return methodNotAllowed('GET')
+    const seen = await world.view(token)
+    if (!seen.ok) return worldError(seen.error)
+    // With a token the answer says which player this browser is: for that browser only.
+    return header === null ? Response.json(seen.world) : privately(seen.world)
+  }
+
+  if (parts[3] !== 'attacks' || parts.length > 5) return notFound()
+  if (request.method !== 'POST') return methodNotAllowed('POST')
+  if (token === null) return worldError('no-token')
+
+  if (parts.length === 4) {
+    const asked = attackRequestSchema.safeParse(await jsonOf(request))
+    if (!asked.success) return worldError('bad-request')
+    const begun = await world.attack(token, asked.data.country)
+    return begun.ok ? privately(begun.attack, 201) : worldError(begun.error)
+  }
+
+  const attack = attackIdSchema.safeParse(parts[4])
+  if (!attack.success) return worldError('no-battle')
+  const battle = battleRequestSchema.safeParse(await jsonOf(request))
+  if (!battle.success) return worldError('bad-game')
+  const handed = await world.handIn(token, attack.data, battle.data.moves)
+  return handed.ok ? privately(handed.answer) : worldError(handed.error)
+}
+
+/** The body of a request as JSON; undefined when it is none, which no schema takes. */
+async function jsonOf(request: Request): Promise<unknown> {
+  try {
+    return JSON.parse(await request.text())
+  } catch {
+    return undefined
+  }
 }
 
 async function getGame(parts: string[], request: Request, env: Env): Promise<Response> {
