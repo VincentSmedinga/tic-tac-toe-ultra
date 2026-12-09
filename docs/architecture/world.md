@@ -92,3 +92,33 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - The + and − buttons animate the transform for about 200 ms with the Web Animations API, and jump when `useMotion` isn't `full`. There is no inertia.
 - The screen opens before anything is drawn on `opening` (your countries and what you can attack, with a margin), so the whole map is never seen first; "Naar jouw landen" goes back to it.
 - Tests: `mapView.test.ts`, `useMapView.test.tsx`, `WorldScreen.test.tsx` (Dutch, English and Frisian) and the stories "Wereld" in the style guide.
+
+## Playing a world
+
+- The address of a world is `/wereld/<id>` (`parseRoute`, `PAGE_PATHS` and `run_worker_first`, checked by `scripts/page-config.test.ts`); an id that is no id of a world is the start screen, and one the server doesn't know says "Deze wereld bestaat niet.".
+- `WorldPage` (`src/world/WorldPage.tsx`) asks the server through `WorldApi` (`api.ts`), the HTTP side of `/api/worlds` with the token in the `X-Player-Token` header; every failure is a code (`WorldFailure`: the world's own, or `network`) and the screens have the words.
+- It holds what the server answered (`WorldView`, turned into the rules' `World` by `worldOf` of `model.ts`) and a stage: the map (`WorldScreen`), the attack being asked for, a battle, or a refusal said in words with a way back to the map.
+- A battle is not an address: leaving it (✕, back, closing the app) hands nothing in and changes nothing in the world.
+- `canGoBack` of `route.ts` is true once the page has been moved around in with `navigate`; ✕ of the map then goes back, and otherwise to Spellen.
+- Somebody who is no player of the world (no `you`) sees the map and the cards without "Val … aan", since the rules answer `out` for them; `setLastWorld` is only called for a player.
+- The browser remembers the world played last (`getLastWorld` in `identity.ts`) and whether "Tegen een bot" is for one game or a world (`getBotMode`).
+
+### A battle
+
+- `Battle` (`Battle.tsx`) is the game screen of `/bot` (`LocalPlay`) with the country as the only bot: `LocalPlay` takes `battle` options (a title, your lives next to "Jij", "Stop de aanval", `onEnd` and what stands below a finished game) and never shows a rematch or "Andere keuzes" then.
+- The server decides who plays with which shape and who begins (`attack.shapes`, the attacker first); the bot is called by its country with its level and character ("Frankrijk · Moeilijk · Wildebras"), and thinks in the Web Worker with the pause of `/bot`.
+- When the game is over `onEnd` hands the moves in once; the screen says it is saving, and nothing is said to be won or lost before the world has answered (`BattleEnd`).
+- A lost connection keeps the moves in the page and says so with "Probeer opnieuw"; any other refusal is said in words with a way back to the map.
+- What the world answered sets the result: won (the country, how many you have now, which you border now, easiest first), lost (the lives left; no country), a draw ("Nog een keer" asks for a new attack on the same country), or the end of the world.
+- A result is a polite status whose heading takes the focus; in play mode it takes the place of the buttons under the field.
+- "Kijk terug" is the replay of `/bot`.
+- The end of a world (`WorldEnd`) is won (all countries and the days it took) or over (the bot country that won the last battle takes all your countries), with "Nieuwe wereld" (the Wereld choice of "Tegen een bot"), "Naar Spellen", "Kijk terug" after a battle and "Bekijk de kaart".
+- A world that has ended opens on `WorldEnd`; its map has no attack to offer.
+- Tests: `WorldPage.test.tsx` plays whole battles against the real `WorldSession` (`testApi.ts`: the server's rules with storage in a variable) in Dutch, English and Frisian, `WorldSetup.test.tsx` the choice of a world, and `e2e/world.spec.ts` a world in a browser against the real Durable Object.
+
+### Starting a world
+
+- "Tegen een bot" has a choice at the top between "Eén spel" and "Wereld" (`ComputerGame.tsx`), remembered on the device.
+- With Wereld, `WorldSetup` shows "Je wereld" when the world played last is going and is this browser's, and "Nieuwe wereld": your country (chosen on the map of `WorldScreen` in `choose` mode), the field, your shape and "Zo werkt het".
+- The field picker takes an `allowed` test (`isWorldField`): only fields of more than 36 cells are offered, a field of your own included; 7 × 7 with five in a row is the first.
+- "Start de wereld" makes the world (`POST /api/worlds`), remembers it and goes to its address; without a country it puts the focus on "Kies op de kaart".

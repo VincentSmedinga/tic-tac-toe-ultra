@@ -687,6 +687,37 @@ Issue #155, part of #151. How it works is in [architecture/world.md](architectur
   Why: the short labels are a choice, and a Frisian speaker can only read what is written down.
   Alternative: the names of the browser's `Intl.DisplayNames`.
 
+## Playing a world
+
+Issue #156, part of #151. How it works is in [architecture/world.md](architecture/world.md), Playing a world.
+
+- **A battle is a state of the page `/wereld/<id>`, not an address of its own** (2026-12-09, #156).
+  Back, ✕ and closing the app leave the world as it was: nothing is handed in until the game is over, and an attack that was never handed in changes nothing (#153).
+  Why: a battle has nothing to come back to, since its game lives only in the page; an address would offer a game that cannot be continued.
+  Alternative: `/wereld/<id>/aanval/<country>`, with the moves kept on the server as they are played.
+- **The moves of a finished game are kept in the page until the world has answered** (2026-12-09, #156).
+  A lost connection says the game couldn't be saved and offers "Probeer opnieuw"; nothing is shown as won or lost before the answer.
+  Closing the page meanwhile loses them, which changes nothing in the world.
+  Why: the server is authoritative, so only its answer says who won; a game needs no storage in the browser for the rare case that the connection fails and the page is closed.
+  Alternative: keeping the moves in localStorage and handing them in at the next visit.
+- **A draw offers "Nog een keer", a new attack on the same country** (2026-12-09, #156).
+  Why: a draw changes nothing, and the attacker makes the first move again; asking the world again keeps one attack going per attacker.
+  Alternative: playing the same game again without asking the world.
+- **A world that has ended opens on how it ended, with "Bekijk de kaart"** (2026-12-09, #156).
+  Why: the end is what the world's address has to say; the map is for looking at, with no attack possible.
+  Alternative: opening the map with a banner.
+- **"Je wereld" offers only the world this browser played last, and only while it goes** (2026-12-09, #156).
+  A world that is over, somebody else's, or gone is not offered and a gone one is forgotten; Spellen lists all of them (#157).
+  Why: one card keeps "Tegen een bot" short; what is not offered is still at its address.
+  Alternative: a card for every world that is going.
+- **The field of a world offers only fields of more than 36 cells, also for a field of your own** (2026-12-09, #156).
+  A width or height that would make a smaller one can't be picked.
+  Why: the server refuses a smaller field (`bad-world`), so the screen never offers it.
+  Alternative: refusing it only when the world is started.
+- **After a won battle the result lists every country you border now, easiest first** (2026-12-09, #156).
+  Why: that is what to attack next; a long list is still short beside the map.
+  Alternative: the three easiest, with "en N andere".
+
 ## Milestones
 
 - **0 · Foundation:** project, CI, deploy.
