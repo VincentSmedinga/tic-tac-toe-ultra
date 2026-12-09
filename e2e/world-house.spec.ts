@@ -76,12 +76,15 @@ test('one invites another to a world from a house, they choose countries, start 
   const world = anna.getByRole('dialog', { name: 'Wereld met 2' })
   await expect(world.getByText('Bo is er.')).toBeVisible()
 
-  // Closing the world goes back to the house, where nobody is playing any more.
+  // Closing the world goes back to the house, where nobody is playing any more (Bo has the house
+  // closed, and so isn't in the list).
   await world.getByRole('button', { name: 'Sluiten' }).click()
   await expect(anna).toHaveURL(new RegExp(`/huis/${code}$`))
+  // The house asks who you are again, with the name filled in.
+  await expect(anna.getByLabel('Je naam')).toHaveValue('Anna')
+  await comeIn(anna, 'Anna')
   await expect(anna.getByRole('region', { name: 'Wie er is' }).getByRole('listitem')).toHaveText([
     'Anna – jij – vrij',
-    'Bo – vrij',
   ])
   expect(errors).toEqual([])
 })
