@@ -52,6 +52,7 @@ export const fy: Dictionary = {
   'info.about.body': 'Makke troch en foar de famylje.',
   'info.about.version': 'Ferzje {version}',
   'info.about.fonts': 'Lettertypen: Patrick Hand en Fredoka, ûnder de SIL Open Font License.',
+  'info.about.map': 'De kaart is makke mei Natural Earth.',
   'info.about.code': 'De koade op GitHub',
   'install.button': 'Ynstallearje de app',
   'install.ios': 'Tik op Diel en kies Set op it startskerm.',

@@ -40,6 +40,10 @@ updates:
       # typescript-eslint supports TypeScript up to 6.0; move to 7 once it supports it.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
+      # The world's map is checked with these versions: another can draw it differently. Update them
+      # by hand and run `pnpm world-map` (docs/architecture/world.md, The build).
+      - dependency-name: mapshaper
+      - dependency-name: d3-delaunay
 
   - package-ecosystem: github-actions
     directory: /

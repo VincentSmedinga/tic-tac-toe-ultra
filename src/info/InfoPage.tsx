@@ -94,6 +94,7 @@ export function InfoPage() {
         <p>{t('info.about.body')}</p>
         <p className="info-small">{t('info.about.version', { version: APP_VERSION })}</p>
         <p className="info-small">{t('info.about.fonts')}</p>
+        <p className="info-small">{t('info.about.map')}</p>
         <p className="info-small">
           <a href={CODE_URL} target="_blank" rel="noreferrer">
             {t('info.about.code')}

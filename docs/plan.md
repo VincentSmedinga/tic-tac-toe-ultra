@@ -588,6 +588,63 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
   This is the one way to sit down in a room whose game has started (see the seats under Decisions).
 - **Not now:** a chat and sending emoji; a ban, a "leave the house" button, and removing somebody who isn't free.
 
+## World
+
+Issue #151, milestone `7 · Wereld`. An idea from the family: you choose your country on a map of Europe and the Mediterranean and conquer the countries that border yours one game at a time, each country played by a bot, with three lives; alone, or together in a room or a house. Decided with Vincent on 2026-12-08, from the design and the research; built in #152 to #160. The data and the rules of the graph are in [world.md](architecture/world.md).
+
+- **The world is Europe plus Morocco, Algeria, Tunisia, Libya and Egypt: 47 countries on real borders** (2026-12-08).
+  The map is Natural Earth 1:10m, its Dutch point-of-view file, of a pinned release, downloaded and built by `scripts/world-map.ts` (#152).
+  Kosovo is a country of its own, and Northern Cyprus (with the UN buffer zone and the British bases) part of Cyprus, Western Sahara part of Morocco, and Crimea part of Ukraine, as the Dutch view has them.
+  Gibraltar belongs to Spain; Vatican City and San Marino to Italy, Monaco to France, Liechtenstein to Switzerland, Andorra to Spain, Jersey, Guernsey and Man to the United Kingdom, Åland to Finland and the Faroes to Denmark. Luxembourg and Malta stay countries.
+  Russia goes to 60° E, and the Caucasus, the Azores, Greenland, the Middle East and the rest of Russia are land outside the world: drawn, but nobody's.
+  Why: Natural Earth is public domain, covers North Africa and has a Dutch view, so the disputed borders are the ones the Dutch government draws; the micro-states are too small to tap or to play as a country; all of Russia makes the map three times as wide, mostly Siberia; Gibraltar to the UK gives a land border Spain–UK of a few kilometres that nobody can see.
+  Alternatives: all countries of the world, as hexagons or on a real map; about forty regions; Eurostat GISCO, OpenStreetMap or geoBoundaries (licences with conditions, or only Europe); Kosovo part of Serbia; Northern Cyprus outside the world or part of Turkey; Western Sahara outside the world or a 48th country; Crimea to Russia (Natural Earth's default view); Gibraltar to the UK; all of Russia; the Caucasus in (50 countries, 8 more borders); the Azores in (a map 8 % wider).
+- **Each country takes the sea nearest to its coast, computed at build time** (2026-12-08).
+  Two countries are neighbours when their land plus sea share an edge (a point doesn't count), over land when their land does and otherwise over sea; the land outside the world claims sea too but is nobody's neighbour.
+  That gives 129 borders, every country at least two neighbours, and one connected graph.
+  Why: every country, islands too, has neighbours without anything drawn by hand, a border can lie over water, and the map is one mosaic without gaps.
+  Alternatives: sea links drawn by hand; sea zones to conquer.
+- **The map is projected at build time and shipped as TopoJSON, simplified to 2 km, without islands under 5 km²** (2026-12-08).
+  Lambert azimuthal equal-area centred on 10° E 52° N, so areas on the map are true and the app needs no geo library.
+  The neighbours and the areas come from the full-detail data, since simplifying removes small pieces of land and can remove a border.
+  The map is about 215 kB, 53 kB with brotli, loaded only by the world screen, never in the main script.
+  Why: 2 km holds up to about eight times zoom; the app is now 160 kB with brotli, and 1 km would add 33 kB more.
+  Alternatives: 0.5 or 1 km with every island (87 to 122 kB with brotli); 3 to 10 km (15 to 38 kB, angular when zoomed in); SVG path strings (more than twice the size).
+- **A country's level follows its land area** (2026-12-08): under 55,000 km² Makkelijk (`easy`), up to 250,000 km² Gemiddeld (`medium`), above that Moeilijk (`hard`), 16 / 16 / 15 countries.
+  **A fixed table, filled in by the family, gives each country its character** (#153).
+  Why: the map shows area, so the size a child sees is the level; by population the Netherlands and Belgium would be Moeilijk and Norway Gemiddeld.
+  Alternatives: by population; a table for both; new levels and characters dealt for every world.
+- **The field is chosen per world and is never small** (2026-12-08): only fields of more than 36 cells, 7 × 7 with five in a row by default.
+  Why: the bot is perfect on smaller fields, so a country could never be won.
+  Alternatives: a bigger field for a bigger country; always 3 × 3.
+- **Three lives** (2026-12-08). A lost battle costs the attacker a life, never a country; a draw changes nothing. A world is won when every country is yours, and over when your lives are gone. Whoever takes your last life, a player or a bot country, gets all your countries.
+  Alternatives: lives that come back; a world that never ends; your countries going back to their own bots.
+- **The map is the screen** (2026-12-08): a full-screen layer with the map, a bar, zoom buttons and a card, and "Lijst" for the keyboard, screen readers and countries too small to tap.
+  Chosen over the Designer's recommendation; it costs the most: zoom and pan, a fixed layer, and Lijst for the keyboard.
+  Alternatives: the map with a list of neighbours under it (the Designer's recommendation); a list per front with the map only as a picture.
+- **Pan and zoom are our own code, without a library** (2026-12-08), about 200 lines.
+  Why: none does the step this map needs: moving the zoom into the SVG `viewBox` when a gesture ends, so it is sharp again on iOS, which scales a transformed SVG as a picture.
+  Alternative: `@panzoom/panzoom` (3.3 kB), with that step written anyway.
+- **One Durable Object class `World` for a solo world and a shared one** (2026-12-08).
+  Battles against a bot country are played in the browser, as on `/bot`, and the world checks the finished game with the engine and keeps it in the archive with a `world_id`.
+  `worlds` and `world_players` tables in the archive, and `GET /api/worlds`, give "Werelden" in Spellen.
+  Why: one place for both, replays and statistics as for any game, and no bot's CPU on the server for every request on the Free plan.
+  Alternatives: bots on the server; worlds inside the archive; a solo world only in the browser (no replay, and Safari clears its storage after seven days).
+- **Any number of worlds per browser, and two to eight players in a shared world** (2026-12-08). "Tegen een bot" shows the world played last, Spellen all of them.
+  Alternatives: one solo world at a time; up to twelve players.
+- **Battles are kept, can be watched again and count in Statistieken** like any game with bots, but are shown in their world, not in the list of games (2026-12-08).
+  Alternatives: kept but not counted; not kept.
+- **Between two players only the attacker risks a life** (2026-12-08): the defender who loses gives up only the country. Whoever is away from a running battle for a minute loses it.
+  Alternatives: the loser always loses a life; a battle someone leaves is called off.
+- **Together, everybody plays when they like** (2026-12-08). You can attack another player only while they are there; the countries of a player who is away are locked. A challenge not answered within a minute is defended by a bot at the country's level.
+  Alternatives: taking turns; playing together against the world; waiting for ever.
+- **Many draws are a known risk, and the family tries it first** (2026-12-08).
+  Measured bot against bot on 7 × 7 with five in a row: Gemiddeld against Gemiddeld 36 draws in 40, Moeilijk against Gemiddeld 29, Moeilijk against Moeilijk 40.
+  A level or the default field is data and can change after the family has played a world.
+  Alternatives: measuring bigger fields first; countries playing a level below their label.
+- **Assumed, until Vincent says otherwise** (2026-12-08): ✕ goes back to where you came from, or to Spellen when there is nothing to go back to; the attacker always makes the first move of a battle (it helps against draws); a battle against a bot that is never finished changes nothing; addresses stay Dutch, `/wereld/<id>`.
+- **Not now:** countries outside the 47, maps of other continents or regions within a country; bots that play on the server in a world, or checking a bot's moves for more than being legal; closing a world nobody plays any more (a world is never deleted, like a game); a separate line for worlds on the page Statistieken.
+
 ## The rules of a world
 
 Issue #153, part of #151. How they work is in [architecture/world.md](architecture/world.md), Rules.
@@ -619,6 +676,7 @@ Issue #153, part of #151. How they work is in [architecture/world.md](architectu
 - **4 · History:** finished games are saved and can be watched again move by move, from a list of played games or a link. The engine already keeps the moves (milestone 1), so this builds on that.
 - **5 · Polish:** the game in more languages (see Languages), animations, and the rest of what makes it nicer to play.
 - **6 · Huis:** a house where the family meets: who is there, inviting players to a game, the games of the house and watching as a guest (see House).
+- **7 · Wereld:** world mode: choose a country on the map of Europe and conquer its neighbours one game at a time, alone or together (see World).
 
 ## Open questions
 

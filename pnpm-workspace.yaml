@@ -1,5 +1,7 @@
 # Dependencies whose install scripts may run; pnpm blocks all others.
 # esbuild and workerd (Cloudflare's runtime, used by Wrangler) fetch a platform binary.
+# msgpackr-extract (through mapshaper, for scripts/world-map.ts) only speeds msgpackr up, which works without it.
 allowBuilds:
   esbuild: true
   workerd: true
+  msgpackr-extract: false

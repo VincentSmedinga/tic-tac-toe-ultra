@@ -59,12 +59,13 @@ describe('InfoPage', () => {
     expect(window.location.pathname).toBe('/bot')
   })
 
-  it('has what the settings page had as Over: the family, the version, the fonts and the code', () => {
+  it('has what the settings page had as Over: the family, the version, the fonts and the code, and the map', () => {
     render(<InfoPage />)
     const about = section('Over')
     expect(about.getByText('Gemaakt door en voor de familie.')).toBeVisible()
     expect(about.getByText('Versie dev')).toBeVisible()
     expect(about.getByText(/Patrick Hand en Fredoka/)).toBeVisible()
+    expect(about.getByText('De kaart is gemaakt met Natural Earth.')).toBeVisible()
     expect(about.getByRole('link', { name: 'De code op GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/VincentSmedinga/tic-tac-toe-ultra',

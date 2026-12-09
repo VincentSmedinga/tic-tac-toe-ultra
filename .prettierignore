@@ -3,3 +3,6 @@ pnpm-lock.yaml
 
 # Source material, kept as it is
 docs/reference/
+
+# Made by scripts/world-map.ts, one line of 215 kB
+shared/world/map.topo.json

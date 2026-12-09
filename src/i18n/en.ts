@@ -52,6 +52,7 @@ export const en: Dictionary = {
   'info.about.body': 'Made by and for the family.',
   'info.about.version': 'Version {version}',
   'info.about.fonts': 'Fonts: Patrick Hand and Fredoka, under the SIL Open Font License.',
+  'info.about.map': 'The map is made with Natural Earth.',
   'info.about.code': 'The code on GitHub',
   'install.button': 'Install the app',
   'install.ios': 'Tap Share and choose Add to Home Screen.',

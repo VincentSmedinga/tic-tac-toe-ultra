@@ -12,7 +12,7 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - `StartScreen.tsx` is about one thing: "Nieuwe kamer", a room made with what the last one was made with (`getRoomChoice` in `identity.ts`, a classic room for two the first time). A line "2 spelers · 3 × 3, drie op een rij · Aanpassen" opens the number of players and the field picker. Joining with a code is one row, "Samen op één scherm" and "Tegen een bot" buttons, a line says whose name is used and links to the settings, and the last line links to Info.
 - "Aantal spelers" on the start screen and on `/samen` is `PlayerCount.tsx`: from two up to what the field takes (`maxPlayers`), with "Op dit veld kunnen hooguit {count} spelers." under it when that is fewer than twelve.
 - A field that takes fewer players than are chosen makes the number its most (`Game.test.tsx`, `StartScreen.test.tsx`).
-- `src/info/InfoPage.tsx` (`/info`) explains the game: a section per subject with links to where it is done, and Over (the version, the fonts, the code).
+- `src/info/InfoPage.tsx` (`/info`) explains the game: a section per subject with links to where it is done, and Over (the version, the fonts, the credit for the map, the code).
 - Info is reached from the start screen and the settings page, not from the menu, and belongs to the settings place (`place.ts`).
 - Every sentence on Info says what the game does: a change to the rules, the fields, the computer, the house, what is kept, full screen or the looks changes its text in `src/i18n/` too.
 - `RoomPage.tsx` is the lobby (code, who is there, free seats, the start button of the first seat, the shape picker) until `isStarted` in `started.ts` says every seat has a shape.
