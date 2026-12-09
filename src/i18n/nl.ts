@@ -329,6 +329,11 @@ export const nl = {
   'house.invited.no': 'Nee, dank je',
   'house.waiting':
     'Wachten tot iedereen heeft geantwoord. Na een minuut begint het spel met wie ja zei.',
+  'house.invited.titleWorld': '{name} nodigt je uit voor een wereld',
+  'house.invited.bodyWorld':
+    'Voor een wereld op {field}. Je kiest straks je land. Je hebt een minuut om te antwoorden.',
+  'house.waitingWorld':
+    'Wachten tot iedereen heeft geantwoord. Na een minuut begint de wereld met wie ja zei.',
   'house.playing.title': 'Je speelt een spel',
   'house.playing.link': 'Naar je spel',
   'house.games.title': 'Spellen in het huis',

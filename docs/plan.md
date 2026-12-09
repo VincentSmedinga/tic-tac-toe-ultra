@@ -589,6 +589,7 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
   _Later (2026-12-09, #97):_ up to what the field takes (`maxPlayers`), not twelve on every field; see the guest's seat below. The rest stays.
 - **A room takes as many guests as want to watch, up to the size of a house** (2026-12-09, #97).
   The cap is the 36 of a house (`HOUSE_LIMIT`), so a full house fits in one room.
+  The lobby of a world made from a house (#160) has no guests and isn't among the house's games: there is no game in it to watch.
   Why: watching costs a room nothing but a socket.
   Alternative: a fixed small number of guests.
 - **Only the people of the house watch its games** (2026-12-09, #97).
@@ -742,6 +743,20 @@ How it works is in [architecture/server.md](architecture/server.md), A room for 
 - **What a bot did for you while you looked at the map is said on the map, not on a screen of its own** (2026-12-09, #159).
   Why: you played nothing, so there is no battle screen to end; a line that stays until your next attack is enough.
   Alternative: a result screen that takes the map away.
+
+### From a house (#160)
+
+How it works is in [architecture/house.md](architecture/house.md), Inviting to a world.
+
+- **A house's invitation to a world makes a room that is the world's lobby, and the world is made by that room as in #159** (2026-12-09, #160).
+  Why: the house already makes a room with every seat taken, and the lobby of #159 already holds the countries, the start and the making of the world; a world of its own for the house would copy it.
+  Alternatives: the house making the world itself (it has the tokens, but no country for each person); a room of one game that turns into a world.
+- **Once the room has made the world, its people are free again in the house** (2026-12-09, #160).
+  Why: a world goes on for days, and keeping them `playing` for a day after the lobby (a round's rule) would keep them from inviting while the world's own battles run elsewhere.
+  Alternative: `playing` until the world is over, which the house can't know.
+- **A world invitation takes at most eight people, the one who invites counted, and a field of more than 36 cells** (2026-12-09, #160).
+  Why: the rules of a world (`WORLD_PLAYERS`, `isWorldField`); the message is refused otherwise, as for a field's most.
+  Alternative: leaving it to the room, which would refuse only after the invitation had run.
 
 ## The world screen
 

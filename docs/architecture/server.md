@@ -29,7 +29,9 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - `GET /api/houses/:code/games`: the played games of a house, as `GameSummary`s (`houseGamesSchema`), newest first, at most 20 (`HOUSE_GAMES`), `no-store`; 404 for a house that doesn't exist (`index.test.ts`).
 - A house makes a room itself, through the room's `createForHouse` (no route): every seat taken, with its name and shape, so the game is on at once and `join` from anybody else makes them a guest, see Guests below.
 - A room made by a house keeps its code (`house` in `RoomState`, sent in the state) and tells it about its rounds through `Host.report`; a room without a house or a world tells nothing (`room-session.test.ts`).
-- `RoomReport` is `over` with the winner and the game's id, `started` with the players of a rematch, `guests` with who watches, `seated` with a guest who got a seat, and `kept` when the archive has a round.
+- `RoomReport` is `over` with the winner and the game's id, `started` with the players of a rematch, `guests` with who watches, `seated` with a guest who got a seat, `kept` when the archive has a round, and `world` with the id of the world a lobby made.
+- A house makes the lobby of a world with `createForHouse(…, world)`, for people it invited to a world; the room tells the house the world's id when it has made it (`RoomReport` `world`), see [house.md](house.md).
+- A lobby of a world has no guests: `join` from anybody without a seat answers `room-full`.
 - A world makes a room the same way, through `createForWorld`, for a battle between two of its players, see Worlds, Together.
 - `GET /api/games/:id`: a `StoredGame` for anyone who has the id.
 - `GET /api/games`: the games of one browser, as `GameSummary`s, newest first, a page at a time.

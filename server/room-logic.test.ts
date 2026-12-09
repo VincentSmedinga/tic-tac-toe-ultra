@@ -13,6 +13,7 @@ import {
   join,
   leave,
   presentCount,
+  newHouseLobbyRoom,
   newHouseRoom,
   newLobbyRoom,
   newRoom,
@@ -1245,6 +1246,19 @@ describe('somebody new to a room of a house', () => {
     expect(newToHouseRoom(room, 'cor')).toBe(true)
     const watched = join(room, 'cor', 'Cor', 'moon')
     expect(watched.ok && newToHouseRoom(watched.room, 'cor')).toBe(false)
+  })
+
+  it('is nobody in the lobby of a world, which has no game to watch and lets nobody new in', () => {
+    const lobby = newHouseLobbyRoom(
+      { width: 9, height: 9, winLength: 5 },
+      [
+        { token: 'anna', name: 'Anna', shape: 'cross' },
+        { token: 'bas', name: 'Bas', shape: 'circle' },
+      ],
+      '123456',
+    )
+    expect(newToHouseRoom(lobby, 'cor')).toBe(false)
+    expect(join(lobby, 'cor', 'Cor', 'moon')).toEqual({ ok: false, error: 'room-full' })
   })
 
   it('is nobody in a room without a house, which asks nobody', () => {

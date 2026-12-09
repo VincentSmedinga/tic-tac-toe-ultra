@@ -337,6 +337,11 @@ export const ro: Dictionary = {
   'house.invited.no': 'Nu, mulțumesc',
   'house.waiting':
     'Se așteaptă răspunsul tuturor. După un minut jocul începe cu cei care au spus da.',
+  'house.invited.titleWorld': '{name} te invită într-o lume',
+  'house.invited.bodyWorld':
+    'Într-o lume pe {field}. Îți alegi apoi țara. Ai un minut să răspunzi.',
+  'house.waitingWorld':
+    'Se așteaptă răspunsul tuturor. După un minut lumea începe cu cei care au spus da.',
   'house.playing.title': 'Joci un joc',
   'house.playing.link': 'Mergi la jocul tău',
   'house.games.title': 'Jocuri în casă',

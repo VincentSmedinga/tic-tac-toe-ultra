@@ -58,6 +58,8 @@ export type RoomReport =
   | { kind: 'guests'; guests: ReportedPerson[] }
   | { kind: 'seated'; person: ReportedPerson }
   | { kind: 'kept'; gameId: string }
+  /** The lobby of a world made by a house has made the world, with this id: its people are free again. */
+  | { kind: 'world'; world: string }
 
 /** What a room needs from Cloudflare, so that the session below can be tested without it. */
 export interface Host {
@@ -255,6 +257,7 @@ export class RoomSession {
       return
     }
     this.commit(worldMade(after, world), after)
+    if (after.house !== undefined) this.host.report({ kind: 'world', world })
   }
 
   /**

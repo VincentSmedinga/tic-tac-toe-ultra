@@ -3,10 +3,12 @@ import type { Ref, SyntheticEvent } from 'react'
 import type { HouseClientMessage, HouseState } from '../../shared/house-protocol.ts'
 import { CLASSIC_FIELD, maxPlayers } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
+import { DEFAULT_WORLD_FIELD, WORLD_PLAYERS, isWorldField } from '../../shared/world/rules.ts'
 import { useText } from '../i18n/store.ts'
 import { getRoomChoice } from '../online/identity.ts'
 import { Link } from '../online/Link.tsx'
 import { roomPath } from '../online/route.ts'
+import { Choices } from '../play/Choices.tsx'
 import { FieldPicker } from '../play/FieldPicker.tsx'
 import { fieldLabel } from '../play/field.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
@@ -36,7 +38,9 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
   const t = useText()
   const [chosen, setChosen] = useState<readonly string[]>([])
   const [field, setField] = useState<FieldSettings>(() => getRoomChoice()?.field ?? CLASSIC_FIELD)
-  // Why "Nodig uit" sent nothing: nobody is ticked, or more than the field takes.
+  // One game, or a world the invited play together: a world is never played on a small field.
+  const [world, setWorld] = useState(false)
+  // Why "Nodig uit" sent nothing: nobody is ticked, or more than the field (or a world) takes.
   const [problem, setProblem] = useState<'missing' | 'too-many' | null>(null)
 
   const free = state.members.filter(
@@ -45,7 +49,7 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
   // Somebody who was chosen and isn't free any more is left out.
   const people = chosen.filter((id) => free.some((member) => member.id === id))
   // The one who invites plays too. People ticked before a smaller field was chosen stay ticked.
-  const most = maxPlayers(field)
+  const most = world ? Math.min(maxPlayers(field), WORLD_PLAYERS.max) : maxPlayers(field)
   const full = people.length >= most - 1
   const form = useRef<HTMLFormElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
@@ -72,7 +76,7 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
       setProblem(people.length === 0 ? 'missing' : 'too-many')
       return
     }
-    send({ type: 'invite', people, field })
+    send({ type: 'invite', people, field, ...(world ? { world: true as const } : {}) })
     setChosen([])
   }
 
@@ -114,18 +118,38 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
               )
             })}
           </fieldset>
+          <Choices
+            legend={t('world.mode.legend')}
+            value={world ? 'world' : 'single'}
+            choices={[
+              { id: 'single', name: t('world.mode.single') },
+              { id: 'world', name: t('world.mode.world') },
+            ]}
+            onChange={(mode) => {
+              setProblem(null)
+              setWorld(mode === 'world')
+              // A world is played on 7 × 7 with five in a row when the field was a small one.
+              if (mode === 'world' && !isWorldField(field)) setField(DEFAULT_WORLD_FIELD)
+            }}
+          />
           <FieldPicker
             value={field}
             onChange={(next) => {
               setProblem(null)
               setField(next)
             }}
+            {...(world ? { allowed: isWorldField } : {})}
           />
           {problem !== null && (
             <p className="message" role="alert">
               {problem === 'missing'
                 ? t('house.invite.pickSomeone')
-                : t('play.fieldMaxPlayers', { count: most })}
+                : t(
+                    world && maxPlayers(field) > WORLD_PLAYERS.max
+                      ? 'play.worldMaxPlayers'
+                      : 'play.fieldMaxPlayers',
+                    { count: most },
+                  )}
             </p>
           )}
           <button type="submit" className="button button-primary">
@@ -151,7 +175,7 @@ export function InvitationCard({ state, send }: InviteProps) {
   if (mine?.answer !== 'open') {
     return (
       <p className="house-waiting" role="status">
-        {t('house.waiting')}
+        {t(invitation.world === true ? 'house.waitingWorld' : 'house.waiting')}
       </p>
     )
   }
@@ -159,9 +183,15 @@ export function InvitationCard({ state, send }: InviteProps) {
   return (
     <section className="choice choice-primary house-invited" aria-labelledby="house-invited-title">
       <h3 id="house-invited-title">
-        {t('house.invited.title', { name: from ? nameOf(t, from) : t('player.someone') })}
+        {t(invitation.world === true ? 'house.invited.titleWorld' : 'house.invited.title', {
+          name: from ? nameOf(t, from) : t('player.someone'),
+        })}
       </h3>
-      <p>{t('house.invited.body', { field: fieldLabel(t, invitation.field) })}</p>
+      <p>
+        {t(invitation.world === true ? 'house.invited.bodyWorld' : 'house.invited.body', {
+          field: fieldLabel(t, invitation.field),
+        })}
+      </p>
       <div className="actions">
         <button
           type="button"

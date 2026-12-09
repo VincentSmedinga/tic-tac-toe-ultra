@@ -201,6 +201,19 @@ export function newHouseRoom(
   }
 }
 
+/**
+ * A room made by a house for the people who said yes to an invitation to a world: every seat is
+ * taken and has its shape, and the room is the world's lobby, where everybody chooses a country
+ * and the first seat starts the world.
+ */
+export function newHouseLobbyRoom(
+  field: FieldSettings,
+  seats: readonly HouseSeat[],
+  house: string,
+): RoomState {
+  return { ...newHouseRoom(field, seats, house), lobby: { countries: {} } }
+}
+
 /** How long a player of a world's battle may be away from its room before losing it. */
 export const AWAY_MS = 60 * 1000
 
@@ -388,8 +401,9 @@ export function join(
     )
     return ok({ ...room, seats })
   }
-  // Somebody without a seat in a room of a house comes in as a guest, to watch.
-  if (room.house !== undefined) return watch(room, token, name, shape)
+  // Somebody without a seat in a room of a house comes in as a guest, to watch; the lobby of a
+  // world has no game to watch.
+  if (room.house !== undefined && room.lobby === undefined) return watch(room, token, name, shape)
   if (room.started === true || isStarting(room)) return fail('game-started')
   const free = freeSeats(room)[0]
   if (free === undefined) return fail('room-full')
@@ -443,6 +457,7 @@ export function guestOf(room: RoomState, token: string): Guest | undefined {
 export function newToHouseRoom(room: RoomState, token: string): boolean {
   return (
     room.house !== undefined &&
+    room.lobby === undefined &&
     peopleOf(room).every((seat) => seat.token !== token) &&
     guestOf(room, token) === undefined
   )

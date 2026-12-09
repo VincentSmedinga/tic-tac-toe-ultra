@@ -12,6 +12,7 @@ import { EXPIRES_AFTER_MS, mayGo } from './room-expiry.ts'
 import {
   awayUntil,
   invitationUntil,
+  newHouseLobbyRoom,
   newHouseRoom,
   newLobbyRoom,
   newRoom,
@@ -89,17 +90,22 @@ export class Room extends DurableObject<Env> {
 
   /**
    * Makes the room with this code for a house (`house` is its code), with every seat taken by the
-   * people who said yes to an invitation; false when it already exists. Called by the house, which
-   * also gives the id the archive knows it by (`houseId`), kept next to every game of the room.
+   * people who said yes to an invitation; false when it already exists. With `world` the room is
+   * the lobby of a world they play together. Called by the house, which also gives the id the
+   * archive knows it by (`houseId`), kept next to every game of the room.
    */
   async createForHouse(
     code: string,
     field: FieldSettings,
     seats: HouseSeat[],
     house: string,
+    world = false,
     houseId?: string,
   ): Promise<boolean> {
-    const made = await this.make(code, newHouseRoom(field, seats, house))
+    const made = await this.make(
+      code,
+      world ? newHouseLobbyRoom(field, seats, house) : newHouseRoom(field, seats, house),
+    )
     if (made && houseId !== undefined) this.ctx.storage.kv.put(HOUSE_ID_KEY, houseId)
     return made
   }
