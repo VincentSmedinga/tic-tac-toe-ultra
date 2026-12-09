@@ -16,7 +16,13 @@ import type {
 } from '../shared/world-protocol.ts'
 import { AWAY_MS } from './room-logic.ts'
 import type { Finished, HouseSeat } from './room-logic.ts'
-import { ANSWER_MS, CLOSE_UNKNOWN_WORLD, WorldSession } from './world-session.ts'
+import {
+  ANSWER_MS,
+  CLOSE_UNKNOWN_WORLD,
+  DUEL_MS,
+  MAKING_ROOM_MS,
+  WorldSession,
+} from './world-session.ts'
 import type { WorldData, WorldHost, WorldSocket } from './world-session.ts'
 
 /** A small map: AAA – BBB – CCC over land, and the island DDD over sea from AAA. */
@@ -342,12 +348,36 @@ describe('the challenge', () => {
     expect(host.lastState('bas').room).toBe('BCDF')
     expect(host.lastState('bas').challenges).toEqual([])
     expect(host.data?.duels).toEqual([
-      { id: challenge.id, country: 'BBB', attacker: '1', defender: '2', room: 'BCDF' },
+      {
+        id: challenge.id,
+        country: 'BBB',
+        attacker: '1',
+        defender: '2',
+        room: 'BCDF',
+        since: host.time,
+      },
     ])
-    // The minute is over, but nothing waits for it any more.
-    expect(host.wake).toBeNull()
+    // The minute is over, but only the room's report, or its lapse, ends the battle now.
+    expect(host.wake).toBe(host.time + DUEL_MS)
     world.session.wake()
     expect(host.lastState('anna').attack).toBeUndefined()
+    expect(host.lastState('anna').room).toBe('BCDF')
+  })
+
+  it('turns an answered challenge whose room never came into a battle against a bot', async () => {
+    const world = await annaAndBas()
+    const { host, session } = world
+    const challenge = await challenged(world, ANNA, 'BBB')
+    // As when the world was reset while it was making the room: answered, and no room.
+    const data = host.data
+    if (data === null) throw new Error('no world')
+    host.data = { ...data, challenges: [{ ...challenge, answered: true }] }
+    host.time = challenge.until + MAKING_ROOM_MS - 1
+    session.wake()
+    expect(host.lastState('anna').attack).toBeUndefined()
+    host.time += 1
+    session.wake()
+    expect(host.lastState('anna').attack).toMatchObject({ id: challenge.id, country: 'BBB' })
   })
 
   it('takes "defend" only from the defender, and only within the minute', async () => {
@@ -488,6 +518,26 @@ describe('a battle between two players', () => {
     expect(host.lastState('anna').world.battles).toMatchObject([
       { result: 'attacker', gameId: null },
     ])
+  })
+
+  it('lets a battle in a room that never reports lapse, changing nothing, so that nobody stays busy', async () => {
+    const { host, session } = await inRoom()
+    const since = host.time
+    host.time = since + DUEL_MS - 1
+    session.wake()
+    expect(host.lastState('anna').room).toBe('BCDF')
+    host.time = since + DUEL_MS
+    session.wake()
+    const { world } = host.lastState('bas')
+    expect(host.lastState('anna').room).toBeUndefined()
+    expect(world.fights).toEqual([])
+    expect(world.battles).toEqual([])
+    expect(world.owners.BBB).toEqual({ kind: 'player', id: '2' })
+    expect(world.players.map(({ lives }) => lives)).toEqual([3, 3, 3])
+    expect(host.wake).toBeNull()
+    // A report that comes after all changes nothing.
+    session.report('BCDF', { kind: 'over', round: 0, winner: 'cross', gameId: 'game000000000001' })
+    expect(host.lastState('bas').world.owners.BBB).toEqual({ kind: 'player', id: '2' })
   })
 
   it('ignores a report of a room it has no battle in, and a round that started', async () => {

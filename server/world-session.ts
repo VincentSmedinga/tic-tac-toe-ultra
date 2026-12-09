@@ -26,6 +26,7 @@ import type {
   WorldState as WorldStateMessage,
   WorldView,
 } from '../shared/world-protocol.ts'
+import { EXPIRES_AFTER_MS } from './room-expiry.ts'
 import { AWAY_MS } from './room-logic.ts'
 import type { Finished, HouseSeat } from './room-logic.ts'
 import type { RoomReport } from './room-session.ts'
@@ -51,6 +52,8 @@ export interface Duel {
   readonly attacker: string
   readonly defender: string
   readonly room: string
+  /** When the room was made, in milliseconds since 1970: a duel the room never reports on lapses (`DUEL_MS`). */
+  readonly since: number
 }
 
 /**
@@ -122,6 +125,19 @@ const SOLO_PLAYER = '1'
 
 /** How long a challenged player has to say "defend". */
 export const ANSWER_MS = 60 * 1000
+
+/**
+ * How long after its minute an answered challenge may wait for its room: one still waiting then
+ * (the world was reset while the room was being made) becomes a battle against a bot.
+ */
+export const MAKING_ROOM_MS = 60 * 1000
+
+/**
+ * How long a battle between two players in a room may go on without the room telling how it ended:
+ * as long as an untouched room lasts. Then it lapses, changing nothing, so that a report that never
+ * came (a failed call) doesn't keep two players busy for ever.
+ */
+export const DUEL_MS = EXPIRES_AFTER_MS
 
 /** The socket is for a world that doesn't exist. */
 export const CLOSE_UNKNOWN_WORLD = 4404
@@ -388,8 +404,10 @@ export class WorldSession {
 
   /**
    * The world's alarm went off: a challenge nobody answered within the minute becomes a battle
-   * against a bot, and such a battle whose attacker has been away for a minute is dropped, so that
-   * the player it stood in for isn't kept busy for ever.
+   * against a bot, as does one answered whose room never came. Nothing keeps two players busy for
+   * ever: a battle against a bot standing in for a player lapses once its attacker has been away for
+   * a minute, and a battle in a room the room never reported on lapses after `DUEL_MS`; both change
+   * nothing.
    */
   wake(): void {
     const data = this.host.load()
@@ -398,17 +416,20 @@ export class WorldSession {
     const present = this.present()
     let next = data
     for (const challenge of data.challenges ?? []) {
-      if (challenge.answered !== true && challenge.until <= now) {
-        next = this.standIn(next, challenge)
-      }
+      const ends = challenge.until + (challenge.answered === true ? MAKING_ROOM_MS : 0)
+      if (ends <= now) next = this.standIn(next, challenge)
     }
-    const lapsed = next.attacks.filter(
-      (attack) =>
-        standsIn(next, attack) &&
-        !present.has(attack.attacker) &&
-        (next.away?.[attack.attacker] ?? now) + AWAY_MS <= now,
-    )
+    const lapsed = [
+      ...next.attacks.filter(
+        (attack) =>
+          standsIn(next, attack) &&
+          !present.has(attack.attacker) &&
+          (next.away?.[attack.attacker] ?? now) + AWAY_MS <= now,
+      ),
+      ...(next.duels ?? []).filter((duel) => duel.since + DUEL_MS <= now),
+    ]
     if (lapsed.length > 0) {
+      // Without its fight, commit drops the attack or the duel as well.
       next = {
         ...next,
         world: {
@@ -420,7 +441,6 @@ export class WorldSession {
               ),
           ),
         },
-        attacks: next.attacks.filter((attack) => !lapsed.includes(attack)),
       }
     }
     this.commit(next)
@@ -517,6 +537,7 @@ export class WorldSession {
           attacker: challenge.attacker,
           defender: challenge.defender,
           room,
+          since: this.host.now(),
         },
       ],
     })
@@ -608,14 +629,16 @@ function standsIn(data: WorldData, attack: OpenAttack): boolean {
 }
 
 /**
- * When the world has to wake next: when the first challenge's minute is up, or when the first
- * attacker who is away of a battle that stands in for a player has been away for a minute.
+ * When the world has to wake next: when the first challenge's minute is up (or, answered, its time
+ * to get a room), when the first attacker who is away of a battle that stands in for a player has
+ * been away for a minute, or when the first battle in a room lapses.
  */
 export function nextWake(data: WorldData, present: ReadonlySet<string>): number | null {
   const times = [
-    ...(data.challenges ?? []).flatMap((challenge) =>
-      challenge.answered === true ? [] : [challenge.until],
+    ...(data.challenges ?? []).map(
+      (challenge) => challenge.until + (challenge.answered === true ? MAKING_ROOM_MS : 0),
     ),
+    ...(data.duels ?? []).map((duel) => duel.since + DUEL_MS),
     ...data.attacks.flatMap((attack) => {
       const since = data.away?.[attack.attacker]
       return standsIn(data, attack) && !present.has(attack.attacker) && since !== undefined
