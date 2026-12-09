@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HouseMember, HouseServerMessage, HouseState } from '../../shared/house-protocol.ts'
+import type { GameSummary } from '../../shared/protocol.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import {
@@ -43,12 +44,13 @@ class FakeSocket {
   }
 }
 
-function setup(exists = true) {
+function setup(exists = true, played: GameSummary[] = []) {
   const sockets: FakeSocket[] = []
   const deps: HouseDeps = {
     api: {
       createHouse: vi.fn(() => Promise.resolve('123456')),
       houseExists: vi.fn(() => Promise.resolve(exists)),
+      houseGames: vi.fn(() => Promise.resolve(played)),
     },
     createSocket: () => {
       const socket = new FakeSocket()
@@ -132,6 +134,38 @@ describe('HousePage', () => {
     expect(screen.getByLabelText('Code 1 2 3 4 5 6')).toHaveTextContent('123456')
     expect(screen.getByText(/\/huis\/123456$/)).toBeVisible()
     expect(getLastHouse()).toBe('123456')
+  })
+
+  it('fetches the played games of the house, and again when the house has one more', async () => {
+    const game: GameSummary = {
+      id: 'playedplayedplay',
+      finishedAt: 1,
+      players: [
+        { id: 'heart', name: 'Anna' },
+        { id: 'star', name: 'Bas' },
+      ],
+      result: { kind: 'draw' },
+      width: 3,
+      height: 3,
+      moves: 9,
+    }
+    const { sockets, deps } = setup(true, [game])
+    await enter()
+    const socket = await connected(sockets)
+    const members: HouseMember[] = [{ id: 'a', name: 'Anna', shape: 'heart', status: 'free' }]
+    socket.receive({ ...house(members), played: 1 })
+    expect(await screen.findByRole('link', { name: /Gelijkspel/ })).toHaveAttribute(
+      'href',
+      '/spel/playedplayedplay',
+    )
+    expect(deps.api.houseGames).toHaveBeenCalledTimes(1)
+    socket.receive({ ...house(members), played: 1 })
+    expect(deps.api.houseGames).toHaveBeenCalledTimes(1)
+    socket.receive({ ...house(members), played: 2 })
+    await vi.waitFor(() => {
+      expect(deps.api.houseGames).toHaveBeenCalledTimes(2)
+    })
+    expect(deps.api.houseGames).toHaveBeenCalledWith('123456')
   })
 
   it('says so when you are on your own', async () => {

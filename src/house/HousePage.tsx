@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, SyntheticEvent } from 'react'
 import type { HouseClientMessage, HouseState } from '../../shared/house-protocol.ts'
 import { MAX_NAME_LENGTH } from '../../shared/protocol.ts'
+import type { GameSummary } from '../../shared/protocol.ts'
 import type { ShapeId } from '../../shared/shapes.ts'
 import { useText } from '../i18n/store.ts'
 import type { PlainKey } from '../i18n/types.ts'
@@ -22,6 +23,7 @@ import { housePath, navigate, roomPath } from '../online/route.ts'
 import { Lost } from '../online/RoomPage.tsx'
 import { useScrollToTop } from '../online/scroll.ts'
 import { ShapePicker } from '../play/ShapePicker.tsx'
+import { HouseGames } from './HouseGames.tsx'
 import { InvitationCard, InviteForm, PlayingCard } from './Invite.tsx'
 import type { InviteHandle } from './Invite.tsx'
 import { nameOf } from './names.ts'
@@ -97,6 +99,29 @@ export function HousePage({ code, deps = browserHouseDeps }: HousePageProps) {
     if (problem === 'invitation-off' || problem === 'no-room') expectingRoom.current = false
   }, [problem])
 
+  // The played games of the house, from the archive: asked for again whenever the house says it
+  // has one more.
+  const kept = state?.played
+  const [played, setPlayed] = useState<{ games: GameSummary[] | null; failed: boolean }>({
+    games: null,
+    failed: false,
+  })
+  useEffect(() => {
+    if (kept === undefined) return
+    let active = true
+    deps.api.houseGames(code).then(
+      (games) => {
+        if (active) setPlayed({ games, failed: false })
+      },
+      () => {
+        if (active) setPlayed((before) => ({ ...before, failed: true }))
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [code, kept, deps])
+
   if (identity === null) {
     return (
       <HouseEnter
@@ -127,6 +152,8 @@ export function HousePage({ code, deps = browserHouseDeps }: HousePageProps) {
     <HouseView
       state={state}
       send={send}
+      played={played.games}
+      playedFailed={played.failed}
       problem={isNotice(problem) ? problem : null}
       banner={
         connection === 'open' ? null : (
@@ -227,13 +254,24 @@ interface HouseViewProps {
   problem?: HouseNotice | null
   /** The connection is gone for a moment: said above everything. */
   banner?: ReactNode
+  /** The games played in the rooms of the house, newest first; null while they are fetched. */
+  played?: readonly GameSummary[] | null
+  /** The played games could not be fetched. */
+  playedFailed?: boolean
 }
 
 /**
- * The house from the inside: its code to pass on, an invitation, who is there, starting a game, and
- * your shape.
+ * The house from the inside: its code to pass on, an invitation, who is there, starting a game, your
+ * shape, and the games of the house.
  */
-export function HouseView({ state, send, problem = null, banner = null }: HouseViewProps) {
+export function HouseView({
+  state,
+  send,
+  problem = null,
+  banner = null,
+  played = null,
+  playedFailed = false,
+}: HouseViewProps) {
   const t = useText()
   useScrollToTop('house')
   const inviteForm = useRef<InviteHandle>(null)
@@ -290,6 +328,7 @@ export function HouseView({ state, send, problem = null, banner = null }: HouseV
           }}
         />
       )}
+      <HouseGames state={state} played={played} failed={playedFailed} />
     </div>
   )
 }
