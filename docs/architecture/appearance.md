@@ -25,7 +25,7 @@ The decisions are in [docs/plan.md](../plan.md), Shapes and colours and Look and
 - Nothing of the page is `position: fixed` or `sticky` against the screen's edges, except the menu: `position: sticky; bottom: 0` (issue #132, see [app.md](app.md), Layout and the menu).
 - iOS 26 and later draw a bar of their own, with a fade at its edge, behind the status bar and the toolbar next to such an element, and nothing in CSS turns that off. `src/styles/top-edge.test.ts` enforces it; see [docs/plan.md](../plan.md), Look and feel.
 - The wallpaper lies in the page: `.wallpaper` is absolute, as high as the `body`, which is `position: relative`, and it scrolls with the page.
-- The layer of the play mode is fixed by design and has a wallpaper of its own.
+- The layer of the play mode is fixed by design and has a wallpaper of its own; so is the layer of the world screen (`src/world/WorldScreen.css`), which keeps clear of the insets.
 - At the bottom iOS draws its band in the menu's colour, as for the layer of the play mode: so the menu is a strip as wide as the window in the page colour, with only a top edge per look (Getekend a crooked ink line, a mask over `--ink`; Speels its thick `--edge`; Rustig a thin `--line`), and never a card with a shadow.
 - `.app` starts its content a margin below the inset and has no room under the page: the menu runs to the bottom of the device and keeps the home bar clear with its own padding.
 - A new fixed layer must keep clear of the edges of the page.

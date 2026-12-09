@@ -1,0 +1,153 @@
+import { useRef } from 'react'
+import { useFormat } from '../i18n/format.ts'
+import { useText } from '../i18n/store.ts'
+import { CHARACTER_NAMES, LEVEL_NAMES } from '../play/computer.ts'
+import { fieldLabel } from '../play/field.ts'
+import type { FieldSettings } from '../../shared/room.ts'
+import type { CountryCode } from '../../shared/world/rules.ts'
+import { countryName } from './countryNames.ts'
+import type { CountryState } from './view.ts'
+import type { PlainKey } from '../i18n/types.ts'
+
+const HINTS = {
+  balanced: 'computer.character.balanced.hint',
+  defender: 'computer.character.defender.hint',
+  attacker: 'computer.character.attacker.hint',
+  wild: 'computer.character.wild.hint',
+} as const satisfies Record<CountryState['character'], PlainKey>
+
+/** What the card of a chosen country says and offers. */
+export type CardInfo =
+  /** A country you can attack: which of yours it borders, and the button. */
+  | { readonly kind: 'attack'; readonly borders: readonly CountryCode[] }
+  /** One of yours. */
+  | { readonly kind: 'own' }
+  /** A country you don't border yet: the one to conquer first, when there is one. */
+  | { readonly kind: 'far'; readonly first: CountryCode | null }
+  /** Another player's country, or one that can't be attacked now. */
+  | { readonly kind: 'held'; readonly by: string | null }
+  /** When choosing where to begin: its neighbours, and the button. */
+  | { readonly kind: 'start'; readonly neighbours: readonly CountryCode[] }
+  /** When choosing where to begin: somebody else has it. */
+  | { readonly kind: 'taken'; readonly by: string; readonly neighbours: readonly CountryCode[] }
+
+interface WorldCardProps {
+  code: CountryCode
+  state: CountryState
+  info: CardInfo
+  field: FieldSettings
+  /** The card is put away (the cross of the card). */
+  onClose: () => void
+  onAttack: (code: CountryCode) => void
+  onStart: (code: CountryCode) => void
+  /** Called with the button when a country is chosen by keyboard, which gets the focus. */
+  actionRef?: React.RefObject<HTMLButtonElement | null>
+}
+
+/**
+ * The card of the chosen country: its full name, how it plays, what it borders and the button
+ * that attacks it or begins in it. It is in a live region, so a screen reader reads it when a
+ * country is chosen.
+ */
+export function WorldCard({
+  code,
+  state,
+  info,
+  field,
+  onClose,
+  onAttack,
+  onStart,
+  actionRef,
+}: WorldCardProps) {
+  const t = useText()
+  const format = useFormat()
+  const own = useRef<HTMLButtonElement>(null)
+  const name = countryName(t, code)
+  const names = (codes: readonly CountryCode[]) => format.list(codes.map((c) => countryName(t, c)))
+  const level = t(LEVEL_NAMES[state.level])
+  const character = t(CHARACTER_NAMES[state.character])
+  const play = info.kind === 'attack' || info.kind === 'far' || info.kind === 'held'
+  const buttonRef = actionRef ?? own
+
+  return (
+    <section className="world-card" aria-label={t('world.card.label')} data-kind={info.kind}>
+      <button
+        type="button"
+        className="world-card-close"
+        aria-label={t('world.card.close')}
+        onClick={onClose}
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path
+            d="M6 6l12 12M18 6L6 18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+      <h3 className="world-card-name">{name}</h3>
+      {info.kind === 'own' && <p>{t('world.card.own')}</p>}
+      {play && (
+        <p className="world-card-level">
+          {t('world.card.level', { level, character, hint: t(HINTS[state.character]) })}
+        </p>
+      )}
+      {!play && info.kind !== 'own' && (
+        <p className="world-card-level">{t('world.list.row', { level, character })}</p>
+      )}
+      {info.kind === 'attack' && (
+        <>
+          <p>
+            {t('world.card.borders', {
+              countries: names(info.borders),
+              field: fieldLabel(t, field),
+            })}
+          </p>
+          <button
+            type="button"
+            ref={buttonRef}
+            className="button button-primary world-card-action"
+            onClick={() => {
+              onAttack(code)
+            }}
+          >
+            {t('world.card.attack', { country: name })}
+          </button>
+        </>
+      )}
+      {info.kind === 'far' && (
+        <p>
+          {info.first
+            ? t('world.card.notNeighbour', { country: name, first: countryName(t, info.first) })
+            : t('world.card.notNeighbourOnly', { country: name })}
+        </p>
+      )}
+      {info.kind === 'held' && (
+        <p>{info.by ? t('world.card.ownedBy', { name: info.by }) : t('world.card.noAttack')}</p>
+      )}
+      {info.kind === 'start' && (
+        <>
+          <p>{t('world.card.neighbours', { countries: names(info.neighbours) })}</p>
+          <button
+            type="button"
+            ref={buttonRef}
+            className="button button-primary world-card-action"
+            onClick={() => {
+              onStart(code)
+            }}
+          >
+            {t('world.card.start', { country: name })}
+          </button>
+        </>
+      )}
+      {info.kind === 'taken' && (
+        <>
+          <p>{t('world.card.neighbours', { countries: names(info.neighbours) })}</p>
+          <p>{t('world.card.takenBy', { name: info.by })}</p>
+        </>
+      )}
+    </section>
+  )
+}

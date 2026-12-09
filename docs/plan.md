@@ -667,6 +667,26 @@ Issue #153, part of #151. How they work is in [architecture/world.md](architectu
   Why: as Statistieken counts days; a world begun on Monday evening and won on Tuesday morning took a day, not none.
   Alternatives: whole periods of 24 hours; counting the first day too (1 on the same day).
 
+## The world screen
+
+Issue #155, part of #151. How it works is in [architecture/world.md](architecture/world.md), The world screen.
+
+- **The screen opens on your countries and the countries you can attack, and "Naar jouw landen" goes back there** (2026-12-09, #155).
+  Why: that is where the next move is; only your own countries would show Luxembourg at the highest zoom with none of its neighbours.
+  Alternatives: your countries alone; the whole map.
+- **A tap on a country's sea counts for the country, and the click that ends a drag counts for nothing** (2026-12-09, #155).
+  Why: Malta's sea is far bigger than its land, and a pan that ends over a country must not choose it.
+  Alternative: only the land taps.
+- **A country chosen with the keyboard puts the focus on the button of its card** (2026-12-09, #155).
+  Why: the card is after the map in the page, so Enter on a country would otherwise leave the tab key to go through every other country first.
+  Alternative: leaving the focus on the country.
+- **Escape closes Lijst, then the card, then the screen** (2026-12-09, #155).
+  Alternative: closing the screen at once.
+- **The names of the 47 countries, and the short labels of the three whose name is long, are texts of the dictionaries in all four languages** (2026-12-09, #155).
+  They sit in `src/i18n/countries.ts`; the Frisian and Romanian are a first version by the Builder, to be read by somebody who speaks them.
+  Why: the short labels are a choice, and a Frisian speaker can only read what is written down.
+  Alternative: the names of the browser's `Intl.DisplayNames`.
+
 ## Milestones
 
 - **0 · Foundation:** project, CI, deploy.

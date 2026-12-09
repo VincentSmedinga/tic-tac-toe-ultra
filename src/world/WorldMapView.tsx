@@ -1,0 +1,234 @@
+import { useId } from 'react'
+import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react'
+import type { CountryCode } from '../../shared/world/rules.ts'
+import { OUTSIDE } from '../../shared/world/country.ts'
+import { useText } from '../i18n/store.ts'
+import { LEVEL_NAMES } from '../play/computer.ts'
+import { PATHS } from '../shapes/shapes.ts'
+import type { ShapeId } from '../shapes/shapes.ts'
+import { countryLabel, countryName } from './countryNames.ts'
+import type { MapGeometry } from './geometry.ts'
+import { pixelsPerUnit, viewBoxOf } from './mapView.ts'
+import type { Size, View } from './mapView.ts'
+import type { CountryState } from './view.ts'
+
+/** How big the label of a country is, how wide the stripes are and how far apart, in pixels. */
+const LABEL_PX = 12
+const STRIPE_PERIOD_PX = 8
+const STRIPE_WIDTH_PX = 3.5
+
+interface WorldMapViewProps {
+  geometry: MapGeometry
+  view: View
+  size: Size
+  states: ReadonlyMap<CountryCode, CountryState>
+  /** Your shape, drawn on the country you began in. */
+  shape: ShapeId | null
+  /** The country you began in. */
+  home: CountryCode | null
+  chosen: CountryCode | null
+  /** The countries that can be reached with the keyboard, in the order of the tab key. */
+  targets: readonly CountryCode[]
+  /** What the map is called for a screen reader. */
+  name: string
+  onSelect: (code: CountryCode | null, how: 'pointer' | 'keyboard') => void
+  attachWrapper: (element: HTMLElement | null) => void
+}
+
+/** The attributes the stylesheet paints a country with. */
+interface Paint {
+  'data-holder'?: string
+  'data-level'?: string
+  style?: CSSProperties
+}
+
+function paint(states: ReadonlyMap<CountryCode, CountryState>, code: CountryCode): Paint {
+  const state = states.get(code)
+  if (!state) return {}
+  const { holder } = state
+  if (holder.kind === 'me') return { 'data-holder': 'me' }
+  if (holder.kind === 'player') {
+    return {
+      'data-holder': 'player',
+      style: { ['--fill' as string]: `var(--shape-${holder.shape})` },
+    }
+  }
+  // A bot country that has been taken by another one plays, and is drawn, as the one that took it.
+  const level = states.get(holder.country)?.level ?? state.level
+  return { 'data-holder': 'bot', 'data-level': level }
+}
+
+/**
+ * The map: one mosaic, each country's land in its colour and its sea in a lighter shade of it,
+ * borders over land solid and over sea dotted, the land outside the world hatched. It is a picture
+ * for a screen reader (`role="img"`, with what is yours and what you can attack) that the keyboard
+ * can still use: the countries that can be attacked take the tab key, easiest first. The state of
+ * the map is the countries' attributes; the colours are in WorldScreen.css.
+ */
+export function WorldMapView({
+  geometry,
+  view,
+  size,
+  states,
+  shape,
+  home,
+  chosen,
+  targets,
+  name,
+  onSelect,
+  attachWrapper,
+}: WorldMapViewProps) {
+  const t = useText()
+  const id = useId().replace(/\W/g, '')
+  const box = viewBoxOf(view, size, geometry.frame)
+  // Map units a pixel is: the stripes, the labels and the halo of a label are as big as a pixel is.
+  const unit = 1 / pixelsPerUnit(view, size, geometry.frame)
+  const period = STRIPE_PERIOD_PX * unit
+  const codes = Object.keys(geometry.land).filter((code) => code !== OUTSIDE)
+  const outside = geometry.land[OUTSIDE]
+  const outsideSea = geometry.sea[OUTSIDE]
+
+  const select = (event: MouseEvent<SVGSVGElement>) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-code]') : null
+    onSelect(target?.getAttribute('data-code') ?? null, 'pointer')
+  }
+  const key = (event: KeyboardEvent<SVGPathElement>, code: CountryCode) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    onSelect(code, 'keyboard')
+  }
+
+  return (
+    <div className="world-wrapper" ref={attachWrapper}>
+      {/* The SVG is a picture; a click anywhere on it is a tap that chooses a country or none. */}
+      <svg
+        className="world-map"
+        role="img"
+        aria-label={name}
+        viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
+        onClick={select}
+      >
+        <defs>
+          <pattern
+            id={`stripes-${id}`}
+            patternUnits="userSpaceOnUse"
+            width={period}
+            height={period}
+            patternTransform="rotate(45)"
+          >
+            <rect width={STRIPE_WIDTH_PX * unit} height={period} className="world-stripe" />
+          </pattern>
+          <pattern
+            id={`hatch-${id}`}
+            patternUnits="userSpaceOnUse"
+            width={period}
+            height={period}
+            patternTransform="rotate(-45)"
+          >
+            <rect width={period} height={period} className="world-hatch-ground" />
+            <rect width={1.5 * unit} height={period} className="world-hatch-line" />
+          </pattern>
+        </defs>
+
+        {outsideSea && <path className="world-sea" data-outside="" d={outsideSea} />}
+        {codes.map((code) => {
+          const d = geometry.sea[code]
+          return d ? (
+            <path
+              key={code}
+              className="world-sea"
+              data-code={code}
+              d={d}
+              {...paint(states, code)}
+            />
+          ) : null
+        })}
+        {outside && (
+          <path className="world-land" data-outside="" d={outside.d} fill={`url(#hatch-${id})`} />
+        )}
+        {codes.map((code) => {
+          const land = geometry.land[code]
+          return land ? (
+            <path
+              key={code}
+              className="world-land"
+              data-code={code}
+              d={land.d}
+              {...paint(states, code)}
+            />
+          ) : null
+        })}
+
+        <path className="world-border-sea" d={geometry.seaBorders} />
+        <path className="world-border-land" d={geometry.landBorders} />
+
+        {/* The countries that can be attacked: striped, and the ones the tab key goes to. */}
+        {targets.map((code) => {
+          const land = geometry.land[code]
+          const state = states.get(code)
+          if (!land || !state) return null
+          const label = `${countryName(t, code)}, ${t(LEVEL_NAMES[state.level])}`
+          return (
+            <path
+              key={code}
+              className="world-target"
+              data-code={code}
+              d={land.d}
+              fill={`url(#stripes-${id})`}
+              role="button"
+              tabIndex={0}
+              aria-label={label}
+              aria-pressed={chosen === code}
+              onKeyDown={(event) => {
+                key(event, code)
+              }}
+            />
+          )
+        })}
+
+        {chosen && geometry.land[chosen] && (
+          <path className="world-chosen" d={geometry.land[chosen].d} />
+        )}
+
+        {shape && home && geometry.land[home] && (
+          // Your shape in the page's colour, so that it shows on your own colour, as big as a button.
+          <g
+            className="world-home"
+            aria-hidden="true"
+            transform={`translate(${geometry.land[home].label.x - 14 * unit} ${geometry.land[home].label.y - 14 * unit}) scale(${(28 * unit) / 64})`}
+          >
+            {PATHS[shape].map((d) => (
+              <path key={d} d={d} />
+            ))}
+          </g>
+        )}
+
+        <g
+          className="world-labels"
+          aria-hidden="true"
+          fontSize={LABEL_PX * unit}
+          strokeWidth={3 * unit}
+        >
+          {codes.map((code) => {
+            const land = geometry.land[code]
+            if (!land) return null
+            const text = countryLabel(t, code)
+            // Only where the country has room for its label at this zoom.
+            if (land.label.room < text.length * LABEL_PX * 0.6 * unit) return null
+            return (
+              <text
+                key={code}
+                x={land.label.x}
+                y={land.label.y}
+                textAnchor="middle"
+                dominantBaseline="central"
+              >
+                {text}
+              </text>
+            )
+          })}
+        </g>
+      </svg>
+    </div>
+  )
+}
