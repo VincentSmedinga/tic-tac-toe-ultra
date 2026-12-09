@@ -602,7 +602,7 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
   Alternative: keeping guests for a while, as seats are.
 - **A guest's seat goes at the end of the turn order, from the next round** (2026-12-09, #97).
   The owner taps "Uitnodigen" next to a guest; the guest has a minute to answer, as in a house (`INVITATION_MS`), and a yes gives a seat after the last one, which plays from the next round on; the round being played stays as it is.
-  The owner can only invite a guest with a shape nobody at the table has, while the room has fewer seats than the field takes (`maxPlayers`); a seat that was left still counts.
+  The owner can only invite a guest with a shape nobody at the table has, while the room has fewer seats than the field takes (`maxPlayers`); a seat that was left still counts. When a yes takes the last seat, the other guests' invitations end.
   Why: the turn order is the order of the seats, so a seat at the end changes nobody else's place; and a field holds only as many players as its rules can make winnable (see Against the computer).
   Alternatives: the first seat that was left (the person who left would be replaced in the replay of earlier rounds); twelve on every field.
 - **The played games of a house come from the archive, by an id of the house** (2026-12-09, #97).

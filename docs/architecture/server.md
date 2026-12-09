@@ -77,6 +77,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - The first seat may say `invite-guest` with a guest's id: refused with `no-guest`, `shape-needed`, `shape-taken`, or `room-full` once the room has as many seats as the field takes (`maxPlayers`, a seat that was left counts).
 - The guest answers with `answer` within a minute (`INVITATION_MS`), or `no-invitation`; the room's alarm also wakes for the invitation that lapses first (`invitationUntil`).
 - A yes adds a seat after the last one with `from`, the next round: `playingSeats` leaves it out of the round being played, so its `move` answers `not-your-turn` until then and it isn't in that `finishedGame`.
+- A yes that takes the last seat ends the other guests' invitations (`room-session.test.ts`).
 - Guests are never in `finishedGame` or the archive (`room-session.test.ts`).
 
 ## Bots in a room

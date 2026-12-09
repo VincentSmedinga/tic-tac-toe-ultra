@@ -541,12 +541,19 @@ export function answerGuest(room: RoomState, token: string, yes: boolean, now: n
     ...(guest.shape === undefined ? {} : { shape: guest.shape }),
     from: room.round + 1,
   }
-  return ok({
+  const seated: RoomState = {
     ...room,
     seatCount: Math.max(seatCountOf(room), index + 1),
     seats: [...room.seats, seat],
-    guests: guests.filter((other) => other !== guest),
-  })
+  }
+  // Another guest's invitation ends once there is no seat for them any more, so that nobody is
+  // left with a question whose yes can only be refused.
+  const others = guests
+    .filter((other) => other !== guest)
+    .map((other) =>
+      other.invited !== undefined && seatRefused(seated, other) ? uninvited(other) : other,
+    )
+  return ok({ ...seated, guests: others })
 }
 
 /** Whether the world of a room for a world is being made or has been: its lobby is closed. */

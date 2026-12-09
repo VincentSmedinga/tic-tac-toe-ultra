@@ -976,6 +976,22 @@ describe('a room made by a house', () => {
     expect(host.received('a')).toEqual([{ type: 'error', error: 'room-full' }])
   })
 
+  it('ends the invitations of other guests once a yes took the last seat', () => {
+    const { host, session } = house()
+    host.connect('g')
+    host.connect('h')
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor', shape: 'moon' })
+    say(session, 'h', { type: 'join', token: TOKEN_W, name: 'Dirk', shape: 'star' })
+    say(session, 'a', { type: 'invite-guest', guest: 'g1' })
+    say(session, 'a', { type: 'invite-guest', guest: 'g2' })
+    // Classic 3 × 3 takes three players: Cor's yes leaves no seat for Dirk.
+    say(session, 'g', { type: 'answer', yes: true })
+    expect(host.lastState('h').guests).toEqual([{ id: 'g2', name: 'Dirk', shape: 'star' }])
+    host.sent.length = 0
+    say(session, 'h', { type: 'answer', yes: true })
+    expect(host.received('h')).toEqual([{ type: 'error', error: 'no-invitation' }])
+  })
+
   it('lets nobody watch a room without a house', () => {
     const { host, session } = started()
     host.connect('g')
