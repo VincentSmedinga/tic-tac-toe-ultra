@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import { ANSWERS, HOUSE_CODE_PATTERN, MEMBER_STATUSES } from './house.ts'
+import { MAX_BOTS } from './bots.ts'
 import {
   MAX_MESSAGE_LENGTH,
   MAX_NAME_LENGTH,
+  botSchema,
   fieldSchema,
   gameIdSchema,
   gameSummarySchema,
@@ -26,6 +28,10 @@ export const houseNameSchema = z
   .max(MAX_NAME_LENGTH)
   .regex(/^[^\p{C}]*$/u)
 
+/** A bot in an invitation of a house: how it plays and its shape, which nobody in the house has. */
+export const houseBotSchema = botSchema.extend({ shape: shapeSchema })
+export type HouseBot = z.infer<typeof houseBotSchema>
+
 export const houseClientMessageSchema = z.discriminatedUnion('type', [
   /**
    * Comes in with a name, and the shape this browser had last time, which the house gives when
@@ -45,6 +51,8 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
    * one fewer than it takes (`maxPlayers`). With `world` they play a world together (the room
    * opens in the world's lobby): the field must be one a world is played on (`isWorldField`) and
    * at most `WORLD_PLAYERS.max` play, the one who invites counted; the countries are the bots.
+   * `bots` play along in one game (#139): at most `MAX_BOTS`, each with a shape of its own, and
+   * counted with the people against what the room and the field take. Never without a person.
    */
   z
     .object({
@@ -56,9 +64,21 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
         .refine((ids) => new Set(ids).size === ids.length, { error: 'everybody once' }),
       field: fieldSchema,
       world: z.literal(true).optional(),
+      bots: z
+        .array(houseBotSchema)
+        .min(1)
+        .max(MAX_BOTS)
+        .refine((bots) => new Set(bots.map(({ shape }) => shape)).size === bots.length, {
+          error: 'a shape for every bot',
+        })
+        .optional(),
     })
-    .refine(({ people, field }) => people.length + 1 <= maxPlayers(field), {
-      error: 'no more players than the field takes',
+    .refine(
+      ({ people, bots = [], field }) => people.length + bots.length + 1 <= maxPlayers(field),
+      { error: 'no more players than the field takes' },
+    )
+    .refine(({ world, bots }) => world === undefined || bots === undefined, {
+      error: 'no bots in a world: the countries are the bots',
     })
     .refine(({ world, field }) => world === undefined || isWorldField(field), {
       error: 'a world is played on a field of more than 36 cells',
@@ -125,13 +145,16 @@ export const houseStateSchema = z.object({
       /** A world its people play together, not one game: the room opens in the world's lobby. */
       world: z.literal(true).optional(),
       people: z.array(z.object({ id: z.string(), answer: z.enum(ANSWERS) })),
+      /** How many bots play along: the invitation says it, in words. */
+      bots: z.number().int().min(1).max(MAX_BOTS).optional(),
     })
     .optional(),
   /** The room of the round the one who receives this is playing, made by the house. */
   room: roomCodeSchema.optional(),
   /**
    * The games being played in rooms of the house, the newest first: the room (where a guest goes
-   * to watch), its field, and who plays this round and who watches, by their ids in `members`.
+   * to watch), its field, and who plays this round and who watches, by their ids in `members`, and
+   * the shapes of the bots that play along, in seat order ("Bot", or "Bot 1", "Bot 2" …).
    */
   games: z
     .array(
@@ -140,6 +163,7 @@ export const houseStateSchema = z.object({
         field: toldFieldSchema,
         players: z.array(z.string()),
         guests: z.array(z.string()),
+        bots: z.array(shapeSchema).max(MAX_BOTS).optional(),
       }),
     )
     .optional(),

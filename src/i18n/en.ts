@@ -320,8 +320,16 @@ export const en: Dictionary = {
   'house.invite.needShape': 'Choose your shape first, then you can invite others.',
   'house.invite.button': 'Invite',
   'house.invite.pickSomeone': 'Choose who plays.',
+  'house.invite.bots': 'Bots',
+  'house.invite.twelve': 'Twelve players is the most. Untick someone or remove a bot.',
+  'house.invite.botsAlone':
+    'Invite someone too. Bots play along with the family; to play against bots only, go to Against a bot.',
   'house.invited.title': '{name} invites you',
   'house.invited.body': 'To a game on {field}. You have a minute to answer.',
+  'house.invited.bodyBots.1': 'To a game on {field}, with one bot. You have a minute to answer.',
+  'house.invited.bodyBots.2': 'To a game on {field}, with two bots. You have a minute to answer.',
+  'house.invited.bodyBots.3': 'To a game on {field}, with three bots. You have a minute to answer.',
+  'house.invited.bodyBots.4': 'To a game on {field}, with four bots. You have a minute to answer.',
   'house.invited.yes': 'Play',
   'house.invited.no': 'No, thanks',
   'house.waiting':

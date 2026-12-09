@@ -3,7 +3,7 @@ import type { HouseServerMessage, HouseState } from '../shared/house-protocol.ts
 import { INVITATION_MS } from '../shared/house.ts'
 import { EMPTY_HOUSE } from './house-logic.ts'
 import type { HouseData, Member } from './house-logic.ts'
-import type { HouseSeat } from './room-logic.ts'
+import type { HouseRoomSeat } from './room-logic.ts'
 import { CLOSE_REMOVED, HouseSession } from './house-session.ts'
 import type { HouseHost } from './house-session.ts'
 import { CLOSE_REPLACED } from './room-session.ts'
@@ -22,7 +22,7 @@ function fakeHouse() {
   let time = 0
   let touched = 0
   let data: HouseData = EMPTY_HOUSE
-  const rooms: { field: unknown; seats: HouseSeat[]; world: boolean }[] = []
+  const rooms: { field: unknown; seats: HouseRoomSeat[]; world: boolean }[] = []
   let roomsFail = false
   let ids = 0
   const known = new Set<string>()
@@ -253,7 +253,10 @@ describe('an invitation', () => {
     expect(house.rooms).toEqual([])
     house.later(INVITATION_MS)
     await house.session.settle()
-    expect(house.rooms[0]?.seats.map(({ name }) => name)).toEqual(['Anna', 'Bas'])
+    expect(house.rooms[0]?.seats.map((seat) => ('name' in seat ? seat.name : 'bot'))).toEqual([
+      'Anna',
+      'Bas',
+    ])
     expect(house.data().invitations).toEqual([])
   })
 
@@ -275,6 +278,79 @@ describe('an invitation', () => {
     expect(anna.sent.at(-1)).toEqual({ type: 'error', error: 'no-room' })
     expect(bas.sent.at(-1)).toEqual({ type: 'error', error: 'no-room' })
     expect(statuses(house.lastState(anna))).toEqual(['Anna free', 'Bas free', 'Cor free'])
+  })
+})
+
+describe('bots in an invitation', () => {
+  const big = { width: 7, height: 7, winLength: 5 }
+  const bot = (shape: 'circle' | 'square' | 'moon') =>
+    ({ level: 'hard', character: 'wild', shape }) as const
+
+  it('makes the room with the people who said yes and then the bots, in the order of the form', async () => {
+    const { house, anna, bas, cor } = await family()
+    await house.say(anna, {
+      type: 'invite',
+      people: ['3', '2'],
+      field: big,
+      bots: [bot('square'), bot('circle')],
+    })
+    expect(house.lastState(bas)?.invitation?.bots).toBe(2)
+    await house.say(bas, { type: 'answer', yes: true })
+    await house.say(cor, { type: 'answer', yes: true })
+    expect(house.rooms).toEqual([
+      {
+        field: big,
+        world: false,
+        seats: [
+          { token: tokenA, name: 'Anna', shape: 'heart' },
+          { token: tokenC, name: 'Cor', shape: 'moon' },
+          { token: tokenB, name: 'Bas', shape: 'star' },
+          { ai: { level: 'hard', character: 'wild' }, shape: 'square' },
+          { ai: { level: 'hard', character: 'wild' }, shape: 'circle' },
+        ],
+      },
+    ])
+    // The bots are never in the list of the house; its games name them by their shapes.
+    expect(statuses(house.lastState(anna))).toEqual(['Anna playing', 'Bas playing', 'Cor playing'])
+    expect(house.lastState(anna)?.games).toEqual([
+      {
+        room: 'BCDF',
+        field: big,
+        players: ['1', '3', '2'],
+        guests: [],
+        bots: ['square', 'circle'],
+      },
+    ])
+  })
+
+  it('is off when nobody said yes, bots or not', async () => {
+    const { house, anna, bas } = await family()
+    await house.say(anna, { type: 'invite', people: ['2'], field: big, bots: [bot('circle')] })
+    await house.say(bas, { type: 'answer', yes: false })
+    expect(house.rooms).toEqual([])
+    expect(anna.sent).toContainEqual({ type: 'error', error: 'invitation-off' })
+    expect(statuses(house.lastState(anna))).toEqual(['Anna free', 'Bas free', 'Cor free'])
+  })
+
+  it('refuses a bot with the shape of somebody in the house', async () => {
+    const { house, anna } = await family()
+    await house.say(anna, { type: 'invite', people: ['2'], field: big, bots: [bot('moon')] })
+    expect(anna.sent.at(-1)).toEqual({ type: 'error', error: 'shape-taken' })
+    expect(house.data().invitations).toEqual([])
+  })
+
+  it('gives a bot whose shape somebody took meanwhile the first shape nobody has', async () => {
+    const { house, anna, bas, cor } = await family()
+    await house.say(anna, { type: 'invite', people: ['2'], field: big, bots: [bot('circle')] })
+    // Cor isn't invited, and is free to take the circle.
+    await house.say(cor, { type: 'choose', shape: 'circle' })
+    expect(cor.sent.at(-1)?.type).toBe('state')
+    await house.say(bas, { type: 'answer', yes: true })
+    expect(house.rooms[0]?.seats.at(-1)).toEqual({
+      ai: { level: 'hard', character: 'wild' },
+      shape: 'cross',
+    })
+    expect(house.lastState(anna)?.games?.[0]?.bots).toEqual(['cross'])
   })
 })
 

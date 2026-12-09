@@ -182,10 +182,13 @@ async function clickAll(canvas: HTMLElement, ...selectors: string[]): Promise<vo
   }
 }
 
-// The choice between one game and a world comes first; the fields are in the last fieldset.
-const presets = '.house-invite .field-picker:last-of-type .field-presets button'
-const worldMode = '.house-invite fieldset:nth-of-type(2) .field-presets button:nth-child(2)'
+// The fields are in the last fieldset of the form.
+const presets = '.house-invite > .field-picker:last-of-type .field-presets button'
+// Who plays, the bots, then the choice: the bots are hidden once Wereld is chosen.
+const worldMode = '.house-invite > fieldset:nth-of-type(3) .field-presets button:nth-child(2)'
 const box = (n: number) => `.house-invite-person:nth-of-type(${n.toString()}) input`
+const addBot = '.house-invite .bot-add-button'
+const submit = '.house-invite button[type="submit"]'
 
 /** Classic 3 × 3 takes three players: with two ticked, the others can't be ticked. */
 export const InviteFull: Story = {
@@ -208,7 +211,7 @@ export const InviteTooMany: Story = {
       box(2),
       box(3),
       `${presets}:nth-child(1)`,
-      '.house-invite button[type="submit"]',
+      submit,
     )
   },
 }
@@ -250,6 +253,79 @@ export const WaitingForWorld: Story = {
   ),
 }
 
+/** Bas is ticked and two bots play along on 15 × 15; the first bot's row is open (#139). */
+export const InviteBots: Story = {
+  name: 'Uitnodigen: met bots',
+  render: () => <HouseView state={many} send={nothing} />,
+  play: async ({ canvasElement }) => {
+    await clickAll(
+      canvasElement,
+      `${presets}:nth-child(3)`,
+      box(3),
+      addBot,
+      addBot,
+      '.house-invite .bot-row-button',
+    )
+  },
+}
+
+/** Four bots: "+ Bot erbij" is off, and says that four is the most. */
+export const InviteFourBots: Story = {
+  name: 'Uitnodigen: vier bots',
+  render: () => <HouseView state={many} send={nothing} />,
+  play: async ({ canvasElement }) => {
+    await clickAll(canvasElement, `${presets}:nth-child(3)`, box(1), addBot, addBot, addBot, addBot)
+  },
+}
+
+/** Ten people are free besides Anna. */
+const crowd: HouseState = {
+  ...family,
+  members: [
+    { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
+    ...(['fort', 'moon', 'bolt', 'star', 'waves', 'anchor', 'omega', 'psi', 'sigma'] as const).map(
+      (shape, index) => ({
+        id: `p${index.toString()}`,
+        name: ['Opa', 'Oma', 'Bas', 'Cor', 'Daan', 'Eva', 'Fenna', 'Gert', 'Hanna'][index] ?? '',
+        shape,
+        status: 'free' as const,
+      }),
+    ),
+  ],
+}
+
+/** Nine people and two bots: with Anna that makes twelve, so nobody and no bot more can come. */
+export const InviteTwelve: Story = {
+  name: 'Uitnodigen: twaalf spelers',
+  render: () => <HouseView state={crowd} send={nothing} />,
+  play: async ({ canvasElement }) => {
+    await clickAll(
+      canvasElement,
+      `${presets}:nth-child(3)`,
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(box),
+      addBot,
+      addBot,
+    )
+  },
+}
+
+/** A bot and nobody ticked: "Nodig uit" sends nothing and says to invite somebody too. */
+export const InviteBotsAlone: Story = {
+  name: 'Uitnodigen: alleen bots',
+  render: () => <HouseView state={many} send={nothing} />,
+  play: async ({ canvasElement }) => {
+    await clickAll(canvasElement, addBot, submit)
+  },
+}
+
+/** Opa invites Anna to a game with two bots: the invitation says so. */
+export const InvitedWithBots: Story = {
+  name: 'Uitgenodigd met bots',
+  render: () => (
+    <HouseView state={{ ...invited, invitation: { ...invitation, bots: 2 } }} send={nothing} />
+  ),
+}
+
 /** Somebody took you out of the house: only the way back to the start. */
 export const Removed: Story = {
   name: 'Uit het huis gehaald',
@@ -270,7 +346,7 @@ export const ConnectionLost: Story = {
   ),
 }
 
-/** Opa and Anna (2) play on 7 × 7 and Bas watches; below, the games played in the house. */
+/** Opa, Anna (2) and a bot play on 7 × 7 and Bas watches; below, the games played in the house. */
 const withGames: HouseState = {
   ...family,
   members: [
@@ -285,6 +361,8 @@ const withGames: HouseState = {
       field: { width: 7, height: 7, winLength: 5 },
       players: ['b', 'c'],
       guests: ['d'],
+      // A bot plays along (#139).
+      bots: ['square'],
     },
   ],
   played: 2,

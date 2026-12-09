@@ -1265,3 +1265,39 @@ describe('somebody new to a room of a house', () => {
     expect(newToHouseRoom(newRoom(CLASSIC_3), 'cor')).toBe(false)
   })
 })
+
+describe('a room of a house with bots', () => {
+  const room = newHouseRoom(
+    { width: 7, height: 7, winLength: 5 },
+    [
+      { token: 'anna', name: 'Anna', shape: 'heart' },
+      { token: 'bas', name: 'Bas', shape: 'star' },
+      { ai: { level: 'easy', character: 'wild' }, shape: 'circle' },
+    ],
+    '123456',
+  )
+
+  it('seats the bots after the people, and they play their turn', () => {
+    expect(room.seats).toEqual([
+      { token: 'anna', id: 'X', name: 'Anna', shape: 'heart' },
+      { token: 'bas', id: 'O', name: 'Bas', shape: 'star' },
+      { id: '3', ai: { level: 'easy', character: 'wild' }, shape: 'circle' },
+    ])
+    expect(gameOf(room).kind).toBe('game')
+    const first = play(room, 'anna', { x: 3, y: 3 })
+    const second = first.ok ? play(first.room, 'bas', { x: 0, y: 0 }) : first
+    if (!second.ok) throw new Error(second.error)
+    expect(botToMove(second.room)?.shape).toBe('circle')
+    const third = playBot(second.room, () => 0.5)
+    expect(third?.ok && third.room.moves.at(-1)?.player).toBe('circle')
+  })
+
+  it('lets nobody add, change or remove a bot once it is made', () => {
+    expect(addBot(room, 'anna', '4')).toEqual({ ok: false, error: 'invalid-message' })
+    expect(changeBot(room, 'anna', '3', { level: 'hard' })).toEqual({
+      ok: false,
+      error: 'game-started',
+    })
+    expect(removeBot(room, 'anna', '3')).toEqual({ ok: false, error: 'game-started' })
+  })
+})

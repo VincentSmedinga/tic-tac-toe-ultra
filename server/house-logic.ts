@@ -1,8 +1,10 @@
 import { HOUSE_LIMIT, INVITATION_MS, nameNumbers } from '../shared/house.ts'
 import type { Answer, MemberStatus } from '../shared/house.ts'
-import type { HouseErrorCode, HouseState } from '../shared/house-protocol.ts'
+import { firstFreeShape } from '../shared/bots.ts'
+import type { HouseBot, HouseErrorCode, HouseState } from '../shared/house-protocol.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
+import type { HouseRoomSeat } from './room-logic.ts'
 import { EXPIRES_AFTER_MS } from './room-expiry.ts'
 import type { ReportedPerson, RoomReport } from './room-session.ts'
 
@@ -57,6 +59,8 @@ export interface Invitation {
   /** A world its people play together: the room is made for its lobby. */
   world?: true
   invited: (Person & { answer: Answer })[]
+  /** The bots that play along, in the order of the form; they sit after the people. */
+  bots?: HouseBot[]
   /** When it is over by itself, in milliseconds since 1970. */
   lapses: number
 }
@@ -72,6 +76,8 @@ export interface HouseGame {
   round: number
   /** Who plays this round, the one who invited first. */
   players: Person[]
+  /** The shapes of the bots that play along, in seat order, after the people. */
+  bots?: ShapeId[]
   /** Set once the round is over: the winner (a shape), or null for a draw. */
   over?: { winner: string | null }
   /** Who watches as a guest; a game kept before guests has none. */
@@ -143,6 +149,29 @@ function occupants(
   return [...present.map(({ member }) => member), ...kept(data, now)]
 }
 
+/**
+ * The shapes of the bots of the games being played in the house: nobody in it takes one while that
+ * game runs, since shapes are unique in a house. A bot of an invitation has no shape held yet.
+ */
+function botShapes(data: HouseData, now: number): ShapeId[] {
+  return data.games.filter((game) => isRunning(game, now)).flatMap((game) => game.bots ?? [])
+}
+
+/**
+ * The shapes somebody in the house has: those who have it open, those it keeps, and the bots of
+ * the games being played.
+ */
+export function heldShapes(
+  present: readonly Present[],
+  data: HouseData,
+  now: number,
+): Set<ShapeId> {
+  return new Set([
+    ...occupants(present, data, now).flatMap(({ shape }) => (shape === undefined ? [] : [shape])),
+    ...botShapes(data, now),
+  ])
+}
+
 /** What this person is doing in the house. */
 export function statusOf(data: HouseData, token: string, now: number): MemberStatus {
   const playing = data.games.some(
@@ -175,7 +204,9 @@ export function join(
   if (!before && new Set(rest.map((person) => person.token)).size >= HOUSE_LIMIT) {
     return { ok: false, error: 'house-full' }
   }
-  const holds = (candidate: ShapeId) => rest.some((person) => person.shape === candidate)
+  const bots = botShapes(data, now)
+  const holds = (candidate: ShapeId) =>
+    bots.includes(candidate) || rest.some((person) => person.shape === candidate)
   const had = before?.shape ?? kept(data, now).find((person) => person.token === token)?.shape
   const wanted = shape !== undefined && !holds(shape) ? shape : undefined
   const keptShape = had !== undefined && !holds(had) ? had : undefined
@@ -204,7 +235,9 @@ export function choose(
 ): Joined {
   if (statusOf(data, member.token, now) !== 'free') return { ok: false, error: 'not-free' }
   const rest = occupants(present, data, now).filter((person) => person.token !== member.token)
-  if (rest.some((person) => person.shape === shape)) return { ok: false, error: 'shape-taken' }
+  if (rest.some((person) => person.shape === shape) || botShapes(data, now).includes(shape)) {
+    return { ok: false, error: 'shape-taken' }
+  }
   return { ok: true, member: { ...member, shape } }
 }
 
@@ -237,8 +270,10 @@ function invitee(present: readonly Present[], id: string): Present | undefined {
 }
 
 /**
- * Somebody invites others to a game on a field. Everybody in it must be free and have a shape, so
- * that the room can be made with the shapes of the house; the invitation runs for a minute.
+ * Somebody invites others to a game on a field, with bots that play along. Everybody in it must be
+ * free and have a shape, so that the room can be made with the shapes of the house; a bot's shape
+ * is one nobody in the house has (the message has checked how many there are). The invitation runs
+ * for a minute.
  */
 export function invite(
   present: readonly Present[],
@@ -248,6 +283,7 @@ export function invite(
   field: FieldSettings,
   now: number,
   world = false,
+  bots: readonly HouseBot[] = [],
 ): Changed {
   const people: Present[] = []
   for (const id of ids) {
@@ -269,11 +305,17 @@ export function invite(
     if (typeof found === 'string') return { ok: false, error: found }
     invited.push({ ...found, answer: 'open' })
   }
+  // Shapes are unique in a house, so a bot never has the shape of somebody in it.
+  const held = heldShapes(present, data, now)
+  if (bots.some(({ shape }) => held.has(shape))) return { ok: false, error: 'shape-taken' }
   const invitation: Invitation = {
     from: inviter,
     field,
     ...(world ? { world: true as const } : {}),
     invited,
+    ...(bots.length === 0
+      ? {}
+      : { bots: bots.map(({ level, character, shape }) => ({ level, character, shape })) }),
     lapses: now + INVITATION_MS,
   }
   return { ok: true, data: { ...data, invitations: [...data.invitations, invitation] } }
@@ -331,6 +373,25 @@ export function playersOf(invitation: Invitation): Person[] {
 }
 
 /**
+ * The seats of the room for an invitation that is over: its players (the one who invited first),
+ * then its bots in the order of the form. A bot whose shape somebody has taken meanwhile (`held`,
+ * the shapes of the house) gets the first shape that nobody has, in the house or among the bots.
+ */
+export function seatsOf(invitation: Invitation, held: ReadonlySet<ShapeId>): HouseRoomSeat[] {
+  const people = playersOf(invitation).map(({ token, name, shape }) => ({ token, name, shape }))
+  const bots = invitation.bots ?? []
+  const taken = new Set([...held, ...people.map(({ shape }) => shape)])
+  const seated: HouseRoomSeat[] = [...people]
+  for (const [index, { level, character, shape }] of bots.entries()) {
+    const later = bots.slice(index + 1).map((bot) => bot.shape)
+    const free = taken.has(shape) ? firstFreeShape(new Set([...taken, ...later])) : shape
+    taken.add(free)
+    seated.push({ ai: { level, character }, shape: free })
+  }
+  return seated
+}
+
+/**
  * The invitations that are over, because everybody has answered or the minute is up: a room is
  * made for those with at least two players (`start`), the others are off. The house keeps only the
  * invitations that are still running.
@@ -349,12 +410,16 @@ export function settle(
   }
 }
 
-/** The room for an invitation is made: its first round is being played. */
+/**
+ * The room for an invitation is made, with these bots (their shapes in seat order): its first round
+ * is being played.
+ */
 export function gameMade(
   data: HouseData,
   invitation: Invitation,
   room: string,
   now: number,
+  bots: readonly ShapeId[] = [],
 ): HouseData {
   const game: HouseGame = {
     room,
@@ -362,6 +427,7 @@ export function gameMade(
     ...(invitation.world === true ? { world: true as const } : {}),
     round: 0,
     players: playersOf(invitation),
+    ...(bots.length === 0 ? {} : { bots: [...bots] }),
     heard: now,
   }
   return { ...data, games: [...data.games, game].slice(-GAMES_KEPT) }
@@ -390,7 +456,9 @@ export function reported(
     const before = [...guests, ...game.players].find(({ token }) => token === person.token)
     const others = occupants(present, data, now).filter(({ token }) => token !== person.token)
     const shape =
-      person.shape !== undefined && !others.some((other) => other.shape === person.shape)
+      person.shape !== undefined &&
+      !others.some((other) => other.shape === person.shape) &&
+      !botShapes(data, now).includes(person.shape)
         ? person.shape
         : undefined
     return {
@@ -413,6 +481,8 @@ export function reported(
           ...(game.world === true ? { world: true as const } : {}),
           round: report.round,
           players: game.players.filter((player) => report.playing.includes(player.token)),
+          // Bots never leave a room.
+          ...(game.bots === undefined ? {} : { bots: game.bots }),
           guests,
           heard: now,
         }
@@ -513,6 +583,7 @@ export function stateFor(
               id: idOf(person),
               answer: person.answer,
             })),
+            ...(invitation.bots === undefined ? {} : { bots: invitation.bots.length }),
           },
         }),
     ...(room === undefined ? {} : { room }),
@@ -525,6 +596,7 @@ export function stateFor(
         field: { ...game.field },
         players: game.players.map(idOf),
         guests: (game.guests ?? []).map(idOf),
+        ...(game.bots === undefined ? {} : { bots: [...game.bots] }),
       })),
     played: data.played ?? 0,
     ...(worlds.length === 0 ? {} : { worlds }),

@@ -1,7 +1,8 @@
 import { useImperativeHandle, useRef, useState } from 'react'
 import type { Ref, SyntheticEvent } from 'react'
 import type { HouseClientMessage, HouseState } from '../../shared/house-protocol.ts'
-import { CLASSIC_FIELD, maxPlayers } from '../../shared/room.ts'
+import { MAX_BOTS } from '../../shared/bots.ts'
+import { CLASSIC_FIELD, maxPlayers, PLAYER_LIMITS } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import { DEFAULT_WORLD_FIELD, WORLD_PLAYERS, isWorldField } from '../../shared/world/rules.ts'
 import { useText } from '../i18n/store.ts'
@@ -12,6 +13,10 @@ import { Choices } from '../play/Choices.tsx'
 import { FieldPicker } from '../play/FieldPicker.tsx'
 import { fieldLabel } from '../play/field.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
+import type { ShapeId } from '../shapes/shapes.ts'
+import { withFreeShapes } from './invite-bots.ts'
+import type { BotsFull, HouseBots } from './invite-bots.ts'
+import { InviteBots } from './InviteBots.tsx'
 import { nameOf } from './names.ts'
 
 interface InviteProps {
@@ -30,9 +35,18 @@ export interface InviteHandle {
 
 const checkboxId = (id: string) => `house-invite-person-${id}`
 
+/** The words of the invitation, with as many bots as play along (one text per number). */
+const BOTS_BODY = {
+  1: 'house.invited.bodyBots.1',
+  2: 'house.invited.bodyBots.2',
+  3: 'house.invited.bodyBots.3',
+  4: 'house.invited.bodyBots.4',
+} as const
+
 /**
- * Starting a game: choosing who plays among those who are free and have a shape, and the field (as
- * on the start screen), and inviting them. Only for somebody who is free and has a shape.
+ * Starting a game: choosing who plays among those who are free and have a shape, the bots that play
+ * along, and the field (as on the start screen), and inviting them. Only for somebody who is free
+ * and has a shape.
  */
 export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<InviteHandle> }) {
   const t = useText()
@@ -40,17 +54,35 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
   const [field, setField] = useState<FieldSettings>(() => getRoomChoice()?.field ?? CLASSIC_FIELD)
   // One game, or a world the invited play together: a world is never played on a small field.
   const [world, setWorld] = useState(false)
-  // Why "Nodig uit" sent nothing: nobody is ticked, or more than the field (or a world) takes.
-  const [problem, setProblem] = useState<'missing' | 'too-many' | null>(null)
+  // Bots play along in one game, never in a world (the countries are its bots).
+  const [chosenBots, setBots] = useState<HouseBots>([])
+  // Why "Nodig uit" sent nothing: nobody is ticked (with bots or without), or more than the field
+  // (or a world) takes.
+  const [problem, setProblem] = useState<'missing' | 'alone' | 'too-many' | null>(null)
 
   const free = state.members.filter(
     (member) => member.id !== state.you && member.status === 'free' && member.shape !== undefined,
   )
   // Somebody who was chosen and isn't free any more is left out.
   const people = chosen.filter((id) => free.some((member) => member.id === id))
-  // The one who invites plays too. People ticked before a smaller field was chosen stay ticked.
-  const most = world ? Math.min(maxPlayers(field), WORLD_PLAYERS.max) : maxPlayers(field)
-  const full = people.length >= most - 1
+  // The shapes of the house, which no bot gets: its people's and the bots' of its running games.
+  // A bot whose shape somebody took meanwhile moves on.
+  const held = new Set<ShapeId>([
+    ...state.members.flatMap(({ shape }): ShapeId[] => (shape === undefined ? [] : [shape])),
+    ...(state.games ?? []).flatMap((game) => game.bots ?? []),
+  ])
+  const bots = world ? [] : withFreeShapes(chosenBots, held)
+  // The one who invites plays too. People and bots chosen before a smaller field stay chosen.
+  const fieldMax = maxPlayers(field)
+  const most = world ? Math.min(fieldMax, WORLD_PLAYERS.max) : fieldMax
+  const others = people.length + bots.length
+  const full = others >= most - 1
+  const moreBots = Math.max(0, Math.min(MAX_BOTS - bots.length, most - 1 - others))
+  let botsFull: BotsFull = null
+  if (moreBots === 0) {
+    if (bots.length >= MAX_BOTS) botsFull = 'bots'
+    else botsFull = fieldMax >= PLAYER_LIMITS.max ? 'twelve' : 'field'
+  }
   const form = useRef<HTMLFormElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
 
@@ -72,11 +104,24 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
 
   function invite(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (people.length === 0 || people.length + 1 > most) {
-      setProblem(people.length === 0 ? 'missing' : 'too-many')
+    if (people.length === 0) {
+      // The bots stay: whoever is invited next plays with them.
+      setProblem(bots.length === 0 ? 'missing' : 'alone')
       return
     }
-    send({ type: 'invite', people, field, ...(world ? { world: true as const } : {}) })
+    if (others + 1 > most) {
+      setProblem('too-many')
+      return
+    }
+    send({
+      type: 'invite',
+      people,
+      field,
+      ...(world ? { world: true as const } : {}),
+      ...(bots.length === 0
+        ? {}
+        : { bots: bots.map(({ level, character, shape }) => ({ level, character, shape })) }),
+    })
     setChosen([])
   }
 
@@ -118,6 +163,21 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
               )
             })}
           </fieldset>
+          {/* A world has no bots: the countries are its bots (#160). */}
+          {!world && (
+            <InviteBots
+              bots={bots}
+              onChange={(next) => {
+                setProblem(null)
+                setBots(next)
+              }}
+              field={field}
+              held={held}
+              more={moreBots}
+              full={botsFull}
+              fieldMax={fieldMax}
+            />
+          )}
           <Choices
             legend={t('world.mode.legend')}
             value={world ? 'world' : 'single'}
@@ -144,12 +204,14 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
             <p className="message" role="alert">
               {problem === 'missing'
                 ? t('house.invite.pickSomeone')
-                : t(
-                    world && maxPlayers(field) > WORLD_PLAYERS.max
-                      ? 'play.worldMaxPlayers'
-                      : 'play.fieldMaxPlayers',
-                    { count: most },
-                  )}
+                : problem === 'alone'
+                  ? t('house.invite.botsAlone')
+                  : t(
+                      world && maxPlayers(field) > WORLD_PLAYERS.max
+                        ? 'play.worldMaxPlayers'
+                        : 'play.fieldMaxPlayers',
+                      { count: most },
+                    )}
             </p>
           )}
           <button type="submit" className="button button-primary">
@@ -188,9 +250,14 @@ export function InvitationCard({ state, send }: InviteProps) {
         })}
       </h3>
       <p>
-        {t(invitation.world === true ? 'house.invited.bodyWorld' : 'house.invited.body', {
-          field: fieldLabel(t, invitation.field),
-        })}
+        {t(
+          invitation.world === true
+            ? 'house.invited.bodyWorld'
+            : invitation.bots === undefined
+              ? 'house.invited.body'
+              : BOTS_BODY[invitation.bots as keyof typeof BOTS_BODY],
+          { field: fieldLabel(t, invitation.field) },
+        )}
       </p>
       <div className="actions">
         <button

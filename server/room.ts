@@ -21,7 +21,7 @@ import {
   seatCountOf,
   upgradeRoom,
 } from './room-logic.ts'
-import type { HouseSeat, RoomState } from './room-logic.ts'
+import type { HouseRoomSeat, HouseSeat, RoomState } from './room-logic.ts'
 import { CLOSE_ROOM_FULL, RoomSession } from './room-session.ts'
 import type { Host } from './room-session.ts'
 
@@ -90,21 +90,23 @@ export class Room extends DurableObject<Env> {
 
   /**
    * Makes the room with this code for a house (`house` is its code), with every seat taken by the
-   * people who said yes to an invitation; false when it already exists. With `world` the room is
+   * people who said yes to an invitation and the bots that play along after them; false when it already exists. With `world` the room is
    * the lobby of a world they play together. Called by the house, which also gives the id the
    * archive knows it by (`houseId`), kept next to every game of the room.
    */
   async createForHouse(
     code: string,
     field: FieldSettings,
-    seats: HouseSeat[],
+    seats: HouseRoomSeat[],
     house: string,
     world = false,
     houseId?: string,
   ): Promise<boolean> {
+    // A world is for people: the countries are its bots.
+    const people = seats.filter((seat): seat is HouseSeat => !('ai' in seat))
     const made = await this.make(
       code,
-      world ? newHouseLobbyRoom(field, seats, house) : newHouseRoom(field, seats, house),
+      world ? newHouseLobbyRoom(field, people, house) : newHouseRoom(field, seats, house),
     )
     if (made && houseId !== undefined) this.ctx.storage.kv.put(HOUSE_ID_KEY, houseId)
     return made

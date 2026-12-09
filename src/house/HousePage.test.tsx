@@ -177,6 +177,30 @@ describe('HousePage', () => {
     expect(screen.getByText('Je bent nog alleen. Geef de code aan de anderen.')).toBeVisible()
   })
 
+  it('cannot choose the shape of a bot that plays a game of the house', async () => {
+    const { sockets } = setup()
+    await enter()
+    const socket = await connected(sockets)
+    socket.receive({
+      ...house([
+        { id: 'a', name: 'Anna', status: 'free' },
+        { id: 'b', name: 'Bas', shape: 'star', status: 'playing' },
+        { id: 'c', name: 'Cor', shape: 'moon', status: 'playing' },
+      ]),
+      games: [
+        {
+          room: 'BCDF',
+          field: { width: 7, height: 7, winLength: 5 },
+          players: ['b', 'c'],
+          guests: [],
+          bots: ['cross', 'circle'],
+        },
+      ],
+    })
+    expect(screen.getByRole('button', { name: 'kruis, van Bot 1' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'cirkel, van Bot 2' })).toBeDisabled()
+  })
+
   it('chooses a shape, and the shapes of the others cannot be chosen', async () => {
     const { sockets } = setup()
     const user = await enter()
@@ -1156,6 +1180,276 @@ describe.each([
         },
       })
       expect(screen.getByRole('status')).toHaveTextContent(worldWaits)
+      expect(dutchLeaks(language)).toEqual([])
+    })
+  },
+)
+
+describe('bots in a game of the house', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+  })
+
+  const free = (id: string, name: string, shape: HouseMember['shape']): HouseMember => ({
+    id,
+    name,
+    shape,
+    status: 'free',
+  })
+
+  const family = () =>
+    house([
+      free('a', 'Anna', 'heart'),
+      free('b', 'Bas', 'star'),
+      free('c', 'Cor', 'moon'),
+      free('d', 'Dirk', 'bolt'),
+    ])
+
+  /** Comes into the house with Bas, Cor and Dirk free, and answers the form. */
+  async function form() {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(family())
+    return {
+      user,
+      socket,
+      form: within(screen.getByRole('form', { name: 'Een spel beginnen' })),
+    }
+  }
+
+  it('invites with bots: the first free shape of the house, as strong as the last bot', async () => {
+    const { user, socket, form: inForm } = await form()
+    const bots = within(inForm.getByRole('group', { name: 'Bots' }))
+    await user.click(inForm.getByRole('button', { name: /^Groot/ }))
+    expect(bots.getByText('Er kunnen er nog 4 bij.')).toBeVisible()
+    await user.click(bots.getByRole('button', { name: '+ Bot erbij' }))
+    // A single bot is called "Bot", and gets the focus.
+    expect(bots.getByRole('button', { name: 'Bot instellen' })).toHaveFocus()
+    await user.click(bots.getByRole('button', { name: 'Bot instellen' }))
+    await user.click(bots.getByRole('button', { name: /^Moeilijk/ }))
+    await user.click(bots.getByRole('button', { name: '+ Bot erbij' }))
+    expect(bots.getByRole('button', { name: 'Bot 2 instellen' })).toHaveAccessibleDescription(
+      'Moeilijk, Gewoon',
+    )
+    await user.click(inForm.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(inForm.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toEqual({
+      type: 'invite',
+      people: ['b'],
+      field: { width: 15, height: 15, winLength: 5 },
+      // The cross and the circle: nobody in the house has them.
+      bots: [
+        { level: 'hard', character: 'balanced', shape: 'cross' },
+        { level: 'hard', character: 'balanced', shape: 'circle' },
+      ],
+    })
+  })
+
+  it('counts the bots with the people against what the field takes', async () => {
+    const { user, form: inForm } = await form()
+    const bots = within(inForm.getByRole('group', { name: 'Bots' }))
+    // Classic 3 × 3 takes three players: Anna, Bas and a bot.
+    await user.click(inForm.getByRole('button', { name: /^Klassiek/ }))
+    await user.click(inForm.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(bots.getByRole('button', { name: '+ Bot erbij' }))
+    expect(bots.getByRole('button', { name: '+ Bot erbij' })).toBeDisabled()
+    expect(bots.getByText('Op dit veld kunnen hooguit 3 spelers.')).toBeVisible()
+    expect(inForm.getByRole('checkbox', { name: 'Cor' })).toBeDisabled()
+    // The only bot can go too; the focus goes to the way to add one.
+    await user.click(bots.getByRole('button', { name: 'Bot instellen' }))
+    await user.click(bots.getByRole('button', { name: 'Weghalen' }))
+    expect(bots.queryByRole('button', { name: /instellen/ })).not.toBeInTheDocument()
+    expect(bots.getByRole('button', { name: '+ Bot erbij' })).toHaveFocus()
+    expect(inForm.getByRole('checkbox', { name: 'Cor' })).toBeEnabled()
+  })
+
+  it('takes four bots at most', async () => {
+    const { user, form: inForm } = await form()
+    const bots = within(inForm.getByRole('group', { name: 'Bots' }))
+    await user.click(inForm.getByRole('button', { name: /^Groot/ }))
+    for (let count = 0; count < 4; count++) {
+      await user.click(bots.getByRole('button', { name: '+ Bot erbij' }))
+    }
+    expect(bots.getByRole('button', { name: '+ Bot erbij' })).toBeDisabled()
+    expect(bots.getByText('Vier bots is het meeste.')).toBeVisible()
+    expect(bots.getByRole('button', { name: 'Bot 4 instellen' })).toBeVisible()
+  })
+
+  it('sends nothing with bots alone, says why, and keeps the bots', async () => {
+    const { user, socket, form: inForm } = await form()
+    const bots = within(inForm.getByRole('group', { name: 'Bots' }))
+    const sent = socket.sent.length
+    await user.click(bots.getByRole('button', { name: '+ Bot erbij' }))
+    await user.click(inForm.getByRole('button', { name: 'Nodig uit' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Nodig ook iemand uit. Bots spelen mee met de familie; alleen tegen bots speel je bij Tegen een bot.',
+    )
+    expect(socket.sent).toHaveLength(sent)
+    expect(bots.getByRole('button', { name: 'Bot instellen' })).toBeVisible()
+  })
+
+  it('gives a bot whose shape somebody takes meanwhile the next free shape', async () => {
+    const { user, socket, form: inForm } = await form()
+    const bots = within(inForm.getByRole('group', { name: 'Bots' }))
+    await user.click(bots.getByRole('button', { name: '+ Bot erbij' }))
+    // Dirk takes the cross.
+    socket.receive(
+      house([
+        free('a', 'Anna', 'heart'),
+        free('b', 'Bas', 'star'),
+        free('c', 'Cor', 'moon'),
+        free('d', 'Dirk', 'cross'),
+      ]),
+    )
+    await user.click(inForm.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(inForm.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toMatchObject({
+      bots: [{ level: 'medium', character: 'balanced', shape: 'circle' }],
+    })
+  })
+
+  it('has no bots in a world: the countries are its bots', async () => {
+    const { user, socket, form: inForm } = await form()
+    await user.click(
+      within(inForm.getByRole('group', { name: 'Bots' })).getByRole('button', {
+        name: '+ Bot erbij',
+      }),
+    )
+    await user.click(inForm.getByRole('button', { name: 'Wereld' }))
+    expect(inForm.queryByRole('group', { name: 'Bots' })).not.toBeInTheDocument()
+    await user.click(inForm.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(inForm.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toEqual({
+      type: 'invite',
+      people: ['b'],
+      field: { width: 7, height: 7, winLength: 5 },
+      world: true,
+    })
+  })
+
+  it('says how many bots play along in an invitation', async () => {
+    const { socket } = await form()
+    socket.receive({
+      ...house([
+        { id: 'a', name: 'Anna', shape: 'heart', status: 'invited' },
+        { id: 'b', name: 'Bas', shape: 'star', status: 'inviting' },
+      ]),
+      invitation: {
+        from: 'b',
+        field: { width: 7, height: 7, winLength: 5 },
+        people: [{ id: 'a', answer: 'open' }],
+        bots: 3,
+      },
+    })
+    expect(
+      within(screen.getByRole('region', { name: 'Bas nodigt je uit' })).getByText(
+        'Voor een spel op 7 × 7, vijf op een rij, met drie bots. Je hebt een minuut om te antwoorden.',
+      ),
+    ).toBeVisible()
+  })
+})
+
+describe.each([
+  {
+    language: 'en',
+    enter: 'Come in',
+    invite: 'Start a game',
+    bots: 'Bots',
+    add: '+ Add a bot',
+    big: /^Big15/,
+    alone:
+      'Invite someone too. Bots play along with the family; to play against bots only, go to Against a bot.',
+    twelve: 'Twelve players is the most. Untick someone or remove a bot.',
+    inviteButton: 'Invite',
+    invited: 'Bas invites you',
+    body: 'To a game on 7 × 7, five in a row, with one bot. You have a minute to answer.',
+  },
+  {
+    language: 'fy',
+    enter: 'Kom deryn',
+    invite: 'In spul begjinne',
+    bots: 'Bots',
+    add: '+ Bot derby',
+    big: /^Grut15/,
+    alone:
+      'Noegje ek ien út. Bots spylje mei de famylje mei; allinnich tsjin bots spilest by Tsjin in bot.',
+    twelve: 'Tolve spilers is it measte. Helje ien of in bot fuort.',
+    inviteButton: 'Noegje út',
+    invited: 'Bas noeget dy út',
+    body: 'Foar in spul op 7 × 7, fiif op in rige, mei ien bot. Do hast in minút om te antwurdzjen.',
+  },
+] as const)(
+  'bots in the house in $language',
+  ({
+    language,
+    enter: button,
+    invite,
+    bots,
+    add,
+    big,
+    alone,
+    twelve,
+    inviteButton,
+    invited,
+    body,
+  }) => {
+    it('adds bots, says what stops them, and shows an invitation with a bot', async () => {
+      setLanguage(language)
+      setName('Anna')
+      const { sockets } = setup()
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: button }))
+      const socket = await connected(sockets)
+      const shapes = [
+        'star',
+        'moon',
+        'bolt',
+        'square',
+        'diamond',
+        'plus',
+        'cross',
+        'circle',
+        'oval',
+      ] as const
+      socket.receive(
+        house([
+          { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
+          ...shapes.map((shape, index) => ({
+            id: `p${index.toString()}`,
+            name: `P${index.toString()}`,
+            shape,
+            status: 'free' as const,
+          })),
+        ]),
+      )
+      const form = within(screen.getByRole('form', { name: invite }))
+      const group = within(form.getByRole('group', { name: bots }))
+      await user.click(group.getByRole('button', { name: add }))
+      await user.click(form.getByRole('button', { name: inviteButton }))
+      expect(screen.getByRole('alert')).toHaveTextContent(alone)
+      expect(dutchLeaks(language)).toEqual([])
+      // Nine people and two bots make twelve with Anna.
+      await user.click(form.getByRole('button', { name: big }))
+      for (const box of form.getAllByRole('checkbox')) await user.click(box)
+      await user.click(group.getByRole('button', { name: add }))
+      expect(group.getByRole('button', { name: add })).toBeDisabled()
+      expect(group.getByText(twelve)).toBeVisible()
+      expect(dutchLeaks(language)).toEqual([])
+
+      socket.receive({
+        ...house([
+          { id: 'a', name: 'Anna', shape: 'heart', status: 'invited' },
+          { id: 'b', name: 'Bas', shape: 'star', status: 'inviting' },
+        ]),
+        invitation: {
+          from: 'b',
+          field: { width: 7, height: 7, winLength: 5 },
+          people: [{ id: 'a', answer: 'open' }],
+          bots: 1,
+        },
+      })
+      expect(within(screen.getByRole('region', { name: invited })).getByText(body)).toBeVisible()
       expect(dutchLeaks(language)).toEqual([])
     })
   },

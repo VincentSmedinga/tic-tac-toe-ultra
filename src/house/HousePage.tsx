@@ -23,6 +23,7 @@ import { Link } from '../online/Link.tsx'
 import { housePath, navigate, roomPath } from '../online/route.ts'
 import { Lost } from '../online/RoomPage.tsx'
 import { useScrollToTop } from '../online/scroll.ts'
+import { botName } from '../play/computer.ts'
 import { ShapePicker } from '../play/ShapePicker.tsx'
 import { HouseGames } from './HouseGames.tsx'
 import { InvitationCard, InviteForm, PlayingCard } from './Invite.tsx'
@@ -305,6 +306,11 @@ export function HouseView({
   const taken: Partial<Record<ShapeId, string>> = {}
   for (const member of state.members) {
     if (member.id !== state.you && member.shape) taken[member.shape] = nameOf(t, member)
+  }
+  // And the bots of the games being played: "Bot", or "Bot 1", "Bot 2" … in their game.
+  for (const game of state.games ?? []) {
+    const bots = game.bots ?? []
+    for (const [index, shape] of bots.entries()) taken[shape] ??= botName(t, index, bots.length)
   }
 
   return (

@@ -578,6 +578,7 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
 - **Inviting.** You choose one or more free players and the field (the same choices as on the start screen) and send it.
   The invited see "<naam> nodigt je uit" with "Speel mee" and "Nee, dank je".
   Next to everyone invited to the same room the house shows how they answered: "Ook uitgenodigd", "Uitnodiging geaccepteerd" or "Uitnodiging afgeslagen".
+  _Later (2026-12-07, #139):_ bots can play along as well, see the bots below. The rest stays.
 - **An invitation lapses after one minute.** The room starts when everybody has answered or the minute is over, with those who said yes, as soon as there are at least two (the one who invited counts); with fewer the invitation is off, and the one who invited is told.
   The house makes the room and sends everybody to it: nobody types a code. The one who invited holds the first seat and is the room's owner.
 - **After a game "Stoppen" goes back to the house**, not to the start screen, for a room made from a house. A rematch in the same room works as in any room.
@@ -611,6 +612,26 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
   The house counts the rounds its rooms have stored (`played` in its state), and the app asks for the list again when that number grows.
   Why: a code is used again once a house is gone, so it can't name the games of one house; the archive already keeps the games and their ranks, and the house would only keep a copy.
   Alternatives: the code as the id; the house keeping its played games itself.
+- **Whoever starts a game in a house can add bots to it, and they sit after the people** (2026-12-07, #139, part of #134).
+  "Een spel beginnen" has a part "Bots" under "Wie speelt er mee?", with the rows and "+ Bot erbij" of the screen against bots, starting without bots; at most four (`MAX_BOTS`), counted with the people against the twelve of a room and what the field takes.
+  The room starts as without bots: with at least two people who said yes, the one who invited counted; bots alone never play, and "Nodig uit" with bots and nobody ticked says so and points to Tegen een bot.
+  The seats are the one who invited, those who said yes in their order, then the bots in the order of the form, called "Bot" or "Bot 1", "Bot 2" …; after the start nobody adds, changes or removes them.
+  Bots are never people of the house: never in "Wie er is", never guests, and never in a world (the countries are its bots).
+  Why: the one who invited keeps the first seat as the room's owner, the people keep the order they had, and the bots' numbers follow the form.
+  Alternative: mixing bots between the people (nothing gains, and the numbers would jump).
+- **A bot's shape is one that nobody in the whole house has, not only in the room** (2026-12-07, #139).
+  A new bot gets the first free shape in the order of the shapes, skipping the house and the other bots; the house refuses a bot with somebody's shape.
+  Why: shapes are unique in a house, so a bot with somebody's shape would read as that person on the board and in the games of the house.
+  Alternative: free in the room only (more shapes, but confusing).
+- **The house holds a bot's shape while its game runs, not while it invites; a bot whose shape is taken during the invitation moves on** (2026-12-09, #139).
+  Somebody who is free may take a bot's shape during the minute of an invitation: the house then gives that bot the first shape nobody has when it makes the room, and the form does the same while it is open.
+  While the game runs its bots' shapes are held like a player's: nobody chooses them or comes in with them, and the shape picker shows them as "kruis, van Bot 1".
+  Why: the state names the bots of a running game (`games`), so the picker can say whose a shape is; the bots of an invitation are known only to its people, so holding them would refuse a shape with nobody to see who has it.
+  Alternatives: holding the bots' shapes from the invitation on (the state would need to show them to everybody); never holding them (a person and a bot with one shape on the house's list).
+- **An invitation says the number of bots in words**: "met één bot" up to "met vier bots", one text per number (2026-12-07, #139).
+  Why: it reads as a sentence and every language says its own numbers; there are only four.
+  Alternative: a plural text with a digit.
+- **Not now:** more than four bots in a game (#134); bots joining a game after it started, or as guests; bots as people of the house.
 - **Not now:** a chat and sending emoji; a ban, a "leave the house" button, and removing somebody who isn't free.
 
 ## World

@@ -47,6 +47,16 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - The state has `worlds`: the worlds the house's people started (a game with `worldId`), newest first and at most ten (`WORLDS_SHOWN`), each with its id, its field and its players' names and shapes as the house knew them, with the `number` the house gives a name while that person is in its list (`house-session.test.ts`).
 - The house doesn't know how a world goes: the app asks each world (`GET /api/worlds/:id`, without a token) when the list of ids changes (`HouseDeps.worlds`, `HousePage.test.tsx`).
 
+## Bots in an invitation
+
+- `invite` takes `bots` (#139): one to four (`MAX_BOTS`), each with a level, a character and a shape of its own, counted with the people against the twelve of a room and the field (`house-protocol.test.ts`); never with `world`.
+- The house refuses a bot whose shape somebody in the house has (`heldShapes`: who has it open, who it keeps and the bots of its running games) with `shape-taken`; it doesn't hold the bots' shapes of an invitation.
+- The invitation keeps the bots, and the state's `invitation` says how many (`bots`), to the one who invites and to the invited.
+- When it starts, `seatsOf` makes the seats: the one who invited, those who said yes, then the bots in the order of the form; a bot whose shape somebody took meanwhile gets the first shape nobody has (`house-logic.test.ts`, `house-session.test.ts`).
+- `createForHouse` takes those seats (`HouseRoomSeat`: a person, or a bot with `ai` and a shape); the room plays the bots as any room does (#138, `room-logic.test.ts`).
+- The game of the house keeps the bots' shapes (`bots`), and the state's `games` has them after the players; bots never leave a room, so a rematch keeps them.
+- While that game runs its bots' shapes are held: `choose` answers `shape-taken`, `join` doesn't give one, and a guest doesn't bring one (`house-logic.test.ts`); the shape picker shows them as "<vorm>, van Bot 1" (`HousePage.test.tsx`).
+
 ## Inviting to a world
 
 - `invite` takes `world: true` for a world its people play together (#160, [world.md](world.md)) instead of one game: the field must be one a world is played on (`isWorldField`: more than 36 cells) and at most eight play, the one who invites counted (`WORLD_PLAYERS`); both are checked by the schema (`house-protocol.test.ts`).
@@ -82,6 +92,12 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - The start screen's "Maak een huis" makes one; its code field takes four letters or, once a digit is typed, six digits.
 - "Een spel beginnen" (`Invite.tsx`) is for somebody free with a shape: the free people with a shape as checkboxes, the `FieldPicker` (starting from the field of the last room), and "Nodig uit".
 - The checkboxes stop at what the field takes; people ticked for a bigger field stay ticked, and "Nodig uit" then says "Op dit veld kunnen hooguit {count} spelers." where it says "Kies wie er meespeelt." when nobody is ticked, and sends nothing.
+- The part "Bots" of "Een spel beginnen" (`InviteBots.tsx`) has a row per bot (`BotRow`, as on the screen against bots), each of which can go, and "+ Bot erbij", which says how many more can come, or "Vier bots is het meeste.", "Twaalf spelers is het meeste. Haal iemand of een bot weg." or "Op dit veld kunnen hooguit {count} spelers."
+- A new bot gets the first shape nobody in the house or among the bots has, and copies the last bot's level and character (`invite-bots.ts`); a bot whose shape somebody takes meanwhile moves on to the first free one.
+- The checkboxes count the bots too; "Nodig uit" with bots and nobody ticked sends nothing and says "Nodig ook iemand uit. …", and the bots stay.
+- The part is hidden with "Wereld", and no bots are sent then (`HousePage.test.tsx`).
+- An invitation with bots says "met één bot" up to "met vier bots" (`house.invited.bodyBots.1` to `.4`).
+- "Spellen in het huis" lists a game's bots after its people, as "Bot" or "Bot 1", "Bot 2" … (`HouseGames.test.tsx`).
 - "Een spel beginnen" starts with the choice "Eén spel" or "Wereld" (`Choices`, as on the start screen); Wereld offers only fields of more than 36 cells (`allowed: isWorldField`), puts 7 × 7 with five in a row in place of a smaller field, and stops the checkboxes at eight people, saying "In een wereld kunnen hooguit 8 spelers." when more are ticked.
 - An invitation to a world shows "<naam> nodigt je uit voor een wereld", and the line after a yes says the world starts.
 - An invitation shows "<naam> nodigt je uit" with "Speel mee" and "Nee, dank je"; after yes, and for the one who invited, a line says the house waits for the others.
@@ -94,4 +110,4 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - In a room of a house a guest sees the game with "Je kijkt mee." and "Stoppen met kijken", which goes back to the house; the room is not remembered as the browser's room (`RoomPage.test.tsx`).
 - The players see "<naam> kijkt mee" for five seconds (`ARRIVAL_MS`) and the row of guests (`Guests.tsx`), also in full screen mode; the owner has "Uitnodigen" next to a guest who can get a seat.
 - An invited guest sees "<naam> vraagt of je meespeelt" under the board; after yes, "Je speelt mee vanaf de volgende ronde."
-- Tests: `HousePage.test.tsx`, `HouseGames.test.tsx` and `Guests.test.tsx` (in Dutch, English and Frisian), `StartScreen.test.tsx`, `e2e/house.spec.ts` (two browsers in one house; three where one invites two, one says yes, they play and "Stoppen" goes back; three where one removes another), `e2e/house-guests.spec.ts` (a third browser watches a game of two, then plays the next round), `e2e/world-house.spec.ts` (two where one invites to a world, they choose countries, start it and come back); stories: `HousePage.stories.tsx`, `Guests.stories.tsx`.
+- Tests: `HousePage.test.tsx`, `HouseGames.test.tsx` and `Guests.test.tsx` (in Dutch, English and Frisian), `StartScreen.test.tsx`, `e2e/house.spec.ts` (two browsers in one house; three where one invites two, one says yes, they play and "Stoppen" goes back; three where one removes another), `e2e/house-guests.spec.ts` (a third browser watches a game of two, then plays the next round), `e2e/world-house.spec.ts` (two where one invites to a world, they choose countries, start it and come back), `e2e/house-bots.spec.ts` (two where one invites the other with a bot, and they play it to its end); stories: `HousePage.stories.tsx`, `Guests.stories.tsx`.

@@ -6,6 +6,7 @@ import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
 import { Link } from '../online/Link.tsx'
 import { navigate, roomPath, worldPath } from '../online/route.ts'
+import { botName } from '../play/computer.ts'
 import { fieldLabel } from '../play/field.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import { useShapeNames } from '../shapes/names.ts'
@@ -51,7 +52,15 @@ export function HouseGames({ state, played, failed = false, worlds = {} }: House
                 const found = member(id)
                 return found ? [found] : []
               })
-              const names = list(players.map((player) => nameOf(t, player)))
+              // The bots play along after the people: "Bot", or "Bot 1", "Bot 2" … (#139).
+              const bots = (game.bots ?? []).map((shape, index, all) => ({
+                shape,
+                name: botName(t, index, all.length),
+              }))
+              const names = list([
+                ...players.map((player) => nameOf(t, player)),
+                ...bots.map(({ name }) => name),
+              ])
               return (
                 <li key={game.room} className="house-game">
                   <span className="game-players">
@@ -61,6 +70,12 @@ export function HouseGames({ state, played, failed = false, worlds = {} }: House
                           <ShapeIcon shape={player.shape} size={28} decorative />
                         )}
                         {nameOf(t, player)}
+                      </span>
+                    ))}
+                    {bots.map((bot) => (
+                      <span key={bot.shape} className="game-player">
+                        <ShapeIcon shape={bot.shape} size={28} decorative />
+                        {bot.name}
                       </span>
                     ))}
                   </span>

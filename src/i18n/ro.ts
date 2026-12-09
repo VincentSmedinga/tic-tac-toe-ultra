@@ -331,8 +331,17 @@ export const ro: Dictionary = {
   'house.invite.needShape': 'Alege-ți mai întâi forma, apoi îi poți invita pe ceilalți.',
   'house.invite.button': 'Invită',
   'house.invite.pickSomeone': 'Alege cine joacă.',
+  'house.invite.bots': 'Boți',
+  'house.invite.twelve':
+    'Doisprezece jucători sunt cel mult. Debifează pe cineva sau scoate un bot.',
+  'house.invite.botsAlone':
+    'Invită și pe cineva. Boții joacă alături de familie; doar împotriva boților joci la Împotriva unui bot.',
   'house.invited.title': '{name} te invită',
   'house.invited.body': 'La un joc pe {field}. Ai un minut să răspunzi.',
+  'house.invited.bodyBots.1': 'La un joc pe {field}, cu un bot. Ai un minut să răspunzi.',
+  'house.invited.bodyBots.2': 'La un joc pe {field}, cu doi boți. Ai un minut să răspunzi.',
+  'house.invited.bodyBots.3': 'La un joc pe {field}, cu trei boți. Ai un minut să răspunzi.',
+  'house.invited.bodyBots.4': 'La un joc pe {field}, cu patru boți. Ai un minut să răspunzi.',
   'house.invited.yes': 'Joacă',
   'house.invited.no': 'Nu, mulțumesc',
   'house.waiting':

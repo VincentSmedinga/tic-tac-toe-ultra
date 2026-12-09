@@ -180,23 +180,31 @@ export interface HouseSeat {
   shape: ShapeId
 }
 
+/** A bot a house seats in the room it makes, after the people: how it plays and its shape. */
+export interface HouseBotSeat {
+  ai: Bot
+  shape: ShapeId
+}
+
+export type HouseRoomSeat = HouseSeat | HouseBotSeat
+
 /**
- * A room made by a house for the people who said yes to an invitation (the one who invited first):
- * every seat is taken and has its shape, so the game is on from the start and nobody else can sit down.
+ * A room made by a house for the people who said yes to an invitation (the one who invited first),
+ * and the bots that play along after them: every seat is taken and has its shape, so the game is on
+ * from the start and nobody else can sit down.
  */
 export function newHouseRoom(
   field: FieldSettings,
-  seats: readonly HouseSeat[],
+  seats: readonly HouseRoomSeat[],
   house: string,
 ): RoomState {
   return {
     ...newRoom(field, seats.length),
-    seats: seats.map(({ token, name, shape }, index) => ({
-      token,
-      id: seatId(index),
-      name,
-      shape,
-    })),
+    seats: seats.map((seat, index): Seat => {
+      const id = seatId(index)
+      if ('ai' in seat) return { id, ai: { ...seat.ai }, shape: seat.shape }
+      return { token: seat.token, id, name: seat.name, shape: seat.shape }
+    }),
     house,
   }
 }
