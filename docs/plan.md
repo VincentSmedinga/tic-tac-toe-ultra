@@ -744,6 +744,9 @@ Issue #177, milestone `8 · Azië`, in five pull requests: #178 the map data, #1
 - **The Analyst drafts the characters of the 46 new countries, and the family corrects them** (2026-12-10), in #178 until it was built and from then on in the one data file (`characters.ts`).
   Alternative: the family fills in the table first, and the map waits for it.
 - **A world names its map, and a world made before it names none and is Europe** (2026-12-10, #179).
+  It names it as a code (`europe`, `asia`) in its storage, next to the state of the rules rather than in it, since the rules take the map as an argument; a request, a world and a summary without one are Europe, so nothing is migrated and an app from before keeps making the worlds it did.
+  Why: the worlds and the archive's summaries from before stay as they are and still read.
+  Alternatives: migrating every stored world and summary to name Europe; the map in the rules' `World`.
 - **Assumed by the Analyst and approved by Vincent** (2026-12-10): Europa is the tile chosen first in Nieuwe wereld, and the choice isn't remembered; Turkey or Cyprus stays your country when you switch maps; the end says the map's name for Europe too ("Europa is van jou!" in place of "De wereld is van jou!"); Romanian, which isn't reviewed, gets the new names too, as for Europe.
 - **One script builds every map, each from a config of its own, and Europe's files stay byte for byte the same** (2026-12-10, #178).
   Only Asia's countries snap together on import (0.0001°), which the Golan needs to share its edges with Israel and Syria: with snap, Europe's map comes out different, so Europe doesn't snap.

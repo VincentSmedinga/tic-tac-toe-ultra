@@ -163,6 +163,7 @@ export function worldWith(
 export function viewOf(world: World): WorldView {
   return {
     id: WORLD_ID,
+    map: 'europe',
     ...world,
     players: [...world.players],
     battles: [...world.battles],

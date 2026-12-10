@@ -414,6 +414,7 @@ const WORLD_FIELD = { width: 7, height: 7, winLength: 5 }
 function worldView(id: string, winner: string | null, ended: boolean): WorldView {
   return {
     id,
+    map: 'europe',
     field: WORLD_FIELD,
     players: [
       { id: '1', name: 'Opa', shape: 'fort', country: 'NLD', lives: 3 },

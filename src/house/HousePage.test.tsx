@@ -247,6 +247,7 @@ describe('the worlds of a house', () => {
         ok: true as const,
         value: {
           id,
+          map: 'europe' as const,
           field: { width: 7, height: 7, winLength: 5 },
           players: [
             { id: '1', name: 'Anna', shape: 'heart' as const, country: 'NLD', lives: 3 },

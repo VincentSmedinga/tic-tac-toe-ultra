@@ -154,6 +154,7 @@ describe('ArchiveQueue', () => {
 
 const SUMMARY: WorldSummary = {
   id: 'world00000000001',
+  map: 'europe',
   field: { width: 7, height: 7, winLength: 5 },
   players: [{ id: '1', shape: 'cross', name: '', country: 'NLD', lives: 3, countries: 1 }],
   owners: { NLD: { kind: 'player', id: '1' }, BEL: { kind: 'bot', country: 'BEL' } },

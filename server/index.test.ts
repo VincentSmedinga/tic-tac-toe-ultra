@@ -34,7 +34,9 @@ const HOUSE_GAME = {
 /** A battle of a world, as the archive answers it: with its world. */
 const BATTLE = { ...STORED, id: 'battlebattlebatt', worldId: 'worldworldworldw' }
 
-/** A world of a browser, as the archive lists it. */
+/**
+ * A world of a browser, as the archive lists it: kept before worlds named their map, so with none.
+ */
 const LISTED = {
   id: 'worldworldworldw',
   field: { width: 7, height: 7, winLength: 5 },
@@ -393,7 +395,8 @@ describe('the worlds of a browser', () => {
     expect(response.status).toBe(200)
     const body = await response.json()
     expect(body).toEqual({ worlds: [LISTED] })
-    expect(worldListSchema.safeParse(body).success).toBe(true)
+    // A summary kept before worlds named their map is Europe.
+    expect(worldListSchema.parse(body).worlds[0]?.map).toBe('europe')
     expect(worldsAsked).toEqual([TOKEN])
     expect(worlds.size).toBe(0)
   })
@@ -582,8 +585,15 @@ describe('a world', () => {
     const seen = await call(`/api/worlds/${id}`, undefined, env)
     expect(seen.status).toBe(200)
     expect(seen.headers.get('Cache-Control')).toBeNull()
-    const world = await seen.json<{ id: string; you?: string; owners: Record<string, unknown> }>()
+    const world = await seen.json<{
+      id: string
+      map: string
+      you?: string
+      owners: Record<string, unknown>
+    }>()
     expect(world.id).toBe(id)
+    // Made without a map, as by an app from before maps: Europe.
+    expect(world.map).toBe('europe')
     expect(world.you).toBeUndefined()
     expect(world.owners.NLD).toEqual({ kind: 'player', id: '1' })
     expect(JSON.stringify(world)).not.toContain(TOKEN)
@@ -608,6 +618,8 @@ describe('a world', () => {
       { ...NEW, country: 'ZZZ' },
       { ...NEW, country: 'nld' },
       { ...NEW, shape: 'unicorn' },
+      { ...NEW, map: 'africa' },
+      { ...NEW, map: 'asia' },
       'no world',
     ]
     for (const body of bad) {
@@ -618,9 +630,21 @@ describe('a world', () => {
     const other = await call('/api/worlds', { method: 'DELETE' }, env)
     expect(other.status).toBe(405)
     expect(other.headers.get('Allow')).toBe('GET, POST')
-    // The field, the country and the shape are checked before a world is asked; the size of the
-    // field and the map by the world itself.
-    expect(worlds.size).toBe(2)
+    // The field, the country, the shape and the map are checked before a world is asked; the size
+    // of the field and whether the country is on the map by the world itself.
+    expect(worlds.size).toBe(3)
+  })
+
+  it('is made on the map it names, and says it', async () => {
+    const { env } = fakeEnv()
+    const response = await call('/api/worlds', json({ ...NEW, map: 'asia', country: 'JPN' }), env)
+    expect(response.status).toBe(201)
+    const { id } = await response.json<{ id: string }>()
+    const seen = await call(`/api/worlds/${id}`, undefined, env)
+    const world = await seen.json<{ map: string; owners: Record<string, unknown> }>()
+    expect(world.map).toBe('asia')
+    expect(world.owners.JPN).toEqual({ kind: 'player', id: '1' })
+    expect(Object.keys(world.owners)).toHaveLength(48)
   })
 
   it('is no-world for an id nothing was made under, and for something that is no id', async () => {
