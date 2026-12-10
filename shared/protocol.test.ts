@@ -138,6 +138,15 @@ describe('a message from the server', () => {
     })
   })
 
+  it('says the map of a room for a world, and one from a server before maps is Europe', () => {
+    const lobby = { ...state, config: undefined, moves: [], lobby: { countries: { X: 'JPN' } } }
+    expect(parseServerMessage(JSON.stringify(lobby))).toMatchObject({
+      lobby: { map: 'europe', countries: { X: 'JPN' } },
+    })
+    const asia = { ...lobby, lobby: { map: 'asia', countries: { X: 'JPN' } } }
+    expect(parseServerMessage(JSON.stringify(asia))).toMatchObject({ lobby: { map: 'asia' } })
+  })
+
   it('is read with a field outside the limits of what a room can be asked for', () => {
     // Only the server holds the limits, so that an app left open can read a room made after them.
     const told = { ...state, field: { width: 24, height: 2, winLength: 12 } }
@@ -297,6 +306,15 @@ describe('what a room is made with', () => {
     expect(roomSettingsSchema.safeParse({ ...field, players: 9, world: true }).success).toBe(false)
     expect(roomSettingsSchema.safeParse({ ...world, width: 5, height: 5 }).success).toBe(false)
     expect(roomSettingsSchema.safeParse({ ...world, world: false }).success).toBe(false)
+  })
+
+  it('names the map of a world, and only of a world (#182)', () => {
+    const world = { width: 7, height: 7, winLength: 5, world: true }
+    expect(roomSettingsSchema.parse({ ...world, map: 'asia' })).toEqual({ ...world, map: 'asia' })
+    expect(roomSettingsSchema.safeParse({ ...world, map: 'europe' }).success).toBe(true)
+    expect(roomSettingsSchema.safeParse({ ...world, map: 'africa' }).success).toBe(false)
+    const { world: _world, ...game } = world
+    expect(roomSettingsSchema.safeParse({ ...game, map: 'asia' }).success).toBe(false)
   })
 
   it('is refused with fewer than two or more than twelve people, or half a person', () => {

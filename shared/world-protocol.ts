@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { houseNameSchema } from './house-protocol.ts'
 import { FIELD_LIMITS } from './room.ts'
-import { MAP_IDS } from './world/maps.ts'
 import {
+  DEFAULT_MAP,
   GAME_ID_LENGTH,
   MAX_MESSAGE_LENGTH,
   botSchema,
@@ -13,6 +13,7 @@ import {
   shapeSchema,
   tokenSchema,
   toldFieldSchema,
+  worldMapIdSchema,
 } from './protocol.ts'
 
 /**
@@ -30,12 +31,8 @@ export const attackIdSchema = gameIdSchema
 /** A country, by its ISO 3166 alpha-3 code (`KOS` for Kosovo); whether it is on the map is the world's to say. */
 export const countryCodeSchema = z.string().regex(/^[A-Z]{3}$/)
 
-/**
- * The map a world is played on, by its id in `shared/world/maps.ts`. A world, a request or a
- * summary from before worlds named their map names none, and is Europe (`DEFAULT_MAP`).
- */
-export const worldMapIdSchema = z.enum(MAP_IDS)
-export const DEFAULT_MAP = 'europe' satisfies z.infer<typeof worldMapIdSchema>
+// The map a world is played on: defined with a room's settings, which name it too (#182).
+export { DEFAULT_MAP, worldMapIdSchema }
 
 /**
  * What `POST /api/worlds` asks for: the map, the field, the country to begin in and the shape to

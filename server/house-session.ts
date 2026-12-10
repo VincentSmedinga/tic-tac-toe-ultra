@@ -1,5 +1,7 @@
 import { parseHouseClientMessage } from '../shared/house-protocol.ts'
 import type { HouseErrorCode, HouseServerMessage } from '../shared/house-protocol.ts'
+import { DEFAULT_MAP } from '../shared/protocol.ts'
+import type { MapId } from '../shared/world/maps.ts'
 import {
   answer,
   choose,
@@ -7,6 +9,7 @@ import {
   heldShapes,
   invite,
   join,
+  mapOf,
   playersOf,
   remove,
   reported,
@@ -40,13 +43,13 @@ export interface HouseHost {
   /**
    * Makes a room of this house on the field, with these seats (the first one is its owner, the
    * bots come after the people), and
-   * answers its code (with `world`, the lobby of a world the seats play together); null when no
+   * answers its code (with `world`, the lobby of a world the seats play together on that map); null when no
    * room could be made. Must not throw.
    */
   makeRoom(
     field: Invitation['field'],
     seats: HouseRoomSeat[],
-    world: boolean,
+    world: MapId | undefined,
   ): Promise<string | null>
   /** A fresh id for somebody in the list who has no socket to the house, such as a guest. */
   newId(): string
@@ -149,7 +152,7 @@ export class HouseSession {
             message.people,
             message.field,
             now,
-            message.world === true,
+            message.world === true ? (message.map ?? DEFAULT_MAP) : undefined,
             message.bots,
           )
         : answer(data, self.member.token, message.yes)
@@ -182,7 +185,7 @@ export class HouseSession {
         invitation,
         heldShapes(this.present(), this.host.load(), this.host.now()),
       )
-      const room = await this.host.makeRoom(invitation.field, seats, invitation.world === true)
+      const room = await this.host.makeRoom(invitation.field, seats, mapOf(invitation))
       if (room === null) {
         this.tell(players, 'no-room')
         continue

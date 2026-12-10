@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { MapId } from '../shared/world/maps.ts'
 import { computeOwnStats, computeStats } from '../shared/stats.ts'
 import worker from './index.ts'
 import type { Env } from './env.ts'
@@ -83,7 +84,7 @@ function fakeEnv(existing: readonly string[] = []) {
   const forwarded: Request[] = []
   const fields: unknown[] = []
   const seatCounts: number[] = []
-  const forWorlds: boolean[] = []
+  const forWorlds: (MapId | undefined)[] = []
   const listed: { token: string; limit: number; before?: string | undefined }[] = []
   const worldsAsked: string[] = []
   const env = {
@@ -137,7 +138,7 @@ function fakeEnv(existing: readonly string[] = []) {
     },
     ROOM: {
       getByName: (code: string) => ({
-        create: (newCode: string, field: unknown, seats: number, world: boolean) => {
+        create: (newCode: string, field: unknown, seats: number, world?: MapId) => {
           if (rooms.has(code)) return Promise.resolve(false)
           rooms.add(newCode)
           fields.push(field)
@@ -226,7 +227,7 @@ describe('making a room with a field of its own', () => {
       201,
     )
     expect((await post(JSON.stringify(field), env)).status).toBe(201)
-    expect(forWorlds).toEqual([true, false])
+    expect(forWorlds).toEqual(['europe', undefined])
     expect(seatCounts).toEqual([3, 2])
     // 3 × 3 is no field for a world, and a world has no ninth player.
     const small = { width: 3, height: 3, winLength: 3, world: true }
@@ -235,6 +236,18 @@ describe('making a room with a field of its own', () => {
     expect((await post(JSON.stringify(many), env)).status).toBe(400)
     expect((await post(JSON.stringify({ ...many, players: 8 }), env)).status).toBe(201)
     expect((await post(JSON.stringify({ ...field, world: false }), env)).status).toBe(400)
+  })
+
+  it('makes a room for a world on the map it asks for, Europe without one (#182)', async () => {
+    const { env, forWorlds } = fakeEnv()
+    const field = { width: 7, height: 7, winLength: 5, world: true }
+    expect((await post(JSON.stringify({ ...field, map: 'asia' }), env)).status).toBe(201)
+    expect((await post(JSON.stringify({ ...field, map: 'europe' }), env)).status).toBe(201)
+    expect(forWorlds).toEqual(['asia', 'europe'])
+    // A map that isn't one, or a map for one game.
+    expect((await post(JSON.stringify({ ...field, map: 'africa' }), env)).status).toBe(400)
+    const { world: _world, ...game } = field
+    expect((await post(JSON.stringify({ ...game, map: 'asia' }), env)).status).toBe(400)
   })
 
   it('makes the room for two when nothing is said about how many play', async () => {
