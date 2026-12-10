@@ -115,7 +115,8 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - The bar of a world played alone has the map's name as its title (`world.map.name.<id>`: "Europa", "Azië") over "3 van 48 landen"; the bar of a shared world keeps "Wereld met N".
 - Choose mode says "Kies je land" over the map's name and its count ("Azië · 48 landen", `world.choose.count`).
 - The map's label begins with which map it is (`world.map.which.<id>`: "De kaart van Europa en Noord-Afrika.", "De kaart van Azië."), in play and in choose mode, as the `{map}` of `world.map.label`, `labelNone` and `labelChoose`.
-- The map is loaded by `loadWorldMap(mapId)` (`loadMap.ts`) when the screen opens: `fetch` of the map's own hashed file (`map.topo.json?url`, `asia-map.topo.json?url`), which the service worker keeps with the app's other files, and a lazy `import()` of `geometry.ts`, the only file that imports `topojson-client`. A failed load can be tried again, per map.
+- The map is loaded by `loadWorldMap(mapId)` (`loadMap.ts`) when the screen opens: `fetch` of the map's own hashed file (`map.topo.json?url`, `asia-map.topo.json?url`), which the service worker keeps with the app's other files, and a lazy `import()` of `geometry.ts`, the only file that imports `topojson-client`.
+- A failed load of a map can be tried again, per map.
 - `topojson-client` is the one dependency the app got for it; the paths of the map are built from it in `geometry.ts` (about 130 kB as path strings, in km with y down, so the frame is a `viewBox`).
 
 ### Pan and zoom
