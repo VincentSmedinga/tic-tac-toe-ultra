@@ -3,6 +3,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { Motion } from '../motion/preference.ts'
 import {
   DEFAULT_SIZE,
+  MAX_ZOOM,
   TAP_SLOP,
   clampView,
   cssTransform,
@@ -55,6 +56,8 @@ export function useMapView(
   motion: Motion,
   /** The view to open on, once the surface is measured; null while it isn't known yet. */
   opening: ((size: Size) => View) | null = null,
+  /** How far the map can be zoomed in: the map's own maximum. */
+  maxZoom = MAX_ZOOM,
 ): MapView {
   const [surface, setSurface] = useState<HTMLElement | null>(null)
   const [size, setSize] = useState<Size>(DEFAULT_SIZE)
@@ -63,7 +66,10 @@ export function useMapView(
   const [wrapperElement, setWrapperElement] = useState<HTMLElement | null>(null)
   const [committedRaw, setCommittedRaw] = useState<View>(() => wholeMap(frame))
   // The window changes size while a view is shown: the same view in the new size, in range.
-  const committed = useMemo(() => clampView(committedRaw, size, frame), [committedRaw, size, frame])
+  const committed = useMemo(
+    () => clampView(committedRaw, size, frame, maxZoom),
+    [committedRaw, size, frame, maxZoom],
+  )
 
   // Opens on the view the screen asked for as soon as it can, before anything is drawn, so that the
   // whole map is never seen for a moment first (a state changed while rendering, as React allows).
@@ -78,6 +84,7 @@ export function useMapView(
   const live = useRef<View>(committed)
   const sizeRef = useRef(size)
   const frameRef = useRef(frame)
+  const maxZoomRef = useRef(maxZoom)
   const motionRef = useRef(motion)
   const animation = useRef<Animation | null>(null)
   const wheelTimer = useRef<number | null>(null)
@@ -86,6 +93,7 @@ export function useMapView(
   useLayoutEffect(() => {
     sizeRef.current = size
     frameRef.current = frame
+    maxZoomRef.current = maxZoom
     motionRef.current = motion
     wrapper.current = wrapperElement
   })
@@ -132,13 +140,13 @@ export function useMapView(
 
   /** Moves the live view into the `viewBox`. */
   const commit = useCallback(() => {
-    const next = clampView(live.current, sizeRef.current, frameRef.current)
+    const next = clampView(live.current, sizeRef.current, frameRef.current, maxZoomRef.current)
     setCommittedRaw(next)
   }, [])
 
   const goTo = useCallback(
     (target: View, animate = true) => {
-      const next = clampView(target, sizeRef.current, frameRef.current)
+      const next = clampView(target, sizeRef.current, frameRef.current, maxZoomRef.current)
       stopAnimation()
       if (wheelTimer.current !== null) window.clearTimeout(wheelTimer.current)
       const from = live.current
@@ -186,6 +194,7 @@ export function useMapView(
           frameRef.current,
           { x: width / 2, y: height / 2 },
           factor,
+          maxZoomRef.current,
         ),
       )
     },
@@ -237,7 +246,7 @@ export function useMapView(
       pointers.set(event.pointerId, now)
       const after = positions()
       if (was && after) {
-        show(pinch(live.current, sizeRef.current, frameRef.current, was, after))
+        show(pinch(live.current, sizeRef.current, frameRef.current, was, after, maxZoomRef.current))
         return
       }
       if (pointers.size !== 1) return
@@ -253,7 +262,14 @@ export function useMapView(
         }
       }
       show(
-        panBy(live.current, sizeRef.current, frameRef.current, now.x - before.x, now.y - before.y),
+        panBy(
+          live.current,
+          sizeRef.current,
+          frameRef.current,
+          now.x - before.x,
+          now.y - before.y,
+          maxZoomRef.current,
+        ),
       )
     }
 
@@ -274,7 +290,16 @@ export function useMapView(
       event.preventDefault()
       stopAnimation()
       const factor = wheelFactor(event.deltaY, event.deltaMode, event.ctrlKey)
-      show(zoomAround(live.current, sizeRef.current, frameRef.current, local(event), factor))
+      show(
+        zoomAround(
+          live.current,
+          sizeRef.current,
+          frameRef.current,
+          local(event),
+          factor,
+          maxZoomRef.current,
+        ),
+      )
       if (wheelTimer.current !== null) window.clearTimeout(wheelTimer.current)
       wheelTimer.current = window.setTimeout(() => {
         wheelTimer.current = null

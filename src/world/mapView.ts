@@ -4,6 +4,8 @@
  * into views. Docs: docs/architecture/world.md, The world screen.
  */
 
+import type { MapId } from '../../shared/world/maps.ts'
+
 /** A rectangle in the map's own units (km), y down, as the SVG draws it. */
 export interface Box {
   readonly x: number
@@ -31,8 +33,15 @@ export interface View {
   readonly zoom: number
 }
 
-/** How far the map can be zoomed in: Luxembourg needs about ×14 to be 44 px wide. */
-export const MAX_ZOOM = 16
+/**
+ * How far each map can be zoomed in. Europe: Luxembourg needs about ×14 to be 44 px wide. Asia:
+ * Singapore and Bahrain are only 13 and 15 px on a phone at ×16; ×32 is about as close as Europe's
+ * ×16, where the 2 km detail of the map still looks smooth (docs/plan.md, World).
+ */
+export const MAX_ZOOMS: Readonly<Record<MapId, number>> = { europe: 16, asia: 32 }
+
+/** The maximum zoom when no map gives one: Europe's. */
+export const MAX_ZOOM = MAX_ZOOMS.europe
 
 /** What one button press of + or − multiplies the zoom with. */
 export const ZOOM_STEP = 2
@@ -67,8 +76,8 @@ export function wholeMap(frame: Box): View {
 }
 
 /** Keeps the zoom in range and the map in the surface: what shows is never only the sea around it. */
-export function clampView(view: View, size: Size, frame: Box): View {
-  const zoom = Math.min(MAX_ZOOM, Math.max(1, view.zoom))
+export function clampView(view: View, size: Size, frame: Box, maxZoom = MAX_ZOOM): View {
+  const zoom = Math.min(maxZoom, Math.max(1, view.zoom))
   const box = viewBoxOf({ ...view, zoom }, size, frame)
   // A map smaller than the surface sits in the middle; a bigger one doesn't leave it.
   const within = (middle: number, half: number, from: number, length: number) =>
@@ -90,8 +99,15 @@ export function mapPointAt(view: View, size: Size, frame: Box, at: Point): Point
 }
 
 /** Zooms by a factor around a point of the surface, which stays where it is. */
-export function zoomAround(view: View, size: Size, frame: Box, at: Point, factor: number): View {
-  const zoom = Math.min(MAX_ZOOM, Math.max(1, view.zoom * factor))
+export function zoomAround(
+  view: View,
+  size: Size,
+  frame: Box,
+  at: Point,
+  factor: number,
+  maxZoom = MAX_ZOOM,
+): View {
+  const zoom = Math.min(maxZoom, Math.max(1, view.zoom * factor))
   const before = mapPointAt(view, size, frame, at)
   const scale = fitScale(size, frame) * zoom
   // The point keeps its place: its distance to the middle of the surface changes with the scale.
@@ -100,21 +116,29 @@ export function zoomAround(view: View, size: Size, frame: Box, at: Point, factor
     cy: before.y - (at.y - size.height / 2) / scale,
     zoom,
   }
-  return clampView(next, size, frame)
+  return clampView(next, size, frame, maxZoom)
 }
 
 /** Moves the map by pixels, the way a finger drags it. */
-export function panBy(view: View, size: Size, frame: Box, dx: number, dy: number): View {
+export function panBy(
+  view: View,
+  size: Size,
+  frame: Box,
+  dx: number,
+  dy: number,
+  maxZoom = MAX_ZOOM,
+): View {
   const scale = pixelsPerUnit(view, size, frame)
-  return clampView({ ...view, cx: view.cx - dx / scale, cy: view.cy - dy / scale }, size, frame)
+  const moved = { ...view, cx: view.cx - dx / scale, cy: view.cy - dy / scale }
+  return clampView(moved, size, frame, maxZoom)
 }
 
 /** The view that shows a box of the map with a margin (a share of the box) around it. */
-export function fitBox(box: Box, size: Size, frame: Box, margin = 0.25): View {
+export function fitBox(box: Box, size: Size, frame: Box, margin = 0.25, maxZoom = MAX_ZOOM): View {
   const w = box.w * (1 + 2 * margin)
   const h = box.h * (1 + 2 * margin)
   const zoom = Math.min(size.width / w, size.height / h) / fitScale(size, frame)
-  return clampView({ cx: box.x + box.w / 2, cy: box.y + box.h / 2, zoom }, size, frame)
+  return clampView({ cx: box.x + box.w / 2, cy: box.y + box.h / 2, zoom }, size, frame, maxZoom)
 }
 
 /** The box around boxes. */
@@ -178,14 +202,15 @@ export function pinch(
   frame: Box,
   from: readonly [Point, Point],
   to: readonly [Point, Point],
+  maxZoom = MAX_ZOOM,
 ): View {
   const was = distance(from[0], from[1])
   const now = distance(to[0], to[1])
   const factor = was > 0 && now > 0 ? now / was : 1
   const centre = middleOf(from[0], from[1])
-  const zoomed = zoomAround(view, size, frame, centre, factor)
+  const zoomed = zoomAround(view, size, frame, centre, factor, maxZoom)
   const moved = middleOf(to[0], to[1])
-  return panBy(zoomed, size, frame, moved.x - centre.x, moved.y - centre.y)
+  return panBy(zoomed, size, frame, moved.x - centre.x, moved.y - centre.y, maxZoom)
 }
 
 /** The factor of a wheel turn: a trackpad pinch (`ctrlKey`) sends smaller steps than a wheel. */

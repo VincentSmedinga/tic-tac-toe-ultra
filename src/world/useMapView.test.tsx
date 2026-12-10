@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Box, View } from './mapView.ts'
-import { MAX_ZOOM } from './mapView.ts'
+import { MAX_ZOOM, MAX_ZOOMS } from './mapView.ts'
 import { useMapView } from './useMapView.ts'
 import type { MapView } from './useMapView.ts'
 
@@ -11,10 +11,12 @@ const frame: Box = { x: -100, y: -200, w: 200, h: 400 }
 let latest: Pick<MapView, 'zoomBy' | 'goTo'> | null = null
 
 /** The map on a surface, the way the screen has it: a click on the inner button is a tap on a country. */
-function Surface({ onTap }: { onTap: () => void }) {
+function Surface({ onTap, maxZoom }: { onTap: () => void; maxZoom?: number }) {
   const { view, attachSurface, attachWrapper, onClickCapture, zoomBy, goTo } = useMapView(
     frame,
     'off',
+    null,
+    maxZoom,
   )
   useEffect(() => {
     latest = { zoomBy, goTo }
@@ -72,6 +74,20 @@ describe('pan and zoom of the map', () => {
       latest?.goTo({ cx: 0, cy: 0, zoom: 99 }, false)
     })
     expect(view().zoom).toBe(MAX_ZOOM)
+  })
+
+  it('goes as far in as the map’s own maximum', () => {
+    render(<Surface onTap={() => undefined} maxZoom={MAX_ZOOMS.asia} />)
+    act(() => {
+      latest?.goTo({ cx: 0, cy: 0, zoom: 99 }, false)
+    })
+    expect(view().zoom).toBe(32)
+    for (let step = 0; step < 3; step++) {
+      act(() => {
+        latest?.zoomBy(1 / 2)
+      })
+    }
+    expect(view().zoom).toBe(4)
   })
 
   it('moves only the transform while a finger drags, and the view when it lifts', () => {
