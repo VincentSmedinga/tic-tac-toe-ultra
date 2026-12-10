@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Move } from '../shared/game/index.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
+import { ASIA } from '../shared/world/asia.ts'
 import type { WorldMap } from '../shared/world/rules.ts'
 import {
   attackAnswerSchema,
@@ -474,6 +475,33 @@ describe('the challenge', () => {
       { id: 'cross', name: 'Anna' },
       { id: 'circle', ai: { level: 'medium', character: 'defender' }, country: 'BBB' },
     ])
+  })
+
+  it('stands in with the bot of the country on the map the world names, Asia', async () => {
+    const host = new FakeWorldHost()
+    const session = new WorldSession(host)
+    const asia: SharedWorld = {
+      map: 'asia',
+      field: FIELD,
+      players: [
+        { token: ANNA, name: 'Anna', shape: 'cross', country: 'TUR' },
+        { token: BAS, name: 'Bas', shape: 'heart', country: 'IRN' },
+      ],
+    }
+    expect(await session.createTogether(WORLD_ID, asia)).toEqual({ ok: true })
+    const world = { host, session }
+    await join(world, 'anna', ANNA)
+    await join(world, 'bas', BAS)
+    const challenge = await challenged(world, ANNA, 'IRN')
+    host.time = challenge.until
+    session.wake()
+    const iran = ASIA.find(({ code }) => code === 'IRN')
+    expect(iran?.level).toBe('hard')
+    expect(host.lastState('anna').attack?.defender).toEqual({
+      country: 'IRN',
+      level: iran?.level,
+      character: iran?.character,
+    })
   })
 
   it('costs the attacker a life, and not the defender the country, when the bot standing in wins', async () => {

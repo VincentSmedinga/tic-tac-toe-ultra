@@ -773,9 +773,10 @@ function viewOf(data: WorldData, you: string | undefined): WorldView {
 }
 
 /**
- * What a card of this world shows in Spellen: its map (Europe when it names none), per player the name, shape, the country they began
- * in, how many countries they hold and their lives; who holds every country; the field; whether it
- * is going, won or over; and when it began and ended. Never a token.
+ * What a card of this world shows in Spellen: its map (Europe when it names none); per player the
+ * name, shape, the country they began in, how many countries they hold and their lives; who holds
+ * every country; the field; whether it is going, won or over; and when it began and ended. Never a
+ * token.
  */
 export function summaryOf({ id, map = DEFAULT_MAP, world }: WorldData): WorldSummary {
   const owners = Object.values(world.owners)

@@ -54,10 +54,9 @@ export type WorldMapId = z.infer<typeof worldMapIdSchema>
 
 /**
  * What a room hands a world it makes for its players (#159): the map (Europe without one), the
- * field and, in seat order, each
- * player's token, name (empty for somebody who typed none, as in a room), shape and the country
- * they begin in. The world refuses fewer than two or more than eight players, two with one shape
- * or one country, with `bad-world`.
+ * field and, in seat order, each player's token, name (empty for somebody who typed none, as in a
+ * room), shape and the country they begin in. The world refuses fewer than two or more than eight
+ * players, two with one shape or one country, with `bad-world`.
  */
 export const sharedWorldSchema = z.object({
   map: worldMapIdSchema.optional(),
@@ -141,8 +140,7 @@ export type WorldView = z.infer<typeof worldViewSchema>
  * listed without asking any world: its map (Europe for a summary kept before worlds named their
  * map, so the old rows of the archive still read), who plays (each with the country they began in,
  * how many countries they hold and their lives), who holds every country (for the small map), the
- * field,
- * whether the world is going, won or over, and when it began and ended. Never a token.
+ * field, whether the world is going, won or over, and when it began and ended. Never a token.
  */
 export const worldSummarySchema = z.object({
   id: worldIdSchema,
