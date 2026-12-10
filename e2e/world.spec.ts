@@ -24,7 +24,7 @@ test('one player starts a world, attacks a neighbour, plays the game to its end 
   const address = page.url()
 
   // The world, with one country and three lives.
-  const world = page.getByRole('dialog', { name: 'Wereld' })
+  const world = page.getByRole('dialog', { name: 'Europa' })
   await expect(world.getByText('1 van 47 landen')).toBeVisible()
   await expect(world.getByRole('img', { name: '3 van 3 levens over' })).toBeVisible()
 

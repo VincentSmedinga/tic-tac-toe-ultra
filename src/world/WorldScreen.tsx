@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { WORLD_MAPS } from '../../shared/world/maps.ts'
+import type { MapId } from '../../shared/world/maps.ts'
 import type { CountryCode, World, WorldMap } from '../../shared/world/rules.ts'
 import { DEFAULT_WORLD_FIELD, isIn } from '../../shared/world/rules.ts'
 import { useFormat } from '../i18n/format.ts'
@@ -14,7 +16,7 @@ import { countryName } from './countryNames.ts'
 import { Hearts } from './Hearts.tsx'
 import type { MapGeometry } from './geometry.ts'
 import { loadWorldMap } from './loadMap.ts'
-import { ZOOM_STEP, fitBox, unionOf, wholeMap } from './mapView.ts'
+import { MAX_ZOOMS, ZOOM_STEP, fitBox, unionOf, wholeMap } from './mapView.ts'
 import type { Box, Size } from './mapView.ts'
 import { useGeometry } from './useGeometry.ts'
 import { useMapView } from './useMapView.ts'
@@ -23,7 +25,6 @@ import type { CardInfo } from './WorldCard.tsx'
 import { WorldList } from './WorldList.tsx'
 import type { ListRow } from './WorldList.tsx'
 import { WorldMapView } from './WorldMapView.tsx'
-import { WORLD_MAP } from './worldMap.ts'
 import { mineBordering, sortCountries, stepTowards, viewChoice, viewWorld } from './view.ts'
 import type { Taken } from './view.ts'
 import '../online/Online.css'
@@ -39,9 +40,11 @@ interface Common {
   onRetry?: () => void
   /** The world can't be loaded. */
   failed?: boolean
-  /** The rules' map of the countries; the 47 of the game unless a test has a smaller one. */
+  /** Which map the world is played on: its countries, its drawing, its zoom and its name. Europe when not given. */
+  mapId?: MapId
+  /** The rules' map of the countries; the map's own unless a test has a smaller one. */
   map?: WorldMap
-  /** Gives the drawn map; the real one is fetched when the screen opens. */
+  /** Gives the drawn map; the map's own is fetched when the screen opens. */
   load?: () => Promise<MapGeometry>
 }
 
@@ -95,12 +98,14 @@ const STAY_SHAPE: ShapeId = 'cross'
  * somebody attacks, chooses or closes; it asks the server nothing. docs/architecture/world.md.
  */
 export function WorldScreen(props: WorldScreenProps) {
-  const { mode, onClose, onRetry, failed = false } = props
-  const map = props.map ?? WORLD_MAP
+  const { mode, onClose, onRetry, failed = false, mapId = 'europe' } = props
+  const map = props.map ?? WORLD_MAPS[mapId]
+  const maxZoom = MAX_ZOOMS[mapId]
   const t = useText()
   const format = useFormat()
   const motion = useMotion()
-  const { loaded, retry } = useGeometry(props.load ?? loadWorldMap)
+  const loadOwn = useCallback(() => loadWorldMap(mapId), [mapId])
+  const { loaded, retry } = useGeometry(props.load ?? loadOwn)
   const geometry = loaded.status === 'ready' ? loaded.geometry : null
 
   const layer = useRef<HTMLElement>(null)
@@ -148,12 +153,12 @@ export function WorldScreen(props: WorldScreenProps) {
   const homeView = useCallback(
     (surface: Size) => {
       if (!geometry) return wholeMap(NO_FRAME)
-      return home ? fitBox(home, surface, geometry.frame, 0.3) : wholeMap(geometry.frame)
+      return home ? fitBox(home, surface, geometry.frame, 0.3, maxZoom) : wholeMap(geometry.frame)
     },
-    [geometry, home],
+    [geometry, home, maxZoom],
   )
   const { view, size, opened, attachSurface, attachWrapper, onClickCapture, zoomBy, goTo } =
-    useMapView(geometry?.frame ?? NO_FRAME, motion, geometry && model ? homeView : null)
+    useMapView(geometry?.frame ?? NO_FRAME, motion, geometry && model ? homeView : null, maxZoom)
 
   const shape: ShapeId =
     mode === 'choose'
@@ -334,14 +339,17 @@ export function WorldScreen(props: WorldScreenProps) {
     [model, levelOf, nameOf, format.locale],
   )
 
+  // The map's name ("Azië") in the bar, and which map it is ("De kaart van Azië.") in its label.
+  const mapTitle = t(`world.map.name.${mapId}`)
   const mapName = useMemo(() => {
-    if (mode === 'choose') return t('world.map.labelChoose')
+    const which = t(`world.map.which.${mapId}`)
+    if (mode === 'choose') return t('world.map.labelChoose', { map: which })
     if (!model) return ''
     const names = (codes: readonly CountryCode[]) => format.list(codes.map(nameOf))
     return open.length > 0
-      ? t('world.map.label', { have: names(mineByName), attack: names(open) })
-      : t('world.map.labelNone', { have: names(mineByName) })
-  }, [mode, model, open, mineByName, nameOf, format, t])
+      ? t('world.map.label', { map: which, have: names(mineByName), attack: names(open) })
+      : t('world.map.labelNone', { map: which, have: names(mineByName) })
+  }, [mapId, mode, model, open, mineByName, nameOf, format, t])
 
   const attack = (code: CountryCode) => {
     // Attacking waits while there is no connection or an attack of yours waits for an answer.
@@ -416,8 +424,11 @@ export function WorldScreen(props: WorldScreenProps) {
                 {mode === 'play' &&
                   (together
                     ? t('world.together.title', { count: world?.players.length ?? 0 })
-                    : t('world.title'))}
+                    : mapTitle)}
               </h2>
+              {mode === 'choose' && (
+                <p>{t('world.choose.count', { map: mapTitle, all: map.length })}</p>
+              )}
               {mode === 'play' && model && !together && (
                 <p>{t('world.count', { have: model.mine.length, all: map.length })}</p>
               )}
