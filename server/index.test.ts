@@ -34,7 +34,9 @@ const HOUSE_GAME = {
 /** A battle of a world, as the archive answers it: with its world. */
 const BATTLE = { ...STORED, id: 'battlebattlebatt', worldId: 'worldworldworldw' }
 
-/** A world of a browser, as the archive lists it: kept before worlds named their map, so with none. */
+/**
+ * A world of a browser, as the archive lists it: kept before worlds named their map, so with none.
+ */
 const LISTED = {
   id: 'worldworldworldw',
   field: { width: 7, height: 7, winLength: 5 },
