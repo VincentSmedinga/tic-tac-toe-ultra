@@ -133,18 +133,21 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 ## Worlds
 
 - A world is a Durable Object of its own (`server/world.ts`, SQLite storage), bound as `WORLD` (migration `v4` in `wrangler.jsonc`); the rules of a world are in [world.md](world.md).
-- It only connects Cloudflare to `world-session.ts`, which is tested with a fake host (`world-session.test.ts`), on the map of `shared/world/europe.ts` or a small one.
+- It only connects Cloudflare to `world-session.ts`, which is tested with a fake host (`world-session.test.ts`), on the maps of `shared/world/maps.ts` or on one small map that every world of the session is played on.
+- A world names its map (`map`: `europe` or `asia`, `worldMapIdSchema`), keeps it in its storage and plays every rule on it: the countries players begin in, attacks, neighbours, levels, characters and the end (`world-session.test.ts`).
+- A world stored before worlds named their map has none and is Europe, and so is a request without one; nothing is migrated.
 - A world's id is random, 16 URL-safe characters like a game's (`newGameId`), so `/wereld/<id>` can't be guessed; knowing it lets you look.
 - It keeps the state of the rules (`World` in `shared/world/rules.ts`), the SHA-256 of each player's token and the attacks going on; a world is never deleted.
 - The player of a world played alone has the id `1`; the players of a shared world are `1`, `2`, … in the order the room gave them.
 - The messages are zod schemas in `shared/world-protocol.ts`; every refusal is a code, and the app has the words.
+- The map is sent wherever a world is: `GET /api/worlds/:id`, a battle's answer and the socket's `state` (`worldViewSchema`), and the summary in the archive and `GET /api/worlds` (`worldSummarySchema`); a summary kept before worlds named their map reads as `europe`, so the old rows of the archive still parse (`archive-store.test.ts`).
 
 ### Routes
 
-- `POST /api/worlds` with a token and `{ field, country, shape }`: makes a world for one player and answers `{ id }`.
-- A field of 36 cells or fewer, a field the engine doesn't play, an unknown country or shape is `bad-world`; no token is `no-token`.
+- `POST /api/worlds` with a token and `{ map?, field, country, shape }`: makes a world for one player on the map (Europe without one) and answers `{ id }`.
+- A field of 36 cells or fewer, a field the engine doesn't play, an unknown map, a country not on the map or an unknown shape is `bad-world`; no token is `no-token`.
 - `GET /api/worlds` with a token: the worlds this browser plays in (`worldListSchema`), from the archive, the one changed last first, at most 100 (`MAX_WORLDS`); `private, no-store`, and `no-token` (401) without a token.
-- A listed world is its summary (`worldSummarySchema`: the field, the players with their lives and number of countries, who holds each country, `going`, `won` or `over`, and when it began and ended), with which player you are (`you`) and when it changed; never a token.
+- A listed world is its summary (`worldSummarySchema`: the map, the field, the players with their lives and number of countries, who holds each country, `going`, `won` or `over`, and when it began and ended), with which player you are (`you`) and when it changed; never a token.
 - `GET /api/worlds/:id/ws`: the WebSocket of the world, see Together; from this site only, as a room's.
 - `GET /api/worlds/:id`: the world (`worldViewSchema`) for anyone with the id, never a token; with a token it also says which player you are (`you`) and is then `private, no-store`.
 - An unknown id, or something that is no id, is `no-world` (404).
@@ -167,7 +170,8 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 
 ### Together
 
-- A shared world is made by a room (#159) with `World.createTogether` (no route): two to eight players, each with a token, a name, a shape and a country of their own; anything else is `bad-world` (`world-together.test.ts`).
+- A shared world is made by a room (#159) with `World.createTogether` (no route), on the map it is given (`sharedWorldSchema`, Europe without one): two to eight players, each with a token, a name, a shape and a country of their own; anything else is `bad-world` (`world-together.test.ts`).
+- A room's world lobby still offers only Europe's countries and makes Europe worlds; choosing the map there is #182.
 - `world-session.ts` gets the sockets through `WorldHost` (`sockets`, `attach`, `send`, `close`), as a room's session does; the Durable Object keeps on each socket only whether it joined and which player it is.
 - A socket says `join` with the token first: with a player's token it makes that player there, with any other token it only looks and is never counted.
 - A player is there while one of their sockets is open; the countries of a player who isn't are `locked`, which the session passes to the rules as `present`.

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Move } from '../shared/game/index.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
+import { ASIA } from '../shared/world/asia.ts'
 import type { WorldMap } from '../shared/world/rules.ts'
 import {
   attackAnswerSchema,
@@ -211,6 +212,49 @@ describe('making a world together', () => {
       '3': `hash-of-${CEES}`,
     })
     expect(JSON.stringify(data)).not.toContain(`"${ANNA}"`)
+  })
+
+  it('plays on the map it is given, Asia, and on Europe without one', async () => {
+    const asia: SharedWorld = {
+      map: 'asia',
+      field: FIELD,
+      players: [
+        { token: ANNA, name: 'Anna', shape: 'cross', country: 'TUR' },
+        { token: BAS, name: 'Bas', shape: 'heart', country: 'JPN' },
+      ],
+    }
+    // On the maps the worlds name, as the Durable Object plays them.
+    const host = new FakeWorldHost()
+    const session = new WorldSession(host)
+    expect(await session.createTogether(WORLD_ID, asia)).toEqual({ ok: true })
+    expect(host.data?.map).toBe('asia')
+    expect(Object.keys(host.data?.world.owners ?? {})).toHaveLength(48)
+    expect(host.summaries.at(-1)?.summary.map).toBe('asia')
+    const world = { host, session }
+    await join(world, 'anna', ANNA)
+    expect(host.lastState('anna').world.map).toBe('asia')
+    const begun = await session.attack(ANNA, 'GEO')
+    if (!begun.ok) throw new Error(begun.error)
+    expect(attackSchema.parse(begun.answer).defender.country).toBe('GEO')
+    expect(await session.attack(ANNA, 'GRC')).toEqual({ ok: false, error: 'not-neighbour' })
+
+    const inEurope = new WorldSession(new FakeWorldHost())
+    expect(
+      await inEurope.createTogether(WORLD_ID, {
+        ...asia,
+        map: 'europe',
+      }),
+    ).toEqual({ ok: false, error: 'bad-world' })
+    const europe = new FakeWorldHost()
+    const players = [
+      { token: ANNA, name: 'Anna', shape: 'cross' as const, country: 'NLD' },
+      { token: BAS, name: 'Bas', shape: 'heart' as const, country: 'TUR' },
+    ]
+    expect(
+      await new WorldSession(europe).createTogether(WORLD_ID, { field: FIELD, players }),
+    ).toEqual({ ok: true })
+    expect(europe.data?.map).toBe('europe')
+    expect(Object.keys(europe.data?.world.owners ?? {})).toHaveLength(47)
   })
 
   it('is bad-world with one player or nine, two with one shape, country or token, or a small field', async () => {
@@ -431,6 +475,33 @@ describe('the challenge', () => {
       { id: 'cross', name: 'Anna' },
       { id: 'circle', ai: { level: 'medium', character: 'defender' }, country: 'BBB' },
     ])
+  })
+
+  it('stands in with the bot of the country on the map the world names, Asia', async () => {
+    const host = new FakeWorldHost()
+    const session = new WorldSession(host)
+    const asia: SharedWorld = {
+      map: 'asia',
+      field: FIELD,
+      players: [
+        { token: ANNA, name: 'Anna', shape: 'cross', country: 'TUR' },
+        { token: BAS, name: 'Bas', shape: 'heart', country: 'IRN' },
+      ],
+    }
+    expect(await session.createTogether(WORLD_ID, asia)).toEqual({ ok: true })
+    const world = { host, session }
+    await join(world, 'anna', ANNA)
+    await join(world, 'bas', BAS)
+    const challenge = await challenged(world, ANNA, 'IRN')
+    host.time = challenge.until
+    session.wake()
+    const iran = ASIA.find(({ code }) => code === 'IRN')
+    expect(iran?.level).toBe('hard')
+    expect(host.lastState('anna').attack?.defender).toEqual({
+      country: 'IRN',
+      level: iran?.level,
+      character: iran?.character,
+    })
   })
 
   it('costs the attacker a life, and not the defender the country, when the bot standing in wins', async () => {

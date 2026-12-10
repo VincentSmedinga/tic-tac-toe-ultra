@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { houseNameSchema } from './house-protocol.ts'
 import { FIELD_LIMITS } from './room.ts'
+import { MAP_IDS } from './world/maps.ts'
 import {
   GAME_ID_LENGTH,
   MAX_MESSAGE_LENGTH,
@@ -30,24 +31,35 @@ export const attackIdSchema = gameIdSchema
 export const countryCodeSchema = z.string().regex(/^[A-Z]{3}$/)
 
 /**
- * What `POST /api/worlds` asks for: the field, the country to begin in and the shape to play with.
+ * The map a world is played on, by its id in `shared/world/maps.ts`. A world, a request or a
+ * summary from before worlds named their map names none, and is Europe (`DEFAULT_MAP`).
+ */
+export const worldMapIdSchema = z.enum(MAP_IDS)
+export const DEFAULT_MAP = 'europe' satisfies z.infer<typeof worldMapIdSchema>
+
+/**
+ * What `POST /api/worlds` asks for: the map, the field, the country to begin in and the shape to
+ * play with. Without a map it is Europe, so an app from before maps still makes the worlds it did.
  * A field the engine plays but too small for a world, or a country that isn't on the map, is
  * refused by the world itself, with `bad-world` as well.
  */
 export const newWorldSchema = z.object({
+  map: worldMapIdSchema.optional(),
   field: fieldSchema,
   country: countryCodeSchema,
   shape: shapeSchema,
 })
 export type NewWorld = z.infer<typeof newWorldSchema>
+export type WorldMapId = z.infer<typeof worldMapIdSchema>
 
 /**
- * What a room hands a world it makes for its players (#159): the field and, in seat order, each
- * player's token, name (empty for somebody who typed none, as in a room), shape and the country
- * they begin in. The world refuses fewer than two or more than eight players, two with one shape
- * or one country, with `bad-world`.
+ * What a room hands a world it makes for its players (#159): the map (Europe without one), the
+ * field and, in seat order, each player's token, name (empty for somebody who typed none, as in a
+ * room), shape and the country they begin in. The world refuses fewer than two or more than eight
+ * players, two with one shape or one country, with `bad-world`.
  */
 export const sharedWorldSchema = z.object({
+  map: worldMapIdSchema.optional(),
   field: fieldSchema,
   players: z.array(
     z.object({
@@ -88,11 +100,12 @@ const worldPlayerSchema = z.object({
 const battleResultSchema = z.enum(['attacker', 'defender', 'draw'])
 
 /**
- * A world as anybody with its id sees it: the state of `shared/world/rules.ts` and never a token.
- * `you` is the player whose token came with the request, when it is one of them.
+ * A world as anybody with its id sees it: its map, the state of `shared/world/rules.ts` and never a
+ * token. `you` is the player whose token came with the request, when it is one of them.
  */
 export const worldViewSchema = z.object({
   id: worldIdSchema,
+  map: worldMapIdSchema.default(DEFAULT_MAP),
   field: toldFieldSchema,
   players: z.array(worldPlayerSchema),
   owners: z.record(countryCodeSchema, ownerSchema),
@@ -124,12 +137,14 @@ export type WorldView = z.infer<typeof worldViewSchema>
 
 /**
  * What a card of a world in Spellen needs, kept in the archive so that the worlds of a browser are
- * listed without asking any world: who plays (each with the country they began in, how many
- * countries they hold and their lives), who holds every country (for the small map), the field,
- * whether the world is going, won or over, and when it began and ended. Never a token.
+ * listed without asking any world: its map (Europe for a summary kept before worlds named their
+ * map, so the old rows of the archive still read), who plays (each with the country they began in,
+ * how many countries they hold and their lives), who holds every country (for the small map), the
+ * field, whether the world is going, won or over, and when it began and ended. Never a token.
  */
 export const worldSummarySchema = z.object({
   id: worldIdSchema,
+  map: worldMapIdSchema.default(DEFAULT_MAP),
   field: toldFieldSchema,
   players: z.array(worldPlayerSchema.extend({ countries: z.number().int().nonnegative() })),
   owners: z.record(countryCodeSchema, ownerSchema),

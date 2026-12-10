@@ -90,6 +90,7 @@ function view(
 ): WorldView {
   return {
     id,
+    map: 'europe',
     field: FIELD,
     players: players.map(([name, shape], index) => ({
       id: String(index + 1),

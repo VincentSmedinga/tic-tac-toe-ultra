@@ -95,7 +95,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A shared world goes on while somebody is in, and a player who is out can still look.
 - `Battle.gameId` is null for a battle between players that somebody lost by being away: it keeps no game.
 - Who is there, the challenge and the battles between players are the server's: [server.md](server.md), Worlds, Together.
-- The `World` Durable Object, its routes and how its battles are kept are in [server.md](server.md), Worlds; it plays on `EUROPE` (`shared/world/europe.ts`), the 47 countries with their characters, until a world names its map (#179).
+- The `World` Durable Object, its routes and how its battles are kept are in [server.md](server.md), Worlds; each world is played on the map it names (`WORLD_MAPS`), and on Europe when it names none.
 - `worldDays` counts the days on the calendar in the Netherlands from the start to the end (or to now), with `dayNumber` of `shared/stats.ts`: 0 on the same day.
 
 ## The world screen
