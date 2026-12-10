@@ -748,6 +748,12 @@ Issue #177, milestone `8 · Azië`, in five pull requests: #178 the map data, #1
   Why: the worlds and the archive's summaries from before stay as they are and still read.
   Alternatives: migrating every stored world and summary to name Europe; the map in the rules' `World`.
 - **Assumed by the Analyst and approved by Vincent** (2026-12-10): Europa is the tile chosen first in Nieuwe wereld, and the choice isn't remembered; Turkey or Cyprus stays your country when you switch maps; the end says the map's name for Europe too ("Europa is van jou!" in place of "De wereld is van jou!"); Romanian, which isn't reviewed, gets the new names too, as for Europe.
+- **Where the design and #181 differ on the look, the design wins** (2026-12-10, #181), as the Coordinator decided for the milestone.
+  "Je wereld" says the map before your country ("Europa · vanuit Nederland"); a world's card in Spellen has the map's name as its title, "Jij vanuit Japan" under it and the field in short ("7 × 7", or the name of its outline); and the end of a world you won shows the small map in your colour, except in the full screen mode, where the field keeps the room.
+  Alternatives: the issue's words, "Vanuit Nederland" as before, the field in full ("7 × 7, vijf op een rij") and no map at the end.
+- **The tiles "Kaart" draw their pictures from the maps' own files, so Nieuwe wereld fetches both** (2026-12-10, #181).
+  Why: the service worker keeps both files with the app's other files, so it costs no extra download after the first visit, and the picture is the real map without a second file to keep up to date.
+  Alternatives: a small picture of each map made by `pnpm world-map`; a drawn icon per map.
 - **One script builds every map, each from a config of its own, and Europe's files stay byte for byte the same** (2026-12-10, #178).
   Only Asia's countries snap together on import (0.0001°), which the Golan needs to share its edges with Israel and Syria: with snap, Europe's map comes out different, so Europe doesn't snap.
   Alternatives: a second script for Asia; snapping both maps and accepting a new Europe file.
