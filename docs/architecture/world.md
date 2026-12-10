@@ -3,26 +3,53 @@
 Read this before changing anything in `shared/world/` or `src/world/`, the countries, their neighbours or levels, the map, how they are built, or anything that plays a world.
 The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 
+## The maps
+
+- There are two maps, Europe (47 countries) and Asia (48), and a world is played on one of them; `MAP_IDS` of `shared/world/maps.ts` names them (`europe`, `asia`) and `WORLD_MAPS` gives each as the rules take it.
+- Per map: its countries' module, its map to draw, its `WorldMap` with the characters, and its level thresholds (`EUROPE_LEVELS`, `ASIA_LEVELS` in `country.ts`).
+
+|                         | Europe                                                         | Asia                                                                   |
+| ----------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Countries' module       | `countries.ts` (`COUNTRIES`, `CountryCode`)                    | `asia-countries.ts` (`ASIA_COUNTRIES`, `AsiaCountryCode`)              |
+| Map to draw             | `map.topo.json`                                                | `asia-map.topo.json`                                                   |
+| Rules' map              | `EUROPE` (`europe.ts`)                                         | `ASIA` (`asia.ts`)                                                     |
+| Countries, borders      | 47, 129                                                        | 48, 114 (76 over land)                                                 |
+| Levels (km²)            | under 55,000, up to 250,000: 16 / 16 / 15                      | under 80,000, up to 400,000: 16 / 16 / 16                              |
+| Projection centre       | 10° E 52° N                                                    | 86° E 30° N                                                            |
+| Frame                   | 6,384 × 7,462 km                                               | 11,236 × 7,360 km                                                      |
+| Map size                | 215 kB, 53 kB with brotli                                      | 286 kB, 68 kB with brotli                                              |
+| Outside the map (`OUT`) | the Middle East, the Caucasus, Greenland, Russia east of 60° E | all of Russia, Africa, the rest of Europe, Papua New Guinea, Australia |
+
+- Turkey and Cyprus are on both maps, with the same code and character; their level is the same on both (`asia-countries.test.ts`).
+
 ## The data
 
-- `shared/world/countries.ts` holds the 47 countries, by ISO 3166 alpha-3 code (`KOS` for Kosovo): per country its land in km², its level and its neighbours over land and over sea.
-- It is made by `pnpm world-map` (`scripts/world-map.ts`), never changed by hand; the hand-written type, the level thresholds and `neighboursOf` are in `shared/world/country.ts`.
+- A map's countries' module holds its countries, by ISO 3166 alpha-3 code (`KOS` for Kosovo, `PSE` for Palestine): per country its land in km², its level and its neighbours over land and over sea.
+- It is made by `pnpm world-map` (`scripts/world-map.ts`), never changed by hand; the hand-written type (`Country`, generic in the map's code), the thresholds, `levelOf` and `neighboursOf` are in `shared/world/country.ts`.
 - A country's `sea` holds only the countries it borders over sea and not also over land, so `land` and `sea` never share a code.
-- The level comes from the land: under 55,000 km² `easy`, up to 250,000 km² `medium`, above that `hard` (`levelOf`).
+- The level comes from the land and the map's thresholds (`levelOf(km2, levels)`): under `easyBelow` `easy`, up to `hardAbove` `medium`, above that `hard`.
 - The land is measured on the full-detail data in an equal-area projection, so it is a little less than official figures, the same for every country.
-- `shared/world/map.topo.json` is the map to draw: TopoJSON with an object `land` (47 countries and `OUT`) and an object `sea` (the countries with a coast and `OUT`), each geometry with the country's code as `id` and no properties.
-- `OUT` (`OUTSIDE` in `country.ts`) is the land outside the world: the Middle East, the Caucasus, Greenland and Russia east of 60° E; it is drawn and claims sea, but it is nobody's neighbour and can't be chosen.
-- The map's coordinates are metres in Lambert azimuthal equal-area centred on 10° E 52° N, with y to the north; `bbox` is the frame, the land plus 150 km on every side, which the sea fills.
-- The map is simplified to 2 km without islands under 5 km², so it is drawn from about 215 kB (53 kB with brotli).
-- The map is never imported statically, so it stays out of the app's main script and the Worker: the world screen loads it with a lazy `import()` or with `fetch` of a hashed file (`map.test.ts` fails on a static import in `src/`, `shared/` or `server/`).
-- No static file of the map sits under `/wereld/`, which is a page address.
+- A map to draw is TopoJSON with an object `land` (the map's countries and `OUT`) and an object `sea` (the countries with a coast and `OUT`), each geometry with the country's code as `id` and no properties.
+- `OUT` (`OUTSIDE` in `country.ts`) is the land outside the map; it is drawn and claims sea, but it is nobody's neighbour and can't be chosen.
+- A map's coordinates are metres in Lambert azimuthal equal-area centred on its centre, with y to the north; `bbox` is the frame, the land plus 150 km on every side, which the sea fills.
+- Every map is simplified to 2 km without islands under 5 km².
+- A map is never imported statically, so it stays out of the app's main script and the Worker: the world screen loads it with a lazy `import()` or with `fetch` of a hashed file (`map.test.ts` fails on a static import of any `*map.topo.json` in `src/`, `shared/` or `server/`).
+- Nothing imports Asia's map yet; the world screen loads it for an Asia world (#180).
+- No static file of a map sits under `/wereld/`, which is a page address.
 
 ## The build
 
-- `scripts/world-map.ts` downloads Natural Earth 1:10m admin 0, the Dutch point-of-view file, of one release pinned by its commit and SHA-256, into `node_modules/.cache/world-map/`; it is never committed.
-- It takes about five seconds, and running it twice gives the same files.
-- The small countries merged into a neighbour are in `MERGED`, and the 47 in `WORLD`; a country added or merged there changes the counts the tests check.
-- Russia is cut at 60° E and everything west of 25° W (the Azores) is left out, before the data is projected.
+- `scripts/world-map.ts` builds every map, each from one `MapConfig`: its countries, what Natural Earth names otherwise (`renamed`), what is merged into a neighbour (`merged`), what is left out as sea (`leftOut`, `islandsLeftOut`), a country split at a meridian (`split`), the Golan (`golan`), `snap`, the clips, the projection's centre, the level thresholds and the output files.
+- One run writes every map; it takes about five seconds, and running it twice gives the same files.
+- Europe's files must come out byte for byte the same after a change to the script: check `git diff shared/world/countries.ts shared/world/map.topo.json`.
+- It downloads Natural Earth 1:10m admin 0 of one release, pinned by its commit, into `node_modules/.cache/world-map/<commit>/`, and checks each file's SHA-256; it is never committed.
+- Every map is made from the Dutch point-of-view file; the default (de facto) file is only read for the Golan Heights.
+- The Dutch file leaves the Golan in no country: Asia's build takes Israel of the default file, less the Dutch file's Israel, Lebanon, Syria, Palestine and Jordan, drops slivers under 5 km², and gives the rest to Syria.
+- Asia's countries snap together on import (0.0001°, about 10 m), or the Golan shares no edges with Israel and Syria and their land border is lost; Europe doesn't snap, because it changes Europe's map.
+- Palestine is `PSX` in Natural Earth and renamed to `PSE` in the build.
+- Baikonur and the Siachen Glacier are features of their own only in the default file; the Dutch file already has them in Kazakhstan and India.
+- Europe: Russia is cut at 60° E and everything west of 25° W (the Azores) is left out, before the data is projected.
+- Asia: the Maldives, Chagos, Christmas Island with the Cocos Islands, the Spratly Islands and Scarborough Reef are left out, and so are Japan's islands south-east of 132° E and 30° N (Ogasawara, the Volcano Islands, Minamitorishima).
 - The sea: a point every 4 km along every coast (simplified to 2 km), each moved up to 25 m by a fixed sequence (exactly straight rows give d3-delaunay slivers), a Voronoi diagram of the points over the frame, and each cell to the owner of its point.
 - A country's territory is its land plus its sea.
 - The neighbours are computed from the full-detail land, never from the simplified map: simplifying removes small pieces of land and can remove a border.
@@ -30,22 +57,25 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - Dependabot ignores mapshaper and d3-delaunay (`.github/dependabot.yml`), so they are only updated by hand, with the script run again.
 - Its tools (mapshaper, d3-delaunay) are dev dependencies; `topojson-client` is a dependency, because the app draws the map with it (`src/world/geometry.ts`).
 - mapshaper's `msgpackr-extract` is refused its install script in `pnpm-workspace.yaml`; msgpackr works without it.
+- The maps are one line each and in `.prettierignore`.
 - The credit "De kaart is gemaakt met Natural Earth." is on Info, under Over; Natural Earth is public domain and asks for none.
 
 ## The rules of the graph
 
-- Two countries are neighbours when their territories share an edge; touching at a single point doesn't count.
+- The method is the same for every map: two countries are neighbours when their territories share an edge; touching at a single point doesn't count.
 - A border is over land when their land shares an edge, and otherwise over sea.
-- There are 47 countries and 129 borders, every border is found from both sides, the graph is connected, and every country has at least two neighbours (`countries.test.ts`).
-- The levels are 16 `easy`, 16 `medium` and 15 `hard` by the thresholds above (`countries.test.ts`).
-- Every country has a shape in the map, and the map has no country that isn't in `countries.ts`, apart from `OUT` (`map.test.ts`).
+- Every border is found from both sides, and each map is one connected graph (`countries.test.ts` for Europe, `asia-countries.test.ts` for Asia).
+- Every country has at least two neighbours, except Brunei (Malaysia), Mongolia (China) and Timor-Leste (Indonesia) in Asia, which have exactly one, since their other neighbours are outside the map (`asia-countries.test.ts`).
+- Europe has 47 countries and 129 borders, Asia 48 and 114 (76 over land); a country added or merged in a config changes the counts the tests check.
+- The levels are 16 / 16 / 15 in Europe and 16 / 16 / 16 in Asia, each by its own thresholds.
+- Every country of a map has a shape in its map to draw, and the map has no country that isn't in its module, apart from `OUT` (`map.test.ts`, per map).
 
 ## Rules
 
 - The rules of a world are pure functions in `shared/world/rules.ts`, with no browser or Node APIs, for the `World` Durable Object and the app, as the engine is.
 - They take the map as an argument (`WorldMap`: per country its code, level, character and its neighbours over land and over sea), so the tests play on small hand-made maps (`rules.test.ts`).
 - A country is its ISO 3166 alpha-3 code, `KOS` for Kosovo.
-- The character of every country is the family's table in `shared/world/characters.ts`; `characters.test.ts` checks that each of the 47 countries has exactly one.
+- The character of every country is the family's table in `shared/world/characters.ts`, one table by code for every map; `characters.test.ts` checks that each of the 93 countries of both maps has exactly one.
 - A world is stored as its `World`: the field, the players, the owner of every country, the battles played, the battles going on (`fights`), and when it began and ended and who won.
 - A world's field is one the engine plays with more than 36 cells (`isWorldField`), 7 × 7 with five in a row by default; `createWorld` refuses a smaller one with `field`.
 - A world has one to eight players, each with an id and a shape of their own, and no two begin in the same country (`players`, `country`).
@@ -65,7 +95,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A shared world goes on while somebody is in, and a player who is out can still look.
 - `Battle.gameId` is null for a battle between players that somebody lost by being away: it keeps no game.
 - Who is there, the challenge and the battles between players are the server's: [server.md](server.md), Worlds, Together.
-- The `World` Durable Object, its routes and how its battles are kept are in [server.md](server.md), Worlds; it plays on `EUROPE` (`shared/world/europe.ts`), the 47 countries with their characters.
+- The `World` Durable Object, its routes and how its battles are kept are in [server.md](server.md), Worlds; it plays on `EUROPE` (`shared/world/europe.ts`), the 47 countries with their characters, until a world names its map (#179).
 - `worldDays` counts the days on the calendar in the Netherlands from the start to the end (or to now), with `dayNumber` of `shared/stats.ts`: 0 on the same day.
 
 ## The world screen

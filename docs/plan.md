@@ -660,6 +660,7 @@ Issue #151, milestone `7 · Wereld`. An idea from the family: you choose your co
   **A fixed table, filled in by the family, gives each country its character** (#153).
   Why: the map shows area, so the size a child sees is the level; by population the Netherlands and Belgium would be Moeilijk and Norway Gemiddeld.
   Alternatives: by population; a table for both; new levels and characters dealt for every world.
+  Later (2026-12-10, #177): every map has thresholds of its own, see Asia, a second map, below; these stay Europe's.
 - **The field is chosen per world and is never small** (2026-12-08): only fields of more than 36 cells, 7 × 7 with five in a row by default.
   Why: the bot is perfect on smaller fields, so a country could never be won.
   Alternatives: a bigger field for a bigger country; always 3 × 3.
@@ -690,6 +691,64 @@ Issue #151, milestone `7 · Wereld`. An idea from the family: you choose your co
   Alternatives: measuring bigger fields first; countries playing a level below their label.
 - **Assumed, until Vincent says otherwise** (2026-12-08): ✕ goes back to where you came from, or to Spellen when there is nothing to go back to; the attacker always makes the first move of a battle (it helps against draws); a battle against a bot that is never finished changes nothing; addresses stay Dutch, `/wereld/<id>`.
 - **Not now:** countries outside the 47, maps of other continents or regions within a country; bots that play on the server in a world, or checking a bot's moves for more than being legal; closing a world nobody plays any more (a world is never deleted, like a game); a separate line for worlds on the page Statistieken.
+  Later (2026-12-09, #177): Asia is a second map, see below; the rest stays not now.
+
+### Asia, a second map
+
+Issue #177, milestone `8 · Azië`, in five pull requests: #178 the map data, #179 a world names its map on the server, #180 the world screen on Asia, #181 choosing Asia in Nieuwe wereld and playing it alone, #182 Asia in a room and a house. Decided with Vincent on 2026-12-09 (the design) and 2026-12-10 (the map and the issues), from the design and the research. How the maps are built is in [world.md](architecture/world.md).
+
+- **Asia is a second map next to Europe; Europe stays as it is, and every world is played on one map** (2026-12-09).
+  Alternatives: Asia as the level after winning Europe; one big world of Europe and Asia (about 90 countries).
+- **You pick the map first in Nieuwe wereld, with two tiles ("Europa · 47 landen", "Azië · 48 landen"); the same tiles in a room and a house** (2026-12-09).
+  Alternatives: a switch Europa | Azië inside Kies je land; picking a world first, with one world per map and "Je wereld" as a list.
+- **All of Russia is outside Asia, and so are Egypt and the rest of Africa: drawn hatched, as land outside the map** (2026-12-09).
+  So are the rest of Europe in the frame (Greece, Bulgaria …), Papua New Guinea and Australia; land outside claims sea, as in Europe, and is nobody's neighbour.
+  Alternatives: Siberia as an Asian Russia (Russia then on both maps, cut differently); all of Russia in Asia; Egypt on both maps.
+- **Turkey, Cyprus and the Caucasus (Georgia, Armenia, Azerbaijan) are in Asia; Turkey and Cyprus are on both maps, with the same name and character** (2026-12-09).
+  The characters are one table by code for every map (`characters.ts`).
+  Alternative: each country on one map only.
+- **Asia has 48 countries** (2026-12-09): Afghanistan, Armenia, Azerbaijan, Bahrain, Bangladesh, Bhutan, Brunei, Cambodia, China, Cyprus, Georgia, India, Indonesia, Iran, Iraq, Israel, Japan, Jordan, Kazakhstan, Kuwait, Kyrgyzstan, Laos, Lebanon, Malaysia, Mongolia, Myanmar, Nepal, North Korea, Oman, Pakistan, Palestine, the Philippines, Qatar, Saudi Arabia, Singapore, South Korea, Sri Lanka, Syria, Taiwan, Tajikistan, Thailand, Timor-Leste, Turkey, Turkmenistan, the United Arab Emirates, Uzbekistan, Vietnam and Yemen.
+  Hong Kong and Macau are part of China, and Northern Cyprus, the UN buffer zone and the British bases part of Cyprus, as in Europe.
+- **Singapore and Bahrain are countries of their own, as Malta is; the Maldives are left out of the frame, as the Azores are** (2026-12-09).
+  Alternatives: Singapore merged into Malaysia and Bahrain into Saudi Arabia; keeping the Maldives.
+- **The map of Asia follows Natural Earth's Dutch point-of-view file, as Europe does, except that the Golan Heights go to Syria** (2026-12-10).
+  That file leaves the Golan in no country at all (a hole of about 1,194 km²), so the build cuts it from Natural Earth's default file of the same release, pinned by its SHA-256 too, and gives it to Syria; Israel and Syria then border each other over land.
+  The rest as the Dutch file has it: Taiwan and Palestine are countries of their own, Kashmir follows the line of control (Aksai Chin to China, Arunachal Pradesh to India), Abkhazia and South Ossetia are part of Georgia, Nagorno-Karabakh of Azerbaijan, Northern Cyprus of Cyprus, the southern Kurils stay with Russia (outside the map) and Abu Musa goes to the Emirates.
+  Why: the same rule as Europe, so the borders are those of one source, and no country is a hole.
+  Alternatives for the Golan: Israel (Natural Earth's default, de facto file), or outside the map (Israel and Syria then not neighbours); for the other areas, the views of other countries' files: Taiwan part of China (China's and Pakistan's files), all of Kashmir to India or to Pakistan, Arunachal Pradesh to China, the southern Kurils to Japan, Abu Musa to Iran.
+- **Palestine has its ISO 3166 code `PSE`** (2026-12-10), where Natural Earth says `PSX`; the build renames it.
+  Why: every country is its ISO code, and only Kosovo, which has none, keeps Natural Earth's `KOS`.
+  Alternative: `PSX`.
+- **Far islands** (2026-12-10): the Maldives, Chagos, Christmas Island, the Cocos Islands, Japan's Ogasawara and Volcano Islands with Minamitorishima, the Spratly Islands and Scarborough Reef are left out and drawn as sea; the Andaman and Nicobar Islands, Lakshadweep, Socotra, the Ryukyu Islands and every island of Indonesia and the Philippines are kept; no islands under 5 km² on the map to draw, as for Europe.
+  Why: the far islands would only widen the frame or cut sea; without the Andamans India would lose its sea borders with Indonesia and Thailand.
+  Alternatives: keeping the Pacific islands (a frame 91 km wider); dropping the Andamans.
+- **Brunei, Mongolia and Timor-Leste may each have one neighbour** (Malaysia, China and Indonesia) (2026-12-10).
+  Why: their only other neighbours would be Russia or Australia, outside the map; the test still checks "at least two" for every other country.
+  That gives 114 borders, 76 of them over land, by Europe's method unchanged.
+  Alternatives: borders added by hand (Mongolia–Kazakhstan, Brunei–Indonesia), drawn as a dotted line; leaving Timor-Leste out (47 countries); merging.
+- **Each map's countries fall into three even levels by area: in Asia under 80,000 km² Makkelijk, up to 400,000 km² Gemiddeld, above that Moeilijk (16 / 16 / 16)** (2026-12-09 and 2026-12-10).
+  Europe keeps 55,000 / 250,000 (16 / 16 / 15); Turkey is Moeilijk and Cyprus Makkelijk on both maps.
+  Why: the size a child sees is still the level, and round thresholds don't move a country when another is added or left out.
+  Alternatives: Europe's thresholds for every map (Asia would get 13 / 14 / 21); exact thirds, which change when a country is added or left out.
+- **Asia is projected in Lambert azimuthal equal-area centred on 86° E 30° N** (2026-12-10), a frame of 11,236 × 7,360 km, simplified to 2 km as Europe: about 286 kB, 68 kB with brotli, a file of its own loaded only for an Asia world.
+  Alternatives: a centre at 22° N (the same borders); an Albers conic (more distortion in Indonesia).
+- **Each map has its own maximum zoom: ×32 for Asia, Europe stays at ×16** (2026-12-10).
+  Why: Singapore and Bahrain are smaller than a finger at ×16 (13 and 15 px on a phone); ×32 is about as close as Europe's ×16, where the 2 km detail still looks smooth.
+  Alternatives: ×16 for both; ×56 (Singapore 44 px, with angular coasts).
+- **Asia plays harder than Europe, and it stays that way until the family has played it** (2026-12-10).
+  Measured with bots as stand-ins: a player who can't beat Moeilijk reaches about 6 countries in Asia against 11.6 in Europe, and 7 starts in Asia have only Moeilijk neighbours (Bangladesh, Bhutan, Kuwait, Sri Lanka, Nepal, Timor-Leste, Mongolia) against 2 in Europe.
+  Why: the difference is in the map's shape, not in the bots; levels are data and can change after the family has played it, as with the many draws in Europe.
+  Alternatives: saying on the tile that Asia is harder; four lives in Asia; the Moeilijk countries of Asia defending at Gemiddeld.
+- **"Je wereld" in Tegen een bot shows the world played last, on whichever map** (2026-12-10); Spellen shows them all.
+  Alternative: one "Je wereld" per map.
+- **The Analyst drafts the characters of the 46 new countries, and the family corrects them** (2026-12-10), in #178 until it was built and from then on in the one data file (`characters.ts`).
+  Alternative: the family fills in the table first, and the map waits for it.
+- **A world names its map, and a world made before it names none and is Europe** (2026-12-10, #179).
+- **Assumed by the Analyst and approved by Vincent** (2026-12-10): Europa is the tile chosen first in Nieuwe wereld, and the choice isn't remembered; Turkey or Cyprus stays your country when you switch maps; the end says the map's name for Europe too ("Europa is van jou!" in place of "De wereld is van jou!"); Romanian, which isn't reviewed, gets the new names too, as for Europe.
+- **One script builds every map, each from a config of its own, and Europe's files stay byte for byte the same** (2026-12-10, #178).
+  Only Asia's countries snap together on import (0.0001°), which the Golan needs to share its edges with Israel and Syria: with snap, Europe's map comes out different, so Europe doesn't snap.
+  Alternatives: a second script for Asia; snapping both maps and accepting a new Europe file.
+- **Not now:** more maps (Africa, the Americas), which the build and the protocol can take but nobody designed; a world over two maps, or going on from Europe to Asia; a different number of lives, field or level per map; a separate line per map on the page Statistieken.
 
 ## The rules of a world
 
@@ -855,6 +914,7 @@ Issue #156, part of #151. How it works is in [architecture/world.md](architectur
 - **5 · Polish:** the game in more languages (see Languages), animations, and the rest of what makes it nicer to play.
 - **6 · Huis:** a house where the family meets: who is there, inviting players to a game, the games of the house and watching as a guest (see House).
 - **7 · Wereld:** world mode: choose a country on the map of Europe and conquer its neighbours one game at a time, alone or together (see World).
+- **8 · Azië:** world mode on a second map, Asia with 48 countries, next to Europe (see World, Asia, a second map).
 
 ## Open questions
 

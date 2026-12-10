@@ -4,5 +4,6 @@ pnpm-lock.yaml
 # Source material, kept as it is
 docs/reference/
 
-# Made by scripts/world-map.ts, one line of 215 kB
+# Made by scripts/world-map.ts, one line each (Europe 215 kB, Asia 286 kB)
 shared/world/map.topo.json
+shared/world/asia-map.topo.json
