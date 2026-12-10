@@ -225,11 +225,34 @@ export const InviteWorld: Story = {
   },
 }
 
-/** Opa invites to a world: "nodigt je uit voor een wereld", and the room opens in its lobby. */
+/** "Wereld" with Azië chosen in the tiles "Kaart" (#182): the invitation is for a world in Asia. */
+export const InviteWorldInAsia: Story = {
+  name: 'Uitnodigen: een wereld in Azië',
+  render: () => <HouseView state={many} send={nothing} />,
+  play: async ({ canvasElement }) => {
+    await clickAll(canvasElement, worldMode, '.house-invite .map-tile:nth-child(2)', box(1), box(2))
+  },
+}
+
+/** Opa invites to a world in Europe: "nodigt je uit voor een wereld in Europa". */
 export const InvitedToWorld: Story = {
   name: 'Uitgenodigd voor een wereld',
   render: () => (
-    <HouseView state={{ ...invited, invitation: { ...invitation, world: true } }} send={nothing} />
+    <HouseView
+      state={{ ...invited, invitation: { ...invitation, world: true, map: 'europe' } }}
+      send={nothing}
+    />
+  ),
+}
+
+/** Opa invites to a world in Asia (#182): the title and the line say the map. */
+export const InvitedToWorldInAsia: Story = {
+  name: 'Uitgenodigd voor een wereld in Azië',
+  render: () => (
+    <HouseView
+      state={{ ...invited, invitation: { ...invitation, world: true, map: 'asia' } }}
+      send={nothing}
+    />
   ),
 }
 
@@ -435,6 +458,7 @@ const withWorlds: HouseState = {
   worlds: [
     {
       id: 'worldgoingworld1',
+      map: 'asia',
       field: WORLD_FIELD,
       players: [
         { name: 'Opa', shape: 'fort' },
@@ -443,6 +467,7 @@ const withWorlds: HouseState = {
     },
     {
       id: 'worldwonworldwo1',
+      map: 'europe',
       field: WORLD_FIELD,
       players: [
         { name: 'Opa', shape: 'fort' },
@@ -451,6 +476,7 @@ const withWorlds: HouseState = {
     },
     {
       id: 'worldoverworldo1',
+      map: 'europe',
       field: { width: 9, height: 9, winLength: 5 },
       players: [
         { name: 'Opa', shape: 'fort' },

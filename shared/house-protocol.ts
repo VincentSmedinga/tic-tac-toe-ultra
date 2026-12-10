@@ -5,6 +5,7 @@ import {
   MAX_MESSAGE_LENGTH,
   MAX_NAME_LENGTH,
   botSchema,
+  DEFAULT_MAP,
   fieldSchema,
   gameIdSchema,
   gameSummarySchema,
@@ -12,6 +13,7 @@ import {
   shapeSchema,
   toldFieldSchema,
   tokenSchema,
+  worldMapIdSchema,
 } from './protocol.ts'
 import { maxPlayers, PLAYER_LIMITS } from './room.ts'
 import { WORLD_PLAYERS, isWorldField } from './world/rules.ts'
@@ -51,6 +53,7 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
    * one fewer than it takes (`maxPlayers`). With `world` they play a world together (the room
    * opens in the world's lobby): the field must be one a world is played on (`isWorldField`) and
    * at most `WORLD_PLAYERS.max` play, the one who invites counted; the countries are the bots.
+   * `map` is the map of that world (#182), Europe without one, and only with `world`.
    * `bots` play along in one game (#139): at most `MAX_BOTS`, each with a shape of its own, and
    * counted with the people against what the room and the field take. Never without a person.
    */
@@ -64,6 +67,7 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
         .refine((ids) => new Set(ids).size === ids.length, { error: 'everybody once' }),
       field: fieldSchema,
       world: z.literal(true).optional(),
+      map: worldMapIdSchema.optional(),
       bots: z
         .array(houseBotSchema)
         .min(1)
@@ -77,6 +81,9 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
       ({ people, bots = [], field }) => people.length + bots.length + 1 <= maxPlayers(field),
       { error: 'no more players than the field takes' },
     )
+    .refine(({ world, map }) => world !== undefined || map === undefined, {
+      error: 'a map only for a world',
+    })
     .refine(({ world, bots }) => world === undefined || bots === undefined, {
       error: 'no bots in a world: the countries are the bots',
     })
@@ -144,6 +151,8 @@ export const houseStateSchema = z.object({
       field: toldFieldSchema,
       /** A world its people play together, not one game: the room opens in the world's lobby. */
       world: z.literal(true).optional(),
+      /** The map of that world; Europe from a house that kept the invitation before maps (#182). */
+      map: worldMapIdSchema.optional(),
       people: z.array(z.object({ id: z.string(), answer: z.enum(ANSWERS) })),
       /** How many bots play along: the invitation says it, in words. */
       bots: z.number().int().min(1).max(MAX_BOTS).optional(),
@@ -169,14 +178,15 @@ export const houseStateSchema = z.object({
     .optional(),
   /**
    * The worlds people of the house started together (#160), the newest first, at most
-   * `WORLDS_SHOWN`: each with its id (the link to it), its field and who plays it, as they were
-   * called in the house. How a world goes is asked of the world (`GET /api/worlds/:id`).
+   * `WORLDS_SHOWN`: each with its id (the link to it), its map (Europe for one started before
+   * worlds named their map), its field and who plays it, as they were called in the house. How a world goes is asked of the world (`GET /api/worlds/:id`).
    */
   worlds: z
     .array(
       z.object({
         /** A world's id is a game id (`worldIdSchema`), not imported to keep the modules apart. */
         id: gameIdSchema,
+        map: worldMapIdSchema.default(DEFAULT_MAP),
         field: toldFieldSchema,
         players: z.array(
           z.object({

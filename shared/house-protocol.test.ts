@@ -98,6 +98,19 @@ describe('a message from a person in a house', () => {
     expect(parse({ type: 'invite', people: ['b'], field, world: false })).toBeNull()
   })
 
+  it('invites to a world on a map, and names a map only for a world (#182)', () => {
+    const field = { width: 7, height: 7, winLength: 5 }
+    expect(parse({ type: 'invite', people: ['b'], field, world: true, map: 'asia' })).toEqual({
+      type: 'invite',
+      people: ['b'],
+      field,
+      world: true,
+      map: 'asia',
+    })
+    expect(parse({ type: 'invite', people: ['b'], field, world: true, map: 'mars' })).toBeNull()
+    expect(parse({ type: 'invite', people: ['b'], field, map: 'asia' })).toBeNull()
+  })
+
   it('invites up to four bots, each with a shape of its own, counted with the people', () => {
     const people = (count: number) =>
       Array.from({ length: count }, (_, index) => `p${index.toString()}`)
@@ -191,6 +204,14 @@ describe('a message from the house', () => {
       invitation: { ...playing.invitation, field: { width: 24, height: 2, winLength: 12 } },
     }
     expect(parseHouseServerMessage(JSON.stringify(told))).toEqual(told)
+    // A world in the list from a house before maps is Europe.
+    const world = { id: 'w'.repeat(16), field: { width: 7, height: 7, winLength: 5 }, players: [] }
+    expect(parseHouseServerMessage(JSON.stringify({ ...state, worlds: [world] }))).toMatchObject({
+      worlds: [{ map: 'europe' }],
+    })
+    expect(
+      parseHouseServerMessage(JSON.stringify({ ...state, worlds: [{ ...world, map: 'asia' }] })),
+    ).toMatchObject({ worlds: [{ map: 'asia' }] })
     expect(
       parseHouseServerMessage(JSON.stringify({ type: 'error', error: 'shape-taken' })),
     ).toEqual({ type: 'error', error: 'shape-taken' })

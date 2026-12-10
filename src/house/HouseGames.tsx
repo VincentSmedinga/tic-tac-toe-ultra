@@ -137,7 +137,10 @@ export function HouseGames({ state, played, failed = false, worlds = {} }: House
                     ))}
                   </span>
                   <span className="game-when">
-                    {t('house.worlds.row', { field: fieldLabel(t, world.field) })}
+                    {t('house.worlds.row', {
+                      map: t(`world.map.name.${world.map}`),
+                      field: fieldLabel(t, world.field),
+                    })}
                     {how !== null && ` · ${how}`}
                   </span>
                   <Link

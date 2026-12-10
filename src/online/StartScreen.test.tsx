@@ -1,9 +1,11 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MapId } from '../../shared/world/maps.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import type { HouseApi } from '../house/api.ts'
+import { realGeometry } from '../world/testMap.ts'
 import type { RoomApi } from './api.ts'
 import {
   getLastHouse,
@@ -16,6 +18,8 @@ import {
 import { StartScreen } from './StartScreen.tsx'
 
 /** The players and the field are behind the line that says what the room is made with. */
+const load = (id: MapId) => Promise.resolve(realGeometry(id))
+
 async function openOptions(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: /Aanpassen|Change|Oanpasse/ }))
 }
@@ -214,7 +218,7 @@ describe('StartScreen', () => {
       // The classic field is too small for a world: it becomes 7 × 7, and the small ones are gone.
       expect(
         screen.getByRole('button', {
-          name: /Wereld · 2 spelers · 7 × 7, vijf op een rij · Aanpassen/,
+          name: /Wereld · Europa · 2 spelers · 7 × 7, vijf op een rij · Aanpassen/,
         }),
       ).toBeVisible()
       expect(card.queryByRole('button', { name: /Klassiek/ })).toBeNull()
@@ -225,11 +229,52 @@ describe('StartScreen', () => {
         winLength: 5,
         players: 2,
         world: true,
+        map: 'europe',
       })
       // The choice is remembered, and Eén spel makes a room for a game again.
       expect(getRoomChoice()).toMatchObject({ world: true })
       await user.click(mode.getByRole('button', { name: 'Eén spel' }))
       expect(getRoomChoice()).toEqual({ players: 2, field: { width: 7, height: 7, winLength: 5 } })
+    })
+
+    it('makes a room for a world in Asia with the tiles "Kaart", and says the map (#182)', async () => {
+      const api = fakeApi()
+      const user = userEvent.setup()
+      render(<StartScreen api={api} loadMap={load} />)
+      await openOptions(user)
+      const card = within(screen.getByRole('region', { name: 'Een nieuwe kamer starten' }))
+      // The tiles are only there for a world.
+      expect(card.queryByRole('group', { name: 'Kaart' })).toBeNull()
+      await user.click(card.getByRole('button', { name: 'Wereld' }))
+      const maps = within(card.getByRole('group', { name: 'Kaart' }))
+      // Europa first, every time.
+      expect(maps.getByRole('button', { name: 'Europa 47 landen' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      await user.click(maps.getByRole('button', { name: 'Azië 48 landen' }))
+      expect(maps.getByRole('button', { name: 'Azië 48 landen' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(maps.getByRole('button', { name: 'Europa 47 landen' })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      )
+      expect(
+        screen.getByRole('button', {
+          name: /^Wereld · Azië · 2 spelers · 7 × 7, vijf op een rij · Aanpassen/,
+        }),
+      ).toBeVisible()
+      await user.click(card.getByRole('button', { name: 'Nieuwe kamer' }))
+      expect(api.createRoom).toHaveBeenCalledWith({
+        width: 7,
+        height: 7,
+        winLength: 5,
+        players: 2,
+        world: true,
+        map: 'asia',
+      })
     })
 
     it('has the field to choose in the card of the new room, and makes the room with it', async () => {
@@ -509,6 +554,10 @@ describe.each([
     kinds: 'A room has a code of four letters without vowels, a house a code of six digits.',
     count: 'Number of players',
     limit: 'This field takes at most 3 players.',
+    world: 'World',
+    maps: 'Map',
+    asia: 'Asia 48 countries',
+    summary: /^World · Asia · 2 players · 7 × 7, five in a row · Change/,
   },
   {
     language: 'fy',
@@ -524,10 +573,31 @@ describe.each([
       'In keamer hat in koade fan fjouwer letters sûnder klinkers, in hûs in koade fan seis sifers.',
     count: 'Oantal spilers',
     limit: 'Op dit fjild kinne op syn meast 3 spilers.',
+    world: 'Wrâld',
+    maps: 'Kaart',
+    asia: 'Aazje 48 lannen',
+    summary: /^Wrâld · Aazje · 2 spilers · 7 × 7, fiif op in rige · Oanpasse/,
   },
 ] as const)(
   'the start screen in $language',
-  ({ language, heading, create, join, local, info, code, resume, house, kinds, count, limit }) => {
+  ({
+    language,
+    heading,
+    create,
+    join,
+    local,
+    info,
+    code,
+    resume,
+    house,
+    kinds,
+    count,
+    limit,
+    world,
+    maps,
+    asia,
+    summary,
+  }) => {
     it('says everything in the language, also what went wrong and the way back to a room', async () => {
       setLanguage(language)
       setLastRoom('BCDF')
@@ -548,6 +618,19 @@ describe.each([
       render(<StartScreen api={fakeApi()} />)
       await openOptions(userEvent.setup())
       expect(screen.getByLabelText(count)).toHaveAccessibleDescription(limit)
+      expect(dutchLeaks(language)).toEqual([])
+    })
+
+    it('chooses the map of a world, and says it, in the language (#182)', async () => {
+      setLanguage(language)
+      const user = userEvent.setup()
+      render(<StartScreen api={fakeApi()} loadMap={load} />)
+      await openOptions(user)
+      await user.click(screen.getByRole('button', { name: world }))
+      await user.click(
+        within(screen.getByRole('group', { name: maps })).getByRole('button', { name: asia }),
+      )
+      expect(screen.getByRole('button', { name: summary })).toBeVisible()
       expect(dutchLeaks(language)).toEqual([])
     })
 

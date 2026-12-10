@@ -1,6 +1,7 @@
 import { FIRST_BOT, firstFreeShape, MAX_BOTS, playedAs } from '../shared/bots.ts'
 import { applyMove, chooseMove, replayGame } from '../shared/game/index.ts'
 import type { Bot, Cell, GameState, Move, Random } from '../shared/game/index.ts'
+import { DEFAULT_MAP } from '../shared/protocol.ts'
 import type { ErrorCode, StateMessage, StoredGame, StoredPlayer } from '../shared/protocol.ts'
 import { HOUSE_LIMIT, INVITATION_MS } from '../shared/house.ts'
 import {
@@ -16,7 +17,8 @@ import {
 import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
 import type { SharedWorld } from '../shared/world-protocol.ts'
-import { EUROPE } from '../shared/world/europe.ts'
+import { WORLD_MAPS } from '../shared/world/maps.ts'
+import type { MapId } from '../shared/world/maps.ts'
 import type { CountryCode, WorldMap } from '../shared/world/rules.ts'
 import type { Owner } from './archive-store.ts'
 
@@ -142,6 +144,8 @@ export interface RoomState {
 
 /** The lobby of a room for a world. */
 export interface WorldLobby {
+  /** The map the world is played on; a room made before rooms named their map has none and is Europe. */
+  map?: MapId
   /** The country each seat begins in, by seat; a seat that hasn't chosen is not in it. */
   countries: Record<string, CountryCode>
   /** The one who made the room has said "start", and the world is being made: nothing changes meanwhile. */
@@ -168,9 +172,13 @@ export function newRoom(
   return { field, seatCount, round: 0, seats: [], moves: [] }
 }
 
-/** A room for a world its people play together: nobody has a country yet. */
-export function newLobbyRoom(field: FieldSettings, seatCount: number): RoomState {
-  return { ...newRoom(field, seatCount), lobby: { countries: {} } }
+/** A room for a world its people play together, on this map: nobody has a country yet. */
+export function newLobbyRoom(
+  field: FieldSettings,
+  seatCount: number,
+  map: MapId = DEFAULT_MAP,
+): RoomState {
+  return { ...newRoom(field, seatCount), lobby: { map, countries: {} } }
 }
 
 /** Who a house seats in the room it makes: a person of the house, with the shape they have there. */
@@ -211,15 +219,16 @@ export function newHouseRoom(
 
 /**
  * A room made by a house for the people who said yes to an invitation to a world: every seat is
- * taken and has its shape, and the room is the world's lobby, where everybody chooses a country
- * and the first seat starts the world.
+ * taken and has its shape, and the room is the world's lobby on that world's map, where everybody
+ * chooses a country and the first seat starts the world.
  */
 export function newHouseLobbyRoom(
   field: FieldSettings,
   seats: readonly HouseSeat[],
   house: string,
+  map: MapId = DEFAULT_MAP,
 ): RoomState {
-  return { ...newHouseRoom(field, seats, house), lobby: { countries: {} } }
+  return { ...newHouseRoom(field, seats, house), lobby: { map, countries: {} } }
 }
 
 /** How long a player of a world's battle may be away from its room before losing it. */
@@ -630,20 +639,21 @@ export function choose(room: RoomState, token: string, shape: ShapeId): Change {
 
 /**
  * In a room for a world: chooses the country to begin in, or another one, until the world starts.
- * A country that isn't on the map is no message of ours; one somebody else has is `country-taken`.
+ * A country that isn't on the room's map is no message of ours; one somebody else has is
+ * `country-taken`. A test may pass a small map (`only`) in place of the room's.
  */
 export function chooseCountry(
   room: RoomState,
   token: string,
   country: CountryCode,
-  map: WorldMap = EUROPE,
+  only?: WorldMap,
 ): Change {
   const seat = seatOf(room, token)
   if (!seat) return fail('not-joined')
   const { lobby } = room
-  if (lobby === undefined || !map.some(({ code }) => code === country)) {
-    return fail('invalid-message')
-  }
+  if (lobby === undefined) return fail('invalid-message')
+  const map = only ?? WORLD_MAPS[lobby.map ?? DEFAULT_MAP]
+  if (!map.some(({ code }) => code === country)) return fail('invalid-message')
   if (isStarting(room)) return fail('game-started')
   const taken = Object.entries(lobby.countries).some(
     ([id, theirs]) => id !== seat.id && theirs === country,
@@ -668,8 +678,9 @@ function startWorld(room: RoomState, lobby: WorldLobby, token: string): Change {
 }
 
 /**
- * What a room for a world hands the world it makes: its field and its people in seat order, each
- * with their token, name, shape and country. Null while somebody has no shape or country.
+ * What a room for a world hands the world it makes: its map, its field and its people in seat
+ * order, each with their token, name, shape and country. Null while somebody has no shape or
+ * country.
  */
 export function sharedWorldOf(room: RoomState): SharedWorld | null {
   const { lobby } = room
@@ -680,20 +691,25 @@ export function sharedWorldOf(room: RoomState): SharedWorld | null {
       ? []
       : [{ token, name: name ?? '', shape, country }]
   })
-  return players.length === room.seats.length ? { field: fieldOf(room), players } : null
+  return players.length === room.seats.length
+    ? { map: lobby.map ?? DEFAULT_MAP, field: fieldOf(room), players }
+    : null
 }
 
 /** The world of a room for a world has been made, with this id: everybody is told where to go. */
 export function worldMade(room: RoomState, world: string): RoomState {
-  return room.lobby === undefined
-    ? room
-    : { ...room, lobby: { countries: room.lobby.countries, world } }
+  return room.lobby === undefined ? room : { ...room, lobby: { ...openLobby(room.lobby), world } }
 }
 
 /** The world couldn't be made: the lobby is open again, and starting can be tried again. */
 export function worldFailed(room: RoomState): RoomState {
   if (room.lobby === undefined || room.lobby.world !== undefined) return room
-  return { ...room, lobby: { countries: room.lobby.countries } }
+  return { ...room, lobby: openLobby(room.lobby) }
+}
+
+/** A lobby no longer starting: its map and countries as they are. */
+function openLobby(lobby: WorldLobby): WorldLobby {
+  return { ...(lobby.map === undefined ? {} : { map: lobby.map }), countries: lobby.countries }
 }
 
 /**
@@ -972,6 +988,7 @@ export function stateFor(
       ? {}
       : {
           lobby: {
+            map: room.lobby.map ?? DEFAULT_MAP,
             countries: { ...room.lobby.countries },
             ...(room.lobby.world === undefined ? {} : { world: room.lobby.world }),
           },

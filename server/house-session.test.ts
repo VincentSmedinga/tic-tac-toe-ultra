@@ -3,6 +3,7 @@ import type { HouseServerMessage, HouseState } from '../shared/house-protocol.ts
 import { INVITATION_MS } from '../shared/house.ts'
 import { EMPTY_HOUSE } from './house-logic.ts'
 import type { HouseData, Member } from './house-logic.ts'
+import type { MapId } from '../shared/world/maps.ts'
 import type { HouseRoomSeat } from './room-logic.ts'
 import { CLOSE_REMOVED, HouseSession } from './house-session.ts'
 import type { HouseHost } from './house-session.ts'
@@ -22,7 +23,7 @@ function fakeHouse() {
   let time = 0
   let touched = 0
   let data: HouseData = EMPTY_HOUSE
-  const rooms: { field: unknown; seats: HouseRoomSeat[]; world: boolean }[] = []
+  const rooms: { field: unknown; seats: HouseRoomSeat[]; world: MapId | undefined }[] = []
   let roomsFail = false
   let ids = 0
   const known = new Set<string>()
@@ -232,7 +233,7 @@ describe('an invitation', () => {
     expect(house.rooms).toEqual([
       {
         field: CLASSIC,
-        world: false,
+        world: undefined,
         seats: [
           { token: tokenA, name: 'Anna', shape: 'heart' },
           { token: tokenB, name: 'Bas', shape: 'star' },
@@ -300,7 +301,7 @@ describe('bots in an invitation', () => {
     expect(house.rooms).toEqual([
       {
         field: big,
-        world: false,
+        world: undefined,
         seats: [
           { token: tokenA, name: 'Anna', shape: 'heart' },
           { token: tokenC, name: 'Cor', shape: 'moon' },
@@ -400,7 +401,7 @@ describe('an invitation to a world', () => {
     expect(house.rooms).toEqual([
       {
         field: WORLD_FIELD,
-        world: true,
+        world: 'europe',
         seats: [
           { token: tokenA, name: 'Anna', shape: 'heart' },
           { token: tokenB, name: 'Bas', shape: 'star' },
@@ -412,6 +413,24 @@ describe('an invitation to a world', () => {
     expect(house.data().games[0]?.world).toBe(true)
     // There is no game in a lobby to watch, so it isn't among the games.
     expect(house.lastState(anna)?.games).toEqual([])
+  })
+
+  it('invites to a world in Asia, and makes its lobby on Asia (#182)', async () => {
+    const { house, anna, bas } = await family()
+    await house.say(anna, {
+      type: 'invite',
+      people: ['2'],
+      field: WORLD_FIELD,
+      world: true,
+      map: 'asia',
+    })
+    // Who is invited sees which map before they answer.
+    expect(house.lastState(bas)?.invitation).toMatchObject({ world: true, map: 'asia' })
+    await house.say(bas, { type: 'answer', yes: true })
+    expect(house.rooms.map(({ world }) => world)).toEqual(['asia'])
+    expect(house.data().games[0]).toMatchObject({ world: true, map: 'asia' })
+    house.session.report('BCDF', { kind: 'world', world: 'a-world' })
+    expect(house.lastState(anna)?.worlds?.[0]).toMatchObject({ id: 'a-world', map: 'asia' })
   })
 
   it('is off, like any invitation, when nobody says yes', async () => {
@@ -435,6 +454,7 @@ describe('an invitation to a world', () => {
     expect(house.lastState(cor)?.worlds).toEqual([
       {
         id: 'a-world',
+        map: 'europe',
         field: WORLD_FIELD,
         players: [
           { name: 'Anna', shape: 'heart' },

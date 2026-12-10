@@ -33,7 +33,7 @@ async function chooseCountry(page: Page, country: string) {
     .click()
 }
 
-test('one invites another to a world from a house, they choose countries, start it, come back to the house and find it there', async ({
+test('one invites another to a world in Asia from a house, they choose countries, start it, come back to the house and find it there', async ({
   browser,
 }) => {
   test.setTimeout(90_000)
@@ -51,23 +51,31 @@ test('one invites another to a world from a house, they choose countries, start 
   await comeIn(bo, 'Bo')
   await bo.getByRole('button', { name: 'ster', exact: true }).click()
 
-  // Anna invites Bo to a world: a small field is no choice any more.
+  // Anna invites Bo to a world in Asia: a small field is no choice any more.
   const invite = anna.getByRole('form', { name: 'Een spel beginnen' })
   await invite.getByRole('checkbox', { name: 'Bo' }).check()
   await invite.getByRole('button', { name: 'Wereld', exact: true }).click()
   await expect(invite.getByRole('button', { name: /^Klassiek/ })).toHaveCount(0)
+  await invite
+    .getByRole('group', { name: 'Kaart' })
+    .getByRole('button', { name: 'Azië 48 landen' })
+    .click()
   await invite.getByRole('button', { name: 'Nodig uit' }).click()
 
-  // Bo is invited to a world, says yes, and both are in the room that is the world's lobby.
-  const invitation = bo.getByRole('region', { name: 'Anna nodigt je uit voor een wereld' })
+  // Bo is invited to a world in Asia, says yes, and both are in the room that is the world's lobby.
+  const invitation = bo.getByRole('region', {
+    name: 'Anna nodigt je uit voor een wereld in Azië',
+    exact: true,
+  })
   await invitation.getByRole('button', { name: 'Speel mee' }).click()
   await expect(anna).toHaveURL(/\/kamer\/[A-Z]{4}$/)
   await expect(bo).toHaveURL(anna.url())
   await expect(anna.getByRole('button', { name: 'Kies op de kaart' })).toBeVisible()
+  await expect(bo.getByText(/^Wereld · Azië · veld:/)).toBeVisible()
 
-  // Everybody chooses a country, and Anna, the first seat, starts the world.
-  await chooseCountry(anna, 'Nederland')
-  await chooseCountry(bo, 'België')
+  // Everybody chooses a country of Asia, and Anna, the first seat, starts the world.
+  await chooseCountry(anna, 'Japan')
+  await chooseCountry(bo, 'India')
   const start = anna.getByRole('button', { name: 'Start de wereld' })
   await expect(start).not.toHaveAttribute('aria-disabled', 'true')
   await start.click()
@@ -90,7 +98,7 @@ test('one invites another to a world from a house, they choose countries, start 
   // The house lists the world, going, with a link to it.
   const worlds = anna.getByRole('list', { name: 'Werelden' })
   await expect(worlds.getByRole('listitem')).toContainText(
-    'Wereld · 7 × 7, vijf op een rij · Bezig',
+    'Wereld · Azië · 7 × 7, vijf op een rij · Bezig',
   )
   await worlds.getByRole('link', { name: 'Bekijk de wereld van Anna en Bo' }).click()
   await expect(anna).toHaveURL(bo.url())

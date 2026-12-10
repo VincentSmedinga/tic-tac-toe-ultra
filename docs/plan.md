@@ -757,6 +757,11 @@ Issue #177, milestone `8 · Azië`, in five pull requests: #178 the map data, #1
 - **One script builds every map, each from a config of its own, and Europe's files stay byte for byte the same** (2026-12-10, #178).
   Only Asia's countries snap together on import (0.0001°), which the Golan needs to share its edges with Israel and Syria: with snap, Europe's map comes out different, so Europe doesn't snap.
   Alternatives: a second script for Asia; snapping both maps and accepting a new Europe file.
+- **A room and a house name their world's map the way a world does, and one without a map is Europe** (2026-12-10, #182).
+  The room's settings, its lobby, the house's invitation and its games carry the map as a code; a room, an invitation or a game stored before has none and is Europe, so nothing is migrated and an app from before still makes Europe worlds.
+  As in Nieuwe wereld, Europa is the tile chosen first and the map isn't remembered, though a new room remembers one game or a world, the players and the field.
+  The invitation keeps the app's buttons "Speel mee" and "Nee, dank je" where the design shows "Ja, ik doe mee" and "Nee", since the issue changes only what the invitation says about the map.
+  Alternatives: remembering the map with the room's other choices; the design's buttons for every invitation.
 - **Not now:** more maps (Africa, the Americas), which the build and the protocol can take but nobody designed; a world over two maps, or going on from Europe to Asia; a different number of lives, field or level per map; a separate line per map on the page Statistieken.
 
 ## The rules of a world

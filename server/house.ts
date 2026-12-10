@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import type { FieldSettings } from '../shared/room.ts'
+import type { MapId } from '../shared/world/maps.ts'
 import { hashToken } from './archive.ts'
 import type { Env } from './env.ts'
 import { EMPTY_HOUSE } from './house-logic.ts'
@@ -155,7 +156,7 @@ export class House extends DurableObject<Env> {
   private async makeRoom(
     field: FieldSettings,
     seats: HouseRoomSeat[],
-    world: boolean,
+    world: MapId | undefined,
   ): Promise<string | null> {
     const house = String(this.ctx.storage.kv.get(CODE_KEY) ?? '')
     const houseId = this.archiveId() ?? undefined

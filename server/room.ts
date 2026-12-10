@@ -5,6 +5,7 @@ import { ARCHIVE_NAME, hashToken } from './archive.ts'
 import { ArchiveQueue } from './archive-queue.ts'
 import type { Pending } from './archive-queue.ts'
 import type { FieldSettings } from '../shared/room.ts'
+import type { MapId } from '../shared/world/maps.ts'
 import type { SharedWorld } from '../shared/world-protocol.ts'
 import type { Env } from './env.ts'
 import { newGameId } from './game-id.ts'
@@ -79,19 +80,23 @@ export class Room extends DurableObject<Env> {
   })
 
   /**
-   * Makes the room with this code, for a game or (`world`) for a world its people play together;
+   * Makes the room with this code, for a game or for a world its people play together (`world`:
+   * the map it is played on);
    * false when it already exists. Called by the Worker. The room
    * gets an id of its own (the code is used again once a room is gone), which the archive uses to
    * count the rooms and the rounds of each.
    */
-  async create(code: string, field: FieldSettings, seats: number, world = false): Promise<boolean> {
-    return this.make(code, world ? newLobbyRoom(field, seats) : newRoom(field, seats))
+  async create(code: string, field: FieldSettings, seats: number, world?: MapId): Promise<boolean> {
+    return this.make(
+      code,
+      world === undefined ? newRoom(field, seats) : newLobbyRoom(field, seats, world),
+    )
   }
 
   /**
    * Makes the room with this code for a house (`house` is its code), with every seat taken by the
    * people who said yes to an invitation and the bots that play along after them; false when it already exists. With `world` the room is
-   * the lobby of a world they play together. Called by the house, which also gives the id the
+   * the lobby of a world they play together, on that map. Called by the house, which also gives the id the
    * archive knows it by (`houseId`), kept next to every game of the room.
    */
   async createForHouse(
@@ -99,14 +104,16 @@ export class Room extends DurableObject<Env> {
     field: FieldSettings,
     seats: HouseRoomSeat[],
     house: string,
-    world = false,
+    world?: MapId,
     houseId?: string,
   ): Promise<boolean> {
     // A world is for people: the countries are its bots.
     const people = seats.filter((seat): seat is HouseSeat => !('ai' in seat))
     const made = await this.make(
       code,
-      world ? newHouseLobbyRoom(field, people, house) : newHouseRoom(field, seats, house),
+      world === undefined
+        ? newHouseRoom(field, seats, house)
+        : newHouseLobbyRoom(field, people, house, world),
     )
     if (made && houseId !== undefined) this.ctx.storage.kv.put(HOUSE_ID_KEY, houseId)
     return made

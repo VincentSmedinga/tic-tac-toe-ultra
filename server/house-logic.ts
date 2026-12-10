@@ -2,8 +2,10 @@ import { HOUSE_LIMIT, INVITATION_MS, nameNumbers } from '../shared/house.ts'
 import type { Answer, MemberStatus } from '../shared/house.ts'
 import { firstFreeShape } from '../shared/bots.ts'
 import type { HouseBot, HouseErrorCode, HouseState } from '../shared/house-protocol.ts'
+import { DEFAULT_MAP } from '../shared/protocol.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
+import type { MapId } from '../shared/world/maps.ts'
 import type { HouseRoomSeat } from './room-logic.ts'
 import { EXPIRES_AFTER_MS } from './room-expiry.ts'
 import type { ReportedPerson, RoomReport } from './room-session.ts'
@@ -58,6 +60,8 @@ export interface Invitation {
   field: FieldSettings
   /** A world its people play together: the room is made for its lobby. */
   world?: true
+  /** The map of that world; an invitation kept before maps (#182) has none and is Europe. */
+  map?: MapId
   invited: (Person & { answer: Answer })[]
   /** The bots that play along, in the order of the form; they sit after the people. */
   bots?: HouseBot[]
@@ -71,6 +75,8 @@ export interface HouseGame {
   field: FieldSettings
   /** The room is the lobby of a world its people play together. */
   world?: true
+  /** The map of that world; a game kept before maps (#182) has none and is Europe. */
+  map?: MapId
   /** Set once that world has been made: its id. The people are free again, the world is theirs. */
   worldId?: string
   round: number
@@ -282,7 +288,7 @@ export function invite(
   ids: readonly string[],
   field: FieldSettings,
   now: number,
-  world = false,
+  world?: MapId,
   bots: readonly HouseBot[] = [],
 ): Changed {
   const people: Present[] = []
@@ -311,7 +317,7 @@ export function invite(
   const invitation: Invitation = {
     from: inviter,
     field,
-    ...(world ? { world: true as const } : {}),
+    ...(world === undefined ? {} : { world: true as const, map: world }),
     invited,
     ...(bots.length === 0
       ? {}
@@ -411,6 +417,20 @@ export function settle(
 }
 
 /**
+ * The map of the world an invitation or a game is for, or none for one game: one kept before
+ * worlds had a map (#182) is Europe.
+ */
+export function mapOf(of: { world?: true; map?: MapId }): MapId | undefined {
+  return of.world === true ? (of.map ?? DEFAULT_MAP) : undefined
+}
+
+/** What a game keeps of the world it is for: nothing for one game. */
+function worldOf(of: { world?: true; map?: MapId }): { world?: true; map?: MapId } {
+  const map = mapOf(of)
+  return map === undefined ? {} : { world: true, map }
+}
+
+/**
  * The room for an invitation is made, with these bots (their shapes in seat order): its first round
  * is being played.
  */
@@ -424,7 +444,7 @@ export function gameMade(
   const game: HouseGame = {
     room,
     field: invitation.field,
-    ...(invitation.world === true ? { world: true as const } : {}),
+    ...worldOf(invitation),
     round: 0,
     players: playersOf(invitation),
     ...(bots.length === 0 ? {} : { bots: [...bots] }),
@@ -478,7 +498,7 @@ export function reported(
         return {
           room: game.room,
           field: game.field,
-          ...(game.world === true ? { world: true as const } : {}),
+          ...worldOf(game),
           round: report.round,
           players: game.players.filter((player) => report.playing.includes(player.token)),
           // Bots never leave a room.
@@ -545,6 +565,7 @@ export function stateFor(
         : [
             {
               id: game.worldId,
+              map: game.map ?? DEFAULT_MAP,
               field: { ...game.field },
               players: game.players.map(({ token, name, shape }) => {
                 // The number the house gives this name now, while the person is in its list.
@@ -578,7 +599,9 @@ export function stateFor(
           invitation: {
             from: idOf(invitation.from),
             field: { ...invitation.field },
-            ...(invitation.world === true ? { world: true as const } : {}),
+            ...(invitation.world === true
+              ? { world: true as const, map: invitation.map ?? DEFAULT_MAP }
+              : {}),
             people: invitation.invited.map((person) => ({
               id: idOf(person),
               answer: person.answer,

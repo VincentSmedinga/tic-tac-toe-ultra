@@ -1,8 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { DEFAULT_MAP } from '../../shared/protocol.ts'
 import type { ClientMessage, ErrorCode, StateMessage } from '../../shared/protocol.ts'
 import { seatId } from '../../shared/room.ts'
 import type { ShapeId } from '../../shared/shapes.ts'
-import type { CountryCode } from '../../shared/world/rules.ts'
+import { WORLD_MAPS } from '../../shared/world/maps.ts'
+import type { CountryCode, WorldMap } from '../../shared/world/rules.ts'
 import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
 import { fieldLabel } from '../play/field.ts'
@@ -12,11 +14,11 @@ import { useShapeNames } from '../shapes/names.ts'
 import { countryName } from '../world/countryNames.ts'
 import type { MapGeometry } from '../world/geometry.ts'
 import { loadWorldMap } from '../world/loadMap.ts'
+import type { LoadMap } from '../world/loadMap.ts'
 import { fitBox, unionOf, wholeMap } from '../world/mapView.ts'
 import { useGeometry } from '../world/useGeometry.ts'
 import type { Taken } from '../world/view.ts'
 import { viewChoice } from '../world/view.ts'
-import { WORLD_MAP } from '../world/worldMap.ts'
 import { WorldMapView } from '../world/WorldMapView.tsx'
 import { WorldScreen } from '../world/WorldScreen.tsx'
 import { CopyLink } from './CopyLink.tsx'
@@ -28,8 +30,8 @@ interface WorldLobbyProps {
   state: StateMessage
   send: (message: ClientMessage) => void
   refused: ErrorCode | null
-  /** Gives the drawn map; the real one is fetched. Another one in a test or a story. */
-  load?: () => Promise<MapGeometry>
+  /** Gives the drawn maps; the real ones are fetched. Another one in a test or a story. */
+  load?: LoadMap
 }
 
 const nothing = () => undefined
@@ -40,16 +42,18 @@ const MAP_HEIGHT = 288
 
 /** The countries that are chosen, on a small map: a picture, with the choices in words. */
 function ChosenMap({
+  map,
   chosen,
   label,
   load,
 }: {
+  map: WorldMap
   chosen: readonly Taken[]
   label: string
   load: () => Promise<MapGeometry>
 }) {
   const { loaded } = useGeometry(load)
-  const states = useMemo(() => viewChoice(WORLD_MAP, chosen).states, [chosen])
+  const states = useMemo(() => viewChoice(map, chosen).states, [map, chosen])
   if (loaded.status !== 'ready') return <div className="lobby-map" role="img" aria-label={label} />
   const { geometry } = loaded
   const size = { width: MAP_WIDTH, height: MAP_HEIGHT }
@@ -80,8 +84,8 @@ function ChosenMap({
 }
 
 /**
- * The room of a world before it starts (issue #159): everybody chooses a shape and, on the map,
- * the country they begin in. A country somebody has can't be chosen again. The one who made the
+ * The room of a world before it starts (issue #159): everybody chooses a shape and, on the map of
+ * the room's world (#182), the country they begin in. A country somebody has can't be chosen again. The one who made the
  * room starts the world once everybody has both; the room then makes it and RoomPage goes there.
  */
 export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldLobbyProps) {
@@ -93,6 +97,9 @@ export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldL
   const pick = useRef<HTMLButtonElement>(null)
 
   const countries = state.lobby?.countries ?? {}
+  // The map whoever made the room chose; a room from before maps is on Europe.
+  const mapId = state.lobby?.map ?? DEFAULT_MAP
+  const loadChosen = useCallback(() => load(mapId), [load, mapId])
   const mine = state.players.find((player) => player.id === state.you)
   const host = state.players[0]
   const isHost = host?.id === state.you
@@ -151,10 +158,12 @@ export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldL
         : t('room.world.status.waitHost', { name: host.name })
   }
 
+  const which = t(`world.map.which.${mapId}`)
   const mapLabel =
     chosen.length === 0
-      ? t('room.world.map.none')
+      ? t('room.world.map.none', { map: which })
       : t('room.world.map.chosen', {
+          map: which,
           chosen: list(
             chosen.map(({ country, name }) =>
               t('room.world.map.entry', { country: countryName(t, country), name }),
@@ -172,7 +181,11 @@ export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldL
         {state.code}
       </p>
       <p className="field-label">
-        {t('room.world.field', { field: fieldLabel(t, state.field), seats: state.seats })}
+        {t('room.world.field', {
+          map: t(`world.map.name.${mapId}`),
+          field: fieldLabel(t, state.field),
+          seats: state.seats,
+        })}
       </p>
       {free > 0 && state.lobby?.world === undefined && (
         <CopyLink
@@ -181,7 +194,7 @@ export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldL
         />
       )}
 
-      <ChosenMap chosen={chosen} label={mapLabel} load={load} />
+      <ChosenMap map={WORLD_MAPS[mapId]} chosen={chosen} label={mapLabel} load={loadChosen} />
 
       <ul className="players lobby-countries">
         {Array.from({ length: state.seats }, (_, index) => {
@@ -260,9 +273,10 @@ export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldL
       {choosing && (
         <WorldScreen
           mode="choose"
+          mapId={mapId}
           shape={mine?.shape ?? 'cross'}
           taken={others}
-          load={load}
+          load={loadChosen}
           onChoose={(country) => {
             send({ type: 'choose-country', country })
             setChoosing(false)

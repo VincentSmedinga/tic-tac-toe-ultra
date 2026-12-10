@@ -9,6 +9,7 @@ import {
   gameMade,
   invite,
   join,
+  mapOf,
   playersOf,
   remove,
   reported,
@@ -140,6 +141,63 @@ describe('an invitation in a house', () => {
   })
 })
 
+describe('the map of a world in a house (#182)', () => {
+  const anna = person('a', 'Anna', 'heart', 1)
+  const bas = person('b', 'Bas', 'star', 2)
+  const field = { width: 7, height: 7, winLength: 5 }
+
+  function invitedTo(map: 'europe' | 'asia'): HouseData {
+    const result = invite([anna, bas], EMPTY_HOUSE, anna, ['b'], field, 100, map)
+    if (!result.ok) throw new Error(result.error)
+    return result.data
+  }
+
+  it('invites to a world in Asia, and keeps its map with the game and its world', () => {
+    const data = invitedTo('asia')
+    const invitation = data.invitations[0]
+    if (!invitation) throw new Error('no invitation')
+    expect(stateFor([anna, bas], 'b', '123456', data, 200).invitation).toMatchObject({
+      world: true,
+      map: 'asia',
+    })
+    expect(mapOf(invitation)).toBe('asia')
+    const made = gameMade(data, invitation, 'BCDF', 300)
+    expect(made.games[0]).toMatchObject({ world: true, map: 'asia' })
+    const world = reported(made, 'BCDF', { kind: 'world', world: 'a-world' }, 400)
+    expect(stateFor([anna, bas], 'a', '123456', world, 500).worlds).toEqual([
+      expect.objectContaining({ id: 'a-world', map: 'asia' }),
+    ])
+  })
+
+  it('reads an invitation and a game kept before maps as a world in Europe', () => {
+    const data = invitedTo('europe')
+    // As a house kept them before maps: `world` without `map`.
+    const old = structuredClone(data)
+    const invitation = old.invitations[0]
+    if (!invitation) throw new Error('no invitation')
+    delete invitation.map
+    expect(mapOf(invitation)).toBe('europe')
+    expect(stateFor([anna, bas], 'b', '123456', old, 200).invitation?.map).toBe('europe')
+    const made = gameMade(old, invitation, 'BCDF', 300)
+    const game = made.games[0]
+    if (!game) throw new Error('no game')
+    delete game.map
+    const world = reported(made, 'BCDF', { kind: 'world', world: 'a-world' }, 400)
+    expect(stateFor([anna, bas], 'a', '123456', world, 500).worlds?.[0]?.map).toBe('europe')
+  })
+
+  it('has no map for one game', () => {
+    const result = invite([anna, bas], EMPTY_HOUSE, anna, ['b'], field, 100)
+    if (!result.ok) throw new Error(result.error)
+    const invitation = result.data.invitations[0]
+    if (!invitation) throw new Error('no invitation')
+    expect(mapOf(invitation)).toBeUndefined()
+    expect(stateFor([anna, bas], 'b', '123456', result.data, 200).invitation).not.toHaveProperty(
+      'map',
+    )
+  })
+})
+
 describe('bots in an invitation of a house', () => {
   const anna = person('a', 'Anna', 'heart', 1)
   const bas = person('b', 'Bas', 'star', 2)
@@ -153,7 +211,7 @@ describe('bots in an invitation of a house', () => {
       { ...hard, shape: 'circle' as const },
       { ...medium, shape: 'square' as const },
     ]
-    const result = invite([anna, bas, cor], EMPTY_HOUSE, anna, ['b'], field, 100, false, bots)
+    const result = invite([anna, bas, cor], EMPTY_HOUSE, anna, ['b'], field, 100, undefined, bots)
     if (!result.ok) throw new Error(result.error)
     expect(result.data.invitations[0]?.bots).toEqual(bots)
     expect(stateFor([anna, bas, cor], 'b', '123456', result.data, 100).invitation?.bots).toBe(2)
@@ -168,7 +226,7 @@ describe('bots in an invitation of a house', () => {
 
   it('refuses a bot with the shape of somebody in the house, also somebody playing elsewhere', () => {
     const taken = (shape: ShapeId, data: HouseData = EMPTY_HOUSE, present = [anna, bas, cor]) =>
-      invite(present, data, anna, ['b'], field, 100, false, [{ ...medium, shape }])
+      invite(present, data, anna, ['b'], field, 100, undefined, [{ ...medium, shape }])
     // Cor isn't invited, but has the cross.
     expect(taken('cross')).toEqual({ ok: false, error: 'shape-taken' })
     expect(taken('heart')).toEqual({ ok: false, error: 'shape-taken' })
@@ -186,7 +244,16 @@ describe('bots in an invitation of a house', () => {
       { ...hard, shape: 'circle' as const },
       { ...medium, shape: 'square' as const },
     ]
-    const result = invite([anna, bas, cor], EMPTY_HOUSE, anna, ['c', 'b'], field, 0, false, bots)
+    const result = invite(
+      [anna, bas, cor],
+      EMPTY_HOUSE,
+      anna,
+      ['c', 'b'],
+      field,
+      0,
+      undefined,
+      bots,
+    )
     if (!result.ok) throw new Error(result.error)
     const first = answer(result.data, 'token-b', true)
     if (!first.ok) throw new Error(first.error)
@@ -209,7 +276,7 @@ describe('bots in an invitation of a house', () => {
       { ...hard, shape: 'circle' as const },
       { ...medium, shape: 'square' as const },
     ]
-    const result = invite([anna, bas], EMPTY_HOUSE, anna, ['b'], field, 0, false, bots)
+    const result = invite([anna, bas], EMPTY_HOUSE, anna, ['b'], field, 0, undefined, bots)
     if (!result.ok) throw new Error(result.error)
     const yes = answer(result.data, 'token-b', true)
     if (!yes.ok) throw new Error(yes.error)
@@ -226,7 +293,7 @@ describe('bots in an invitation of a house', () => {
   })
 
   it('shows the bots of a running game after its people, also after a rematch', () => {
-    const result = invite([anna, bas], EMPTY_HOUSE, anna, ['b'], field, 0, false, [
+    const result = invite([anna, bas], EMPTY_HOUSE, anna, ['b'], field, 0, undefined, [
       { ...medium, shape: 'circle' },
     ])
     if (!result.ok) throw new Error(result.error)
@@ -254,7 +321,7 @@ describe('the shapes of bots in a game of the house', () => {
 
   /** Anna and Bas play with a bot that has the circle. */
   function playing(): HouseData {
-    const result = invite([anna, bas, cor], EMPTY_HOUSE, anna, ['b'], field, 0, false, [
+    const result = invite([anna, bas, cor], EMPTY_HOUSE, anna, ['b'], field, 0, undefined, [
       { level: 'medium', character: 'balanced', shape: 'circle' },
     ])
     if (!result.ok) throw new Error(result.error)
@@ -274,7 +341,7 @@ describe('the shapes of bots in a game of the house', () => {
     // Nor does a bot of another game.
     const dirk = person('d', 'Dirk', 'bolt', 4)
     const again = (shape: ShapeId) =>
-      invite([anna, bas, cor, dirk], data, cor, ['d'], field, 1, false, [
+      invite([anna, bas, cor, dirk], data, cor, ['d'], field, 1, undefined, [
         { level: 'easy', character: 'wild', shape },
       ])
     expect(again('circle')).toEqual({ ok: false, error: 'shape-taken' })

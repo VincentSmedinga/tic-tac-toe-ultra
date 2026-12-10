@@ -1195,6 +1195,7 @@ describe('a room for a world', () => {
     const starting = room(startGame(both, TOKEN_X))
     expect(starting.lobby?.starting).toBe(true)
     expect(sharedWorldOf(starting)).toEqual({
+      map: 'europe',
       field: FIELD,
       players: [
         { token: TOKEN_X, name: 'Anna', shape: 'cross', country: 'AAA' },
@@ -1216,18 +1217,57 @@ describe('a room for a world', () => {
     )
     const starting = room(startGame(chosen, TOKEN_X))
     expect(stateFor(starting, TOKEN_O, 'BCDF', new Set())?.lobby).toEqual({
+      map: 'europe',
       countries: { X: 'AAA', O: 'BBB' },
     })
     const made = worldMade(starting, 'w'.repeat(16))
     const state = stateFor(made, TOKEN_O, 'BCDF', new Set())
-    expect(state?.lobby).toEqual({ countries: { X: 'AAA', O: 'BBB' }, world: 'w'.repeat(16) })
+    expect(state?.lobby).toEqual({
+      map: 'europe',
+      countries: { X: 'AAA', O: 'BBB' },
+      world: 'w'.repeat(16),
+    })
     expect(stateMessageSchema.safeParse(state).success).toBe(true)
     expect(join(made, TOKEN_Z, undefined)).toEqual({ ok: false, error: 'game-started' })
     // A world that is there stays there.
     expect(worldFailed(made)).toBe(made)
     const again = worldFailed(starting)
-    expect(again.lobby).toEqual({ countries: { X: 'AAA', O: 'BBB' } })
+    expect(again.lobby).toEqual({ map: 'europe', countries: { X: 'AAA', O: 'BBB' } })
     expect(startGame(again, TOKEN_X).ok).toBe(true)
+  })
+
+  /** Two people with a shape in a room for a world on Asia. */
+  function inAsia(): RoomState {
+    const first = room(join(newLobbyRoom(FIELD, 2, 'asia'), TOKEN_X, 'Anna', 'cross'))
+    return room(join(first, TOKEN_O, undefined, 'circle'))
+  }
+
+  it('checks the countries on its own map, and makes the world on it (#182)', () => {
+    // The Netherlands isn't in Asia; Turkey is on both maps.
+    expect(chooseCountry(inAsia(), TOKEN_X, 'NLD')).toEqual({
+      ok: false,
+      error: 'invalid-message',
+    })
+    const japan = room(chooseCountry(inAsia(), TOKEN_X, 'JPN'))
+    const both = room(chooseCountry(japan, TOKEN_O, 'TUR'))
+    expect(stateFor(both, TOKEN_O, 'BCDF', new Set())?.lobby).toEqual({
+      map: 'asia',
+      countries: { X: 'JPN', O: 'TUR' },
+    })
+    const starting = room(startGame(both, TOKEN_X))
+    expect(sharedWorldOf(starting)?.map).toBe('asia')
+    // Made or not, the room stays on its map.
+    expect(worldMade(starting, 'w'.repeat(16)).lobby?.map).toBe('asia')
+    expect(worldFailed(starting).lobby?.map).toBe('asia')
+  })
+
+  it('is on Europe when it was kept before rooms named their map', () => {
+    const old = two()
+    if (old.lobby) delete old.lobby.map
+    expect(chooseCountry(old, TOKEN_X, 'JPN')).toEqual({ ok: false, error: 'invalid-message' })
+    const chosen = room(chooseCountry(room(chooseCountry(old, TOKEN_X, 'NLD')), TOKEN_O, 'BEL'))
+    expect(stateFor(chosen, TOKEN_O, 'BCDF', new Set())?.lobby?.map).toBe('europe')
+    expect(sharedWorldOf(room(startGame(chosen, TOKEN_X)))?.map).toBe('europe')
   })
 })
 
@@ -1257,6 +1297,7 @@ describe('somebody new to a room of a house', () => {
       ],
       '123456',
     )
+    expect(lobby.lobby?.map).toBe('europe')
     expect(newToHouseRoom(lobby, 'cor')).toBe(false)
     expect(join(lobby, 'cor', 'Cor', 'moon')).toEqual({ ok: false, error: 'room-full' })
   })

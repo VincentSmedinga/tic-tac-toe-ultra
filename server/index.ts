@@ -1,4 +1,5 @@
 import {
+  DEFAULT_MAP,
   GAMES_PAGE_SIZE,
   roomSettingsSchema,
   MAX_GAMES_PAGE_SIZE,
@@ -19,6 +20,7 @@ import {
 import type { WorldErrorCode } from '../shared/world-protocol.ts'
 import { CLASSIC_FIELD, DEFAULT_PLAYERS } from '../shared/room.ts'
 import type { FieldSettings } from '../shared/room.ts'
+import type { MapId } from '../shared/world/maps.ts'
 import { ARCHIVE_NAME } from './archive.ts'
 import type { Env } from './env.ts'
 import { newGameId } from './game-id.ts'
@@ -43,7 +45,8 @@ const STATS_MAX_AGE = 30
  *   POST /api/rooms          make a room, answers { code }; the body may say how big the field is
  *                            and how many people play ({ width, height, winLength, players }),
  *                            without one it is classic 3×3 for two; { world: true } makes it a
- *                            room for a world its people play together
+ *                            room for a world its people play together, on { map } (Europe
+ *                            without one)
  *   GET  /api/rooms/:code    answers { exists }
  *   GET  /api/rooms/:code/ws the WebSocket of the room, which is a Durable Object
  *   POST /api/houses         make a house, answers { code }, six digits
@@ -319,9 +322,9 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
 /** What a request asks for: a classic room for two without a body; null when it is no room. */
 async function settingsOfRequest(
   request: Request,
-): Promise<{ field: FieldSettings; players: number; world: boolean } | null> {
+): Promise<{ field: FieldSettings; players: number; world?: MapId } | null> {
   const text = await request.text()
-  if (text.trim() === '') return { field: CLASSIC_FIELD, players: DEFAULT_PLAYERS, world: false }
+  if (text.trim() === '') return { field: CLASSIC_FIELD, players: DEFAULT_PLAYERS }
   let json: unknown
   try {
     json = JSON.parse(text)
@@ -330,8 +333,8 @@ async function settingsOfRequest(
   }
   const parsed = roomSettingsSchema.safeParse(json)
   if (!parsed.success) return null
-  const { players, world, ...field } = parsed.data
-  return { field, players: players ?? DEFAULT_PLAYERS, world: world === true }
+  const { players, world, map = DEFAULT_MAP, ...field } = parsed.data
+  return { field, players: players ?? DEFAULT_PLAYERS, ...(world === true ? { world: map } : {}) }
 }
 
 function notFound(): Response {

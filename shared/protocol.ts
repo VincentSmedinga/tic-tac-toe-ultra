@@ -11,6 +11,7 @@ import {
 import { BOT_CHARACTERS, BOT_LEVELS, OUTLINE_IDS } from './game/index.ts'
 import { HOUSE_CODE_PATTERN } from './house.ts'
 import { SHAPE_IDS } from './shapes.ts'
+import { MAP_IDS } from './world/maps.ts'
 import { WORLD_PLAYERS, isWorldField } from './world/rules.ts'
 
 /** What goes over the WebSocket between a player and a room: JSON, validated on both sides. */
@@ -65,6 +66,14 @@ const FIELD_MESSAGE =
 export const fieldSchema = fieldShape.refine(isValidField, { error: FIELD_MESSAGE })
 
 /**
+ * The map a world is played on, by its id in `shared/world/maps.ts`. A world, a request, a summary,
+ * a room or an invitation from before worlds named their map names none, and is Europe
+ * (`DEFAULT_MAP`).
+ */
+export const worldMapIdSchema = z.enum(MAP_IDS)
+export const DEFAULT_MAP = 'europe' satisfies z.infer<typeof worldMapIdSchema>
+
+/**
  * What whoever makes a room asks for: the field, and how many people may play (two by default), no
  * more than the field takes (`maxPlayers`).
  */
@@ -76,14 +85,20 @@ export const roomSettingsSchema = fieldShape
      * world): a field a world takes, and no more players than a world has.
      */
     world: z.literal(true).optional(),
+    /** The map of that world (#182); Europe without one, so an app from before still makes the worlds it did. */
+    map: worldMapIdSchema.optional(),
   })
   .refine(isValidField, { error: FIELD_MESSAGE })
+  .refine(({ world, map }) => map === undefined || world === true, {
+    error: 'a map only for a world',
+  })
   .refine(
-    ({ players, world: _world, ...field }) => (players ?? DEFAULT_PLAYERS) <= maxPlayers(field),
+    ({ players, world: _world, map: _map, ...field }) =>
+      (players ?? DEFAULT_PLAYERS) <= maxPlayers(field),
     { error: 'no more players than the field takes' },
   )
   .refine(
-    ({ players, world, ...field }) =>
+    ({ players, world, map: _map, ...field }) =>
       world !== true || (isWorldField(field) && (players ?? DEFAULT_PLAYERS) <= WORLD_PLAYERS.max),
     { error: 'a world takes a field of more than 36 cells and at most eight players' },
   )
@@ -430,12 +445,17 @@ export const stateMessageSchema = z.object({
   /** The house this room was made from: "Stoppen" goes back to it. */
   house: z.string().regex(HOUSE_CODE_PATTERN).optional(),
   /**
-   * In a room for a world, before and after its start: the country each seat begins in (a seat
-   * that hasn't chosen is not in it), and the id of the world once the room has made it, which is
-   * where everybody goes.
+   * In a room for a world, before and after its start: the map it is played on (Europe from a
+   * room made before rooms named their map), the country each seat begins in (a seat that hasn't
+   * chosen is not in it), and the id of the world once the room has made it, which is where
+   * everybody goes.
    */
   lobby: z
-    .object({ countries: z.record(z.string(), countrySchema), world: gameIdSchema.optional() })
+    .object({
+      map: worldMapIdSchema.default(DEFAULT_MAP),
+      countries: z.record(z.string(), countrySchema),
+      world: gameIdSchema.optional(),
+    })
     .optional(),
   /** The world this room was made by, for one battle between two of its players: no rematch. */
   world: gameIdSchema.optional(),

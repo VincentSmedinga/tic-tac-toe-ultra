@@ -1172,7 +1172,7 @@ describe('the room of a world', () => {
   const bo = { id: 'O', name: 'Bo', shape: 'circle', connected: true } as const
   const lobby = (countries: Record<string, string>, world?: string): StateMessage => ({
     ...state([anna, bo], 'X', field, 3),
-    lobby: { countries, ...(world === undefined ? {} : { world }) },
+    lobby: { map: 'europe', countries, ...(world === undefined ? {} : { world }) },
   })
 
   it('shows the lobby of the world, and says what the room refuses', async () => {

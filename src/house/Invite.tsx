@@ -4,6 +4,8 @@ import type { HouseClientMessage, HouseState } from '../../shared/house-protocol
 import { MAX_BOTS } from '../../shared/bots.ts'
 import { CLASSIC_FIELD, maxPlayers, PLAYER_LIMITS } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
+import { DEFAULT_MAP } from '../../shared/protocol.ts'
+import type { MapId } from '../../shared/world/maps.ts'
 import { DEFAULT_WORLD_FIELD, WORLD_PLAYERS, isWorldField } from '../../shared/world/rules.ts'
 import { useText } from '../i18n/store.ts'
 import { getRoomChoice } from '../online/identity.ts'
@@ -14,6 +16,9 @@ import { FieldPicker } from '../play/FieldPicker.tsx'
 import { fieldLabel } from '../play/field.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import type { ShapeId } from '../shapes/shapes.ts'
+import { loadWorldMap } from '../world/loadMap.ts'
+import type { LoadMap } from '../world/loadMap.ts'
+import { MapPicker } from '../world/MapPicker.tsx'
 import { withFreeShapes } from './invite-bots.ts'
 import type { BotsFull, HouseBots } from './invite-bots.ts'
 import { InviteBots } from './InviteBots.tsx'
@@ -22,6 +27,12 @@ import { nameOf } from './names.ts'
 interface InviteProps {
   state: HouseState
   send: (message: HouseClientMessage) => void
+}
+
+interface InviteFormProps extends InviteProps {
+  ref?: Ref<InviteHandle>
+  /** The drawings of the maps on the tiles "Kaart"; the real ones are fetched. */
+  loadMap?: LoadMap
 }
 
 /** What the list of people can ask of the form. */
@@ -45,15 +56,17 @@ const BOTS_BODY = {
 
 /**
  * Starting a game: choosing who plays among those who are free and have a shape, the bots that play
- * along, and the field (as on the start screen), and inviting them. Only for somebody who is free
- * and has a shape.
+ * along, one game or a world with its map, and the field (as on the start screen), and inviting
+ * them. Only for somebody who is free and has a shape.
  */
-export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<InviteHandle> }) {
+export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteFormProps) {
   const t = useText()
   const [chosen, setChosen] = useState<readonly string[]>([])
   const [field, setField] = useState<FieldSettings>(() => getRoomChoice()?.field ?? CLASSIC_FIELD)
   // One game, or a world the invited play together: a world is never played on a small field.
   const [world, setWorld] = useState(false)
+  // The map of that world: Europa first, as in Nieuwe wereld (#181).
+  const [map, setMap] = useState<MapId>(DEFAULT_MAP)
   // Bots play along in one game, never in a world (the countries are its bots).
   const [chosenBots, setBots] = useState<HouseBots>([])
   // Why "Nodig uit" sent nothing: nobody is ticked (with bots or without), or more than the field
@@ -117,7 +130,7 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
       type: 'invite',
       people,
       field,
-      ...(world ? { world: true as const } : {}),
+      ...(world ? { world: true as const, map } : {}),
       ...(bots.length === 0
         ? {}
         : { bots: bots.map(({ level, character, shape }) => ({ level, character, shape })) }),
@@ -192,6 +205,7 @@ export function InviteForm({ state, send, ref }: InviteProps & { ref?: Ref<Invit
               if (mode === 'world' && !isWorldField(field)) setField(DEFAULT_WORLD_FIELD)
             }}
           />
+          {world && <MapPicker value={map} onChange={setMap} load={loadMap} />}
           <FieldPicker
             value={field}
             onChange={(next) => {
@@ -233,6 +247,10 @@ export function InvitationCard({ state, send }: InviteProps) {
   if (!invitation) return null
   const mine = invitation.people.find((person) => person.id === state.you)
   const from = state.members.find((member) => member.id === invitation.from)
+  const name = from ? nameOf(t, from) : t('player.someone')
+  const field = fieldLabel(t, invitation.field)
+  // An invitation from a house before maps (#182) names none: its world is in Europe.
+  const map = t(`world.map.name.${invitation.map ?? DEFAULT_MAP}`)
 
   if (mine?.answer !== 'open') {
     return (
@@ -245,19 +263,19 @@ export function InvitationCard({ state, send }: InviteProps) {
   return (
     <section className="choice choice-primary house-invited" aria-labelledby="house-invited-title">
       <h3 id="house-invited-title">
-        {t(invitation.world === true ? 'house.invited.titleWorld' : 'house.invited.title', {
-          name: from ? nameOf(t, from) : t('player.someone'),
-        })}
+        {invitation.world === true
+          ? t('house.invited.titleWorld', { name, map })
+          : t('house.invited.title', { name })}
       </h3>
       <p>
-        {t(
-          invitation.world === true
-            ? 'house.invited.bodyWorld'
-            : invitation.bots === undefined
-              ? 'house.invited.body'
-              : BOTS_BODY[invitation.bots as keyof typeof BOTS_BODY],
-          { field: fieldLabel(t, invitation.field) },
-        )}
+        {invitation.world === true
+          ? t('house.invited.bodyWorld', { map, field })
+          : t(
+              invitation.bots === undefined
+                ? 'house.invited.body'
+                : BOTS_BODY[invitation.bots as keyof typeof BOTS_BODY],
+              { field },
+            )}
       </p>
       <div className="actions">
         <button

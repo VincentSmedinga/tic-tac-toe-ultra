@@ -270,6 +270,7 @@ describe('the worlds of a house', () => {
       worlds: [
         {
           id: 'worldworldworld1',
+          map: 'europe',
           field: { width: 7, height: 7, winLength: 5 },
           players: [
             { name: 'Anna', shape: 'heart' as const },
@@ -423,6 +424,7 @@ describe('inviting in the house', () => {
       people: ['b'],
       field: { width: 7, height: 7, winLength: 5 },
       world: true,
+      map: 'europe',
     })
     // Back to one game sends no world, and the small fields are there again.
     socket.receive(house([free('a', 'Anna', 'heart'), free('b', 'Bas', 'star')]))
@@ -483,13 +485,68 @@ describe('inviting in the house', () => {
         people: [{ id: 'a', answer }],
       },
     })
+    // An invitation from a house before maps names none: its world is in Europe.
     socket.receive(invited('open'))
-    const card = within(screen.getByRole('region', { name: 'Bas nodigt je uit voor een wereld' }))
-    expect(card.getByText(/Voor een wereld op 7 × 7/)).toBeVisible()
+    const card = within(
+      screen.getByRole('region', { name: 'Bas nodigt je uit voor een wereld in Europa' }),
+    )
+    expect(card.getByText(/Voor een wereld in Europa op 7 × 7/)).toBeVisible()
     await user.click(card.getByRole('button', { name: 'Speel mee' }))
     expect(socket.sent.at(-1)).toEqual({ type: 'answer', yes: true })
     socket.receive(invited('yes'))
     expect(screen.getByRole('status')).toHaveTextContent('Na een minuut begint de wereld')
+  })
+
+  it('invites to a world in Asia with the tiles "Kaart", and says the map in the invitation (#182)', async () => {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(house([free('a', 'Anna', 'heart'), free('b', 'Bas', 'star')]))
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    // The tiles are only there for a world.
+    expect(form.queryByRole('group', { name: 'Kaart' })).not.toBeInTheDocument()
+    await user.click(form.getByRole('button', { name: 'Wereld' }))
+    const maps = within(form.getByRole('group', { name: 'Kaart' }))
+    expect(maps.getByRole('button', { name: 'Europa 47 landen' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(maps.getByRole('button', { name: 'Azië 48 landen' }))
+    expect(maps.getByRole('button', { name: 'Azië 48 landen' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(form.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toEqual({
+      type: 'invite',
+      people: ['b'],
+      field: { width: 7, height: 7, winLength: 5 },
+      world: true,
+      map: 'asia',
+    })
+
+    socket.receive({
+      ...house([
+        { id: 'a', name: 'Anna', shape: 'heart', status: 'invited' },
+        { id: 'b', name: 'Bas', shape: 'star', status: 'inviting' },
+      ]),
+      invitation: {
+        from: 'b',
+        field: { width: 7, height: 7, winLength: 5 },
+        world: true,
+        map: 'asia',
+        people: [{ id: 'a', answer: 'open' }],
+      },
+    })
+    const card = within(
+      screen.getByRole('region', { name: 'Bas nodigt je uit voor een wereld in Azië' }),
+    )
+    expect(
+      card.getByText(
+        'Voor een wereld in Azië op 7 × 7, vijf op een rij. Je kiest straks je land. Je hebt een minuut om te antwoorden.',
+      ),
+    ).toBeVisible()
   })
 
   it('asks for a shape before inviting, and says so when nobody is free', async () => {
@@ -942,8 +999,10 @@ describe.each([
     classic: /^Classic/,
     limit: 'This field takes at most 3 players.',
     world: 'World',
-    invitedWorld: 'Bas invites you to a world',
-    worldBody: /To a world on/,
+    maps: 'Map',
+    asia: 'Asia 48 countries',
+    invitedWorld: 'Bas invites you to a world in Asia',
+    worldBody: /To a world in Asia on/,
     worldLimit: 'A world takes at most 8 players.',
     worldWaits: /the world starts/,
   },
@@ -968,8 +1027,10 @@ describe.each([
     classic: /^Klassyk/,
     limit: 'Op dit fjild kinne op syn meast 3 spilers.',
     world: 'Wrâld',
-    invitedWorld: 'Bas noeget dy út foar in wrâld',
-    worldBody: /Foar in wrâld op/,
+    maps: 'Kaart',
+    asia: 'Aazje 48 lannen',
+    invitedWorld: 'Bas noeget dy út foar in wrâld yn Aazje',
+    worldBody: /Foar in wrâld yn Aazje op/,
     worldLimit: 'Yn in wrâld kinne op syn heechst 8 spilers.',
     worldWaits: /begjint de wrâld/,
   },
@@ -996,6 +1057,8 @@ describe.each([
     classic,
     limit,
     world,
+    maps,
+    asia,
     invitedWorld,
     worldBody,
     worldLimit,
@@ -1149,6 +1212,9 @@ describe.each([
       await user.click(form.getByRole('button', { name: bigger }))
       for (const box of form.getAllByRole('checkbox')) await user.click(box)
       await user.click(form.getByRole('button', { name: world }))
+      await user.click(
+        within(form.getByRole('group', { name: maps })).getByRole('button', { name: asia }),
+      )
       await user.click(form.getByRole('button', { name: inviteButton }))
       expect(screen.getByRole('alert')).toHaveTextContent(worldLimit)
       expect(dutchLeaks(language)).toEqual([])
@@ -1162,6 +1228,7 @@ describe.each([
           from: 'b',
           field: { width: 7, height: 7, winLength: 5 },
           world: true,
+          map: 'asia',
           people: [{ id: 'a', answer: 'open' }],
         },
       })
@@ -1326,6 +1393,7 @@ describe('bots in a game of the house', () => {
       people: ['b'],
       field: { width: 7, height: 7, winLength: 5 },
       world: true,
+      map: 'europe',
     })
   })
 
@@ -1425,6 +1493,7 @@ describe.each([
         people: ['b'],
         field: { width: 7, height: 7, winLength: 5 },
         world: true,
+        map: 'europe',
       })
     })
 

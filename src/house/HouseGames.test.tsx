@@ -58,6 +58,7 @@ const FIELD = { width: 7, height: 7, winLength: 5 }
 const WORLDS: NonNullable<HouseState['worlds']> = [
   {
     id: 'goinggoinggoing1',
+    map: 'asia',
     field: FIELD,
     players: [
       { name: 'Bas', shape: 'cross' },
@@ -66,6 +67,7 @@ const WORLDS: NonNullable<HouseState['worlds']> = [
   },
   {
     id: 'wonwonwonwonwon1',
+    map: 'europe',
     field: FIELD,
     players: [
       { name: 'Anna', shape: 'heart' },
@@ -74,6 +76,7 @@ const WORLDS: NonNullable<HouseState['worlds']> = [
   },
   {
     id: 'overoveroverove1',
+    map: 'europe',
     field: { width: 9, height: 9, winLength: 5 },
     players: [
       { name: 'Anna', shape: 'heart' },
@@ -183,10 +186,10 @@ describe('the games of a house', () => {
     )
     const worlds = within(screen.getByRole('list', { name: 'Werelden' })).getAllByRole('listitem')
     expect(worlds.map((item) => item.querySelector('.game-when')?.textContent)).toEqual([
-      'Wereld · 7 × 7, vijf op een rij · Bezig',
-      'Wereld · 7 × 7, vijf op een rij · Bas heeft gewonnen',
+      'Wereld · Azië · 7 × 7, vijf op een rij · Bezig',
+      'Wereld · Europa · 7 × 7, vijf op een rij · Bas heeft gewonnen',
       // A world that could not be asked shows no more than the house knows.
-      'Wereld · 9 × 9, vijf op een rij',
+      'Wereld · Europa · 9 × 9, vijf op een rij',
     ])
     expect(worlds[0]).toHaveTextContent('Bas')
     expect(worlds[0]).toHaveTextContent('Cor')
@@ -217,15 +220,16 @@ describe('the games of a house', () => {
     expect(screen.getByRole('heading', { name: 'Spellen in het huis' })).toBeVisible()
     const worlds = within(screen.getByRole('list', { name: 'Werelden' })).getAllByRole('listitem')
     expect(worlds[0]?.querySelector('.game-when')).toHaveTextContent(
-      /^Wereld · 7 × 7, vijf op een rij$/,
+      /^Wereld · Azië · 7 × 7, vijf op een rij$/,
     )
-    expect(worlds[2]).toHaveTextContent('Wereld · 9 × 9, vijf op een rij · Voorbij')
+    expect(worlds[2]).toHaveTextContent('Wereld · Europa · 9 × 9, vijf op een rij · Voorbij')
   })
 
   it('numbers a name in a world that somebody before in the house has', () => {
     const worlds: NonNullable<HouseState['worlds']> = [
       {
         id: 'annasworldannas1',
+        map: 'europe',
         field: FIELD,
         players: [
           { name: 'Anna', shape: 'heart' },
@@ -283,9 +287,9 @@ describe.each([
     won: /Cor \(circle\) won/,
     worlds: 'Worlds',
     worldRows: [
-      'World · 7 × 7, five in a row · Going on',
-      'World · 7 × 7, five in a row · Bas won',
-      'World · 9 × 9, five in a row',
+      'World · Asia · 7 × 7, five in a row · Going on',
+      'World · Europe · 7 × 7, five in a row · Bas won',
+      'World · Europe · 9 × 9, five in a row',
     ],
     view: 'See the world of Bas and Cor',
   },
@@ -299,9 +303,9 @@ describe.each([
     won: /Cor \(.+\) hat wûn/,
     worlds: 'Wrâlden',
     worldRows: [
-      'Wrâld · 7 × 7, fiif op in rige · Dwaande',
-      'Wrâld · 7 × 7, fiif op in rige · Bas hat wûn',
-      'Wrâld · 9 × 9, fiif op in rige',
+      'Wrâld · Aazje · 7 × 7, fiif op in rige · Dwaande',
+      'Wrâld · Europa · 7 × 7, fiif op in rige · Bas hat wûn',
+      'Wrâld · Europa · 9 × 9, fiif op in rige',
     ],
     view: 'Besjoch de wrâld fan Bas en Cor',
   },

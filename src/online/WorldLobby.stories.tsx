@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { StateMessage } from '../../shared/protocol.ts'
+import type { MapId } from '../../shared/world/maps.ts'
 import { Screen } from '../styleguide/Screen.tsx'
 import { WorldLobby } from './WorldLobby.tsx'
 
@@ -32,7 +33,12 @@ const anna: Player = { id: 'X', name: 'Anna', shape: 'cross', connected: true }
 const sanne: Player = { id: 'O', name: 'Sanne', shape: 'circle', connected: true }
 const ties: Player = { id: '3', name: 'Ties', shape: 'square', connected: true }
 
-function lobby(players: Player[], countries: Record<string, string>, you = 'X'): StateMessage {
+function lobby(
+  players: Player[],
+  countries: Record<string, string>,
+  you = 'X',
+  map: MapId = 'europe',
+): StateMessage {
   return {
     type: 'state',
     code: 'BRKT',
@@ -42,7 +48,7 @@ function lobby(players: Player[], countries: Record<string, string>, you = 'X'):
     round: 0,
     players,
     moves: [],
-    lobby: { countries },
+    lobby: { map, countries },
   }
 }
 
@@ -62,6 +68,11 @@ export const Ready: Story = {
 /** What the others see: no start button, and who they are waiting for. */
 export const ForTheOthers: Story = {
   args: { state: lobby([anna, sanne, ties], { X: 'NLD', O: 'ESP', '3': 'POL' }, 'O') },
+}
+
+/** A room for a world in Asia (#182): the line and the small map say which map it is. */
+export const AsiaWithCountries: Story = {
+  args: { state: lobby([anna, sanne, ties], { X: 'JPN', O: 'IND' }, 'X', 'asia') },
 }
 
 /** Somebody else was a moment earlier with the country you picked. */

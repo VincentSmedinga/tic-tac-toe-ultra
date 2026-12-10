@@ -62,7 +62,9 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - `invite` takes `world: true` for a world its people play together (#160, [world.md](world.md)) instead of one game: the field must be one a world is played on (`isWorldField`: more than 36 cells) and at most eight play, the one who invites counted (`WORLD_PLAYERS`); both are checked by the schema (`house-protocol.test.ts`).
 - Bots are never part of it: the countries are the bots; the schema refuses `bots` with `world` (`house-protocol.test.ts`, `house-session.test.ts`).
 - The invitation keeps `world`, and the state's `invitation` says it, to the one who invites and to the invited.
-- When it is over (the same rules as above) the house makes the room with `createForHouse(…, world)`: the lobby of a world with every seat taken and its shape (`newHouseLobbyRoom` in `room-logic.ts`); the first seat is the one who invited.
+- `invite` with `world` may name the world's map (`map`: `europe` or `asia`, #182), Europe without one; a map without `world` is refused by the schema (`house-protocol.test.ts`).
+- The invitation and the game of the house keep the map, and the state says it in `invitation.map` and in each of `worlds`; an invitation or a game stored before maps has none and is Europe (`mapOf` in `house-logic.ts`, `house-logic.test.ts`).
+- When it is over (the same rules as above) the house makes the room with `createForHouse(…, world)`, where `world` is the map: the lobby of a world on that map with every seat taken and its shape (`newHouseLobbyRoom` in `room-logic.ts`); the first seat is the one who invited.
 - In that lobby everybody chooses a country, and the first seat starts the world, see [world.md](world.md), Together.
 - The room tells the house the world's id when it has made it (`RoomReport` `world`): the game of the house keeps it as `worldId`, and from then on its people are `free` again and the state names no room for them, since the world, not the house, is where they play.
 - A world that isn't started keeps its people `playing` like a round does, until a day without news.
@@ -99,14 +101,15 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - An invitation with bots says "met één bot" up to "met vier bots" (`house.invited.bodyBots.1` to `.4`).
 - "Spellen in het huis" lists a game's bots after its people, as "Bot" or "Bot 1", "Bot 2" … (`HouseGames.test.tsx`).
 - "Een spel beginnen" starts with the choice "Eén spel" or "Wereld" (`Choices`, as on the start screen); Wereld offers only fields of more than 36 cells (`allowed: isWorldField`), puts 7 × 7 with five in a row in place of a smaller field, and stops the checkboxes at eight people, saying "In een wereld kunnen hooguit 8 spelers." when more are ticked.
-- An invitation to a world shows "<naam> nodigt je uit voor een wereld", and the line after a yes says the world starts.
+- With "Wereld", "Een spel beginnen" has the tiles "Kaart" (`MapPicker`, as in Nieuwe wereld), Europa first every time, and sends the chosen map (`HousePage.test.tsx`).
+- An invitation to a world says its map: "<naam> nodigt je uit voor een wereld in Azië" and "Voor een wereld in Azië op 7 × 7…" ("in Europa" for Europe, and for an invitation without a map), and the line after a yes says the world starts.
 - An invitation shows "<naam> nodigt je uit" with "Speel mee" and "Nee, dank je"; after yes, and for the one who invited, a line says the house waits for the others.
 - Next to the others in your invitation the list says "ook uitgenodigd" (to the one who invited just "uitgenodigd"), "uitnodiging geaccepteerd" or "uitnodiging afgeslagen", instead of their status.
 - Who made or said yes to an invitation goes to the room as soon as the state has `room`; somebody who comes into the house during their round gets "Naar je spel" instead.
 - The problems about an invitation (`NOTICES` in `useHouse.ts`) are news: the house stays, and the next message the person sends puts them away.
 - The shape can only be changed while free.
 - "Spellen in het huis" (`HouseGames.tsx`) shows the games being played, with "Kijk mee" for somebody free, the worlds, and the played ones as on Spellen, each with its link; it is not there while there is none of these.
-- A world is a row under "Werelden": its players, "Wereld · <veld>" with "Bezig", "<naam> heeft gewonnen" or "Voorbij" once the world has answered, and "Bekijk" (named "Bekijk de wereld van <namen>") to `/wereld/<id>`, for everybody (`HouseGames.test.tsx`).
+- A world is a row under "Werelden": its players, "Wereld · <kaart> · <veld>" ("Wereld · Azië · 7 × 7") with "Bezig", "<naam> heeft gewonnen" or "Voorbij" once the world has answered, and "Bekijk" (named "Bekijk de wereld van <namen>") to `/wereld/<id>`, for everybody (`HouseGames.test.tsx`).
 - In a room of a house a guest sees the game with "Je kijkt mee." and "Stoppen met kijken", which goes back to the house; the room is not remembered as the browser's room (`RoomPage.test.tsx`).
 - The players see "<naam> kijkt mee" for five seconds (`ARRIVAL_MS`) and the row of guests (`Guests.tsx`), also in full screen mode; the owner has "Uitnodigen" next to a guest who can get a seat.
 - An invited guest sees "<naam> vraagt of je meespeelt" under the board; after yes, "Je speelt mee vanaf de volgende ronde."

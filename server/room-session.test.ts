@@ -1335,14 +1335,17 @@ describe('a room for a world', () => {
 
   it('tells everybody which country each seat has chosen', () => {
     const { host, session } = lobby()
-    expect(host.lastState('a').lobby).toEqual({ countries: {} })
+    expect(host.lastState('a').lobby).toEqual({ map: 'europe', countries: {} })
     say(session, 'a', { type: 'choose-country', country: 'NLD' })
-    expect(host.lastState('b').lobby).toEqual({ countries: { X: 'NLD' } })
+    expect(host.lastState('b').lobby).toEqual({ map: 'europe', countries: { X: 'NLD' } })
     say(session, 'b', { type: 'choose-country', country: 'NLD' })
     expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'country-taken' })
     say(session, 'b', { type: 'choose-country', country: 'BEL' })
     say(session, 'a', { type: 'choose-country', country: 'FRA' })
-    expect(host.lastState('a').lobby).toEqual({ countries: { X: 'FRA', O: 'BEL' } })
+    expect(host.lastState('a').lobby).toEqual({
+      map: 'europe',
+      countries: { X: 'FRA', O: 'BEL' },
+    })
     // No game: the room waits for its world.
     expect(host.lastState('a').config).toBeUndefined()
   })
@@ -1358,6 +1361,7 @@ describe('a room for a world', () => {
     await saying(session, 'a', { type: 'start' })
     expect(host.worlds).toEqual([
       {
+        map: 'europe',
         field: FIELD,
         players: [
           { token: TOKEN_X, name: 'Anna', shape: 'cross', country: 'NLD' },
@@ -1367,6 +1371,7 @@ describe('a room for a world', () => {
     ])
     for (const socket of ['a', 'b']) {
       expect(host.lastState(socket).lobby).toEqual({
+        map: 'europe',
         countries: { X: 'NLD', O: 'BEL' },
         world: 'world-1',
       })
@@ -1403,10 +1408,39 @@ describe('a room for a world', () => {
     host.world = null
     await saying(session, 'a', { type: 'start' })
     expect(host.received('a').at(-1)).toEqual({ type: 'error', error: 'world-failed' })
-    expect(host.lastState('b').lobby).toEqual({ countries: { X: 'NLD', O: 'BEL' } })
+    expect(host.lastState('b').lobby).toEqual({
+      map: 'europe',
+      countries: { X: 'NLD', O: 'BEL' },
+    })
     host.world = 'world-2'
     await saying(session, 'a', { type: 'start' })
     expect(host.lastState('b').lobby?.world).toBe('world-2')
+  })
+
+  it('refuses a European country in a room for a world in Asia, and makes an Asia world (#182)', async () => {
+    const host = new FakeHost()
+    host.room = newLobbyRoom(FIELD, 2, 'asia')
+    const session = new RoomSession(host)
+    host.connect('a')
+    host.connect('b')
+    say(session, 'a', { type: 'join', token: TOKEN_X, name: 'Anna', shape: 'cross' })
+    say(session, 'b', { type: 'join', token: TOKEN_O, shape: 'circle' })
+    expect(host.lastState('b').lobby).toEqual({ map: 'asia', countries: {} })
+    say(session, 'a', { type: 'choose-country', country: 'NLD' })
+    expect(host.received('a').at(-1)).toEqual({ type: 'error', error: 'invalid-message' })
+    say(session, 'a', { type: 'choose-country', country: 'JPN' })
+    say(session, 'b', { type: 'choose-country', country: 'IND' })
+    await saying(session, 'a', { type: 'start' })
+    expect(host.worlds).toEqual([
+      {
+        map: 'asia',
+        field: FIELD,
+        players: [
+          { token: TOKEN_X, name: 'Anna', shape: 'cross', country: 'JPN' },
+          { token: TOKEN_O, name: '', shape: 'circle', country: 'IND' },
+        ],
+      },
+    ])
   })
 })
 
@@ -1435,7 +1469,7 @@ describe('a room a house made for a world', () => {
     const { host, session } = houseLobby()
     const state = host.lastState('a')
     expect(state.house).toBe('123456')
-    expect(state.lobby).toEqual({ countries: {} })
+    expect(state.lobby).toEqual({ map: 'europe', countries: {} })
     expect(state.players.map(({ name, shape }) => [name, shape])).toEqual([
       ['Anna', 'cross'],
       ['Bas', 'circle'],

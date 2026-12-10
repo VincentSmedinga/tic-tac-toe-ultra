@@ -342,9 +342,9 @@ export const nl = {
   'house.invited.no': 'Nee, dank je',
   'house.waiting':
     'Wachten tot iedereen heeft geantwoord. Na een minuut begint het spel met wie ja zei.',
-  'house.invited.titleWorld': '{name} nodigt je uit voor een wereld',
+  'house.invited.titleWorld': '{name} nodigt je uit voor een wereld in {map}',
   'house.invited.bodyWorld':
-    'Voor een wereld op {field}. Je kiest straks je land. Je hebt een minuut om te antwoorden.',
+    'Voor een wereld in {map} op {field}. Je kiest straks je land. Je hebt een minuut om te antwoorden.',
   'house.waitingWorld':
     'Wachten tot iedereen heeft geantwoord. Na een minuut begint de wereld met wie ja zei.',
   'house.playing.title': 'Je speelt een spel',
@@ -356,7 +356,7 @@ export const nl = {
   'house.games.watchLabel': 'Kijk mee met {names}',
   'house.games.watchers': { one: '{count} kijkt mee', other: '{count} kijken mee' },
   'house.games.failed': 'De gespeelde spellen zijn nu niet op te halen.',
-  'house.worlds.row': 'Wereld · {field}',
+  'house.worlds.row': 'Wereld · {map} · {field}',
   'house.worlds.going': 'Bezig',
   'house.worlds.won': '{name} heeft gewonnen',
   'house.worlds.viewLabel': 'Bekijk de wereld van {names}',
@@ -698,13 +698,13 @@ export const nl = {
   'world.missing': 'Deze wereld bestaat niet.',
   // A world together, from a room (docs/architecture/world.md, Together).
   'play.worldMaxPlayers': 'In een wereld kunnen hooguit {count} spelers.',
-  'start.create.summaryWorld': 'Wereld · {count} spelers · {field}',
-  'room.world.field': 'Wereld · veld: {field} · {seats} spelers',
+  'start.create.summaryWorld': 'Wereld · {map} · {count} spelers · {field}',
+  'room.world.field': 'Wereld · {map} · veld: {field} · {seats} spelers',
   'room.world.choosing': 'Kiest nog een land',
   'room.world.tip':
     'Een land dat al gekozen is, kan niet meer. Start kan als iedereen een land heeft.',
-  'room.world.map.none': 'De kaart van de wereld. Er is nog geen land gekozen.',
-  'room.world.map.chosen': 'De kaart van de wereld. Gekozen: {chosen}.',
+  'room.world.map.none': '{map} Er is nog geen land gekozen.',
+  'room.world.map.chosen': '{map} Gekozen: {chosen}.',
   'room.world.map.entry': '{country} door {name}',
   'room.world.status.pickCountry': 'Kies het land waar je in begint.',
   'room.world.status.choosing': {
