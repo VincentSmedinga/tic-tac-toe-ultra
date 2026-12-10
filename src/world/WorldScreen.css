@@ -89,6 +89,9 @@ html[data-world] body {
   display: block;
   width: 100%;
   height: 100%;
+  /* Beyond the map's frame is sea, the colour of the sea outside the world: a map wider than the
+     screen (Asia on a phone) has sea above and below it when zoomed all the way out. */
+  background: color-mix(in srgb, var(--world-out), white var(--world-sea-lighten));
 }
 
 .world-land,
