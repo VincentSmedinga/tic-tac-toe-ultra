@@ -5,11 +5,12 @@ import { WorldScreen } from './WorldScreen.tsx'
 import { ME, sampleWorld } from './sample.ts'
 
 /**
- * The world screen (issue #155): the map of 47 countries with your countries, the ones you can
- * attack and the bots', a bar, zoom buttons, a card for the chosen country and Lijst, and the same
- * screen for choosing the country you begin in. Use the toolbar's Thema, Licht of donker and Taal,
- * and the viewport for a phone; the screen is a layer over the whole story, as in the game. The
- * stories that choose a country or open Lijst press the buttons the way a player does.
+ * The world screen (issue #155): the map with your countries, the ones you can attack and the
+ * bots', a bar, zoom buttons, a card for the chosen country and Lijst, and the same screen for
+ * choosing the country you begin in. Europe first, then the stories "Azië" on the map of Asia
+ * (issue #180), with its own drawing, zoom and names. Use the toolbar's Thema, Licht of donker and
+ * Taal, and the viewport for a phone; the screen is a layer over the whole story, as in the game.
+ * The stories that choose a country, zoom or open Lijst press the buttons the way a player does.
  */
 const meta = {
   title: 'Onderdelen/Wereld',
@@ -41,6 +42,34 @@ function Pressing({ find, children }: { find: string; children: ReactNode }) {
     }
   }, [find])
   return <div ref={root}>{children}</div>
+}
+
+/** Presses the button that `find` gives `times` times, each once the zoom of the one before has ended. */
+function PressingTimes({
+  find,
+  times,
+  children,
+}: {
+  find: string
+  times: number
+  children: ReactNode
+}) {
+  useEffect(() => {
+    let left = times
+    const timer = window.setInterval(() => {
+      const target = document.querySelector(find)
+      if (!(target instanceof HTMLButtonElement) || target.disabled) return
+      // The zoom before has to have ended, or this press stops it halfway.
+      if (document.getAnimations().length > 0) return
+      target.click()
+      left -= 1
+      if (left === 0) window.clearInterval(timer)
+    }, 300)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [find, times])
+  return <>{children}</>
 }
 
 const playing = {
@@ -168,4 +197,128 @@ export const Failed: Story = {
     load: () => Promise.reject(new Error('offline')),
     onRetry: () => undefined,
   },
+}
+
+/** A world in Asia: you began in Japan and won South Korea and Taiwan (the design's example). */
+const inAsia = {
+  mode: 'play',
+  mapId: 'asia',
+  world: sampleWorld(['KOR', 'TWN'], 0, 'JPN', 'asia'),
+  me: ME,
+  onAttack: () => undefined,
+} as const
+
+/** Azië on a phone: "Azië" over "3 van 48 landen", and the Philippines chosen. Try it light and dark. */
+export const AsiaPhone: Story = {
+  args: inAsia,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <Pressing find='path.world-target[data-code="PHL"]'>
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
+/** Azië on a phone, dark, with a country you don't border yet. */
+export const AsiaPhoneDark: Story = {
+  args: inAsia,
+  globals: { viewport: { value: 'phone', isRotated: false }, scheme: 'dark' },
+  decorators: [
+    (Story) => (
+      <Pressing find='path.world-land[data-code="IDN"]'>
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
+/** Azië zoomed all the way out on a phone: it fills the width, with sea above and below. */
+export const AsiaZoomedOut: Story = {
+  args: inAsia,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <PressingTimes find=".world-zoom button:nth-child(2)" times={6}>
+        <Story />
+      </PressingTimes>
+    ),
+  ],
+}
+
+/** Azië's Lijst: what you can attack, easiest first, and what is yours. */
+export const AsiaList: Story = {
+  args: inAsia,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <Pressing find=".world-list-button">
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
+/** Choosing in Azië: "Kies je land" over "Azië · 48 landen", with Japan chosen. */
+export const AsiaChoosing: Story = {
+  args: {
+    mode: 'choose',
+    mapId: 'asia',
+    shape: 'cross',
+    onChoose: () => undefined,
+  },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <Pressing find='path.world-land[data-code="JPN"]'>
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
+/** Choosing in Azië, Lijst: every country, Singapore, Bahrain and Brunei too. */
+export const AsiaChoosingList: Story = {
+  args: {
+    mode: 'choose',
+    mapId: 'asia',
+    shape: 'cross',
+    onChoose: () => undefined,
+  },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <Pressing find=".world-list-button">
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
+/** Azië wide, the whole map next to the bar, the zoom buttons and the card for China. */
+export const AsiaWide: Story = {
+  args: inAsia,
+  decorators: [
+    (Story) => (
+      <PressingTimes find=".world-zoom button:nth-child(2)" times={6}>
+        <Pressing find='path.world-target[data-code="CHN"]'>
+          <Story />
+        </Pressing>
+      </PressingTimes>
+    ),
+  ],
+}
+
+/** A long name on a phone: "Verenigde Arabische Emiraten" wraps in the card and in its button. */
+export const AsiaLongName: Story = {
+  args: { ...inAsia, world: sampleWorld([], 0, 'QAT', 'asia') },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <Pressing find='path.world-target[data-code="ARE"]'>
+        <Story />
+      </Pressing>
+    ),
+  ],
 }

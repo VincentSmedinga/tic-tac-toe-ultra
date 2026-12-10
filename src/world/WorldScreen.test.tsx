@@ -36,6 +36,9 @@ function choosing(extra: Partial<Extract<WorldScreenProps, { mode: 'choose' }>> 
 /** The map, once it is drawn. */
 const theMap = () => document.querySelector('svg.world-map')
 
+/** The width of what the map shows, in map units. */
+const viewBoxWidth = () => Number(theMap()?.getAttribute('viewBox')?.split(' ')[2])
+
 /** Waits for the map to be drawn. */
 const mapDrawn = () =>
   waitFor(() => {
@@ -62,7 +65,7 @@ const card = () => screen.getByRole('region', { name: /Gekozen land|Chosen count
 describe('the world screen in Dutch', () => {
   it('shows the bar: what you have, your lives and Lijst', async () => {
     await shown(playing({ world: sampleWorld(['BEL'], 1) }))
-    expect(screen.getByRole('heading', { name: 'Wereld' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Europa' })).toBeInTheDocument()
     expect(screen.getByText('2 van 47 landen')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '2 van 3 levens over' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lijst' })).toBeEnabled()
@@ -75,7 +78,7 @@ describe('the world screen in Dutch', () => {
     await shown(playing())
     expect(
       screen.getByRole('img', {
-        name: 'Jij hebt België en Nederland. Je kunt Denemarken, Luxemburg, Verenigd Koninkrijk, Duitsland en Frankrijk aanvallen.',
+        name: 'De kaart van Europa en Noord-Afrika. Jij hebt België en Nederland. Je kunt Denemarken, Luxemburg, Verenigd Koninkrijk, Duitsland en Frankrijk aanvallen.',
       }),
     ).toBeInTheDocument()
   })
@@ -88,7 +91,7 @@ describe('the world screen in Dutch', () => {
     )
     const view = render(<WorldScreen {...playing()} />)
     await mapDrawn()
-    expect(screen.getByRole('dialog', { name: 'Wereld' })).toHaveAttribute('aria-modal', 'true')
+    expect(screen.getByRole('dialog', { name: 'Europa' })).toHaveAttribute('aria-modal', 'true')
     expect(screen.getByTestId('page').parentElement?.parentElement).toHaveAttribute('inert')
     expect(document.documentElement).toHaveAttribute('data-world')
     view.unmount()
@@ -284,7 +287,7 @@ describe('Lijst', () => {
     expect(screen.getByText('Je kunt nu geen land aanvallen.')).toBeInTheDocument()
     expect(
       screen.getByRole('img', {
-        name: 'Jij hebt België en Nederland. Je kunt nu geen land aanvallen.',
+        name: 'De kaart van Europa en Noord-Afrika. Jij hebt België en Nederland. Je kunt nu geen land aanvallen.',
       }),
     ).toBeInTheDocument()
   })
@@ -295,6 +298,12 @@ describe('choosing your country', () => {
     const props = choosing()
     const { user } = await shown(props)
     expect(screen.getByRole('heading', { name: 'Kies je land' })).toBeInTheDocument()
+    expect(screen.getByText('Europa · 47 landen')).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', {
+        name: 'De kaart van Europa en Noord-Afrika. Kies het land waar je in begint.',
+      }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: '2 van 3 levens over' })).toBeNull()
     expect(document.querySelectorAll('path.world-target')).toHaveLength(47)
     await user.click(land('NLD'))
@@ -338,7 +347,7 @@ describe('when the map or the world is not there', () => {
   it('has the bar and the buttons and says the map is loading', () => {
     render(<WorldScreen {...playing({ load: () => new Promise(() => undefined) })} />)
     expect(screen.getByRole('status')).toHaveTextContent('De kaart wordt geladen…')
-    expect(screen.getByRole('heading', { name: 'Wereld' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Europa' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sluiten' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Inzoomen' })).toBeDisabled()
     expect(theMap()).toBeNull()
@@ -377,7 +386,7 @@ describe('when the map or the world is not there', () => {
 describe.each([
   {
     id: 'en',
-    heading: 'World',
+    heading: 'Europe',
     attack: 'Attack France',
     sheet: 'Attack',
     list: 'List',
@@ -385,7 +394,7 @@ describe.each([
   },
   {
     id: 'fy',
-    heading: 'Wrâld',
+    heading: 'Europa',
     attack: 'Fal Frankryk oan',
     sheet: 'Oanfalle',
     list: 'Lyst',
@@ -433,6 +442,137 @@ describe.each([
     render(<WorldScreen {...playing({ load: () => Promise.reject(new Error('no')) })} />)
     await screen.findByRole('alert')
     expect(dutchLeaks(id)).toEqual([])
+  })
+})
+
+/** You began in Japan and won South Korea and Taiwan: you can attack North Korea, the Philippines and China. */
+const asiaWorld = () => sampleWorld(['KOR', 'TWN'], 0, 'JPN', 'asia')
+const loadAsia = () => Promise.resolve(realGeometry('asia'))
+
+describe('the world screen on the map of Asia in Dutch', () => {
+  it('says the map’s name in the bar and in the map’s label', async () => {
+    await shown(playing({ mapId: 'asia', world: asiaWorld(), load: loadAsia }))
+    expect(screen.getByRole('dialog', { name: 'Azië' })).toBeInTheDocument()
+    expect(screen.getByText('3 van 48 landen')).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', {
+        name: 'De kaart van Azië. Jij hebt Japan, Taiwan en Zuid-Korea. Je kunt Filipijnen, Noord-Korea en China aanvallen.',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('zooms in as far as Asia’s maximum, twice as far as Europe’s', async () => {
+    const deepest = async (props: WorldScreenProps) => {
+      const { user, unmount } = await shown(props)
+      const zoomOut = screen.getByRole('button', { name: 'Uitzoomen' })
+      const zoomIn = screen.getByRole('button', { name: 'Inzoomen' })
+      for (let step = 0; step < 8; step++) await user.click(zoomOut)
+      const whole = viewBoxWidth()
+      for (let step = 0; step < 8; step++) await user.click(zoomIn)
+      const zoom = whole / viewBoxWidth()
+      unmount()
+      return zoom
+    }
+    expect(await deepest(playing())).toBeCloseTo(16)
+    expect(
+      await deepest(playing({ mapId: 'asia', world: asiaWorld(), load: loadAsia })),
+    ).toBeCloseTo(32)
+  })
+
+  it('has a long name in full in the card, and in its button', async () => {
+    const { user } = await shown(
+      playing({ mapId: 'asia', world: sampleWorld([], 0, 'QAT', 'asia'), load: loadAsia }),
+    )
+    await user.click(land('ARE'))
+    const chosen = within(card())
+    expect(
+      chosen.getByRole('heading', { name: 'Verenigde Arabische Emiraten' }),
+    ).toBeInTheDocument()
+    expect(
+      chosen.getByRole('button', { name: 'Val Verenigde Arabische Emiraten aan' }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe.each([
+  {
+    id: 'en',
+    heading: 'Asia',
+    count: '3 of 48 countries',
+    label: /^The map of Asia\. You have Japan, South Korea and Taiwan\./,
+    targets: ['North Korea, Medium', 'Philippines, Medium', 'China, Hard'],
+    attack: 'Attack North Korea',
+    choose: 'Choose your country',
+    chooseCount: 'Asia · 48 countries',
+    chooseLabel: 'The map of Asia. Choose the country you begin in.',
+    list: 'List',
+    all: 'All countries',
+    small: ['Begin in Singapore', 'Begin in Bahrain', 'Begin in Brunei'],
+    begin: 'Begin in Japan',
+  },
+  {
+    id: 'fy',
+    heading: 'Aazje',
+    count: '3 fan 48 lannen',
+    label: /^De kaart fan Aazje\. Do hast Japan, Súd-Korea en Taiwan\./,
+    targets: ['Filipinen, Gemiddeld', 'Noard-Korea, Gemiddeld', 'Sina, Dreech'],
+    attack: 'Fal Filipinen oan',
+    choose: 'Kies dyn lân',
+    chooseCount: 'Aazje · 48 lannen',
+    chooseLabel: 'De kaart fan Aazje. Kies it lân dêr’t do yn begjinst.',
+    list: 'Lyst',
+    all: 'Alle lannen',
+    small: ['Begjin yn Singapoer', 'Begjin yn Bahrein', 'Begjin yn Brûnei'],
+    begin: 'Begjin yn Japan',
+  },
+] as const)('the world screen on the map of Asia in $id', (texts) => {
+  it('says the map’s name in the bar and the map’s label, without Dutch', async () => {
+    setLanguage(texts.id)
+    await shown(playing({ mapId: 'asia', world: asiaWorld(), load: loadAsia }))
+    expect(screen.getByRole('heading', { name: texts.heading })).toBeInTheDocument()
+    expect(screen.getByText(texts.count)).toBeInTheDocument()
+    expect(theMap()?.getAttribute('aria-label')).toMatch(texts.label)
+    expect(dutchLeaks(texts.id)).toEqual([])
+  })
+
+  it('goes through the countries you can attack with the tab key, easiest first', async () => {
+    setLanguage(texts.id)
+    const props = playing({ mapId: 'asia', world: asiaWorld(), load: loadAsia })
+    const { user } = await shown(props)
+    const targets = [...document.querySelectorAll('path.world-target')].map((path) =>
+      path.getAttribute('aria-label'),
+    )
+    expect(targets).toEqual(texts.targets)
+    screen.getByRole('button', { name: texts.targets[0] }).focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(within(card()).getByRole('button', { name: texts.attack })).toHaveFocus()
+    })
+    await user.keyboard('{Enter}')
+    expect(props.onAttack).toHaveBeenCalledOnce()
+  })
+
+  it('chooses an Asian country, and Lijst has the smallest countries', async () => {
+    setLanguage(texts.id)
+    const props = choosing({ mapId: 'asia', load: loadAsia })
+    const { user } = await shown(props)
+    expect(screen.getByRole('heading', { name: texts.choose })).toBeInTheDocument()
+    expect(screen.getByText(texts.chooseCount)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: texts.chooseLabel })).toBeInTheDocument()
+    expect(document.querySelectorAll('path.world-target')).toHaveLength(48)
+
+    await user.click(screen.getByRole('button', { name: texts.list }))
+    const sheet = within(screen.getByRole('dialog', { name: texts.all }))
+    for (const name of texts.small) {
+      expect(sheet.getByRole('button', { name })).toBeEnabled()
+    }
+    expect(dutchLeaks(texts.id)).toEqual([])
+    await user.keyboard('{Escape}')
+
+    await user.click(land('JPN'))
+    await user.click(within(card()).getByRole('button', { name: texts.begin }))
+    expect(props.onChoose).toHaveBeenCalledExactlyOnceWith('JPN')
+    expect(dutchLeaks(texts.id)).toEqual([])
   })
 })
 

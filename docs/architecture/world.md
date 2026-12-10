@@ -34,7 +34,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A map's coordinates are metres in Lambert azimuthal equal-area centred on its centre, with y to the north; `bbox` is the frame, the land plus 150 km on every side, which the sea fills.
 - Every map is simplified to 2 km without islands under 5 km².
 - A map is never imported statically, so it stays out of the app's main script and the Worker: the world screen loads it with a lazy `import()` or with `fetch` of a hashed file (`map.test.ts` fails on a static import of any `*map.topo.json` in `src/`, `shared/` or `server/`).
-- Nothing imports Asia's map yet; the world screen loads it for an Asia world (#180).
+- The world screen fetches only the map of its world (`loadWorldMap(mapId)`, `loadMap.test.ts`); the service worker keeps both files with the app's other files.
 - No static file of a map sits under `/wereld/`, which is a page address.
 
 ## The build
@@ -110,20 +110,28 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A bot country's colour is its level's (`data-level`: lighter for Makkelijk, darker for Moeilijk); a country another bot country has taken has the level of the one that took it, since it plays as that one (`defenderOf`).
 - Stripes, hatching, labels and halos are sized in screen pixels, so they are made again from the zoom every time a view is drawn.
 - A label is only drawn where the country has room for it at that zoom (`label.room` of `geometry.ts`, the longest stretch of land at the height of its middle).
-- Texts: every text is in the dictionaries; the names of the 47 countries are `world.country.<code>` and the three short labels `world.short.<code>` (`src/i18n/countries.ts`, `countryNames.ts`).
-- The map is loaded by `loadWorldMap` (`loadMap.ts`) when the screen opens: `fetch` of the hashed `map.topo.json?url`, which the service worker keeps with the app's other files, and a lazy `import()` of `geometry.ts`, the only file that imports `topojson-client`. A failed load can be tried again.
+- Texts: every text is in the dictionaries; the names of the 93 countries of both maps are `world.country.<code>` and the short labels `world.short.<code>` (`src/i18n/countries.ts`, `countryNames.ts`, `countryNames.test.ts`).
+- `WorldScreen` takes the map of its world as `mapId` (`europe` when not given); per map it has its countries (`WORLD_MAPS`), its own file, its maximum zoom (`MAX_ZOOMS`), its name and its texts.
+- The bar of a world played alone has the map's name as its title (`world.map.name.<id>`: "Europa", "Azië") over "3 van 48 landen"; the bar of a shared world keeps "Wereld met N".
+- Choose mode says "Kies je land" over the map's name and its count ("Azië · 48 landen", `world.choose.count`).
+- The map's label begins with which map it is (`world.map.which.<id>`: "De kaart van Europa en Noord-Afrika.", "De kaart van Azië."), in play and in choose mode, as the `{map}` of `world.map.label`, `labelNone` and `labelChoose`.
+- The map is loaded by `loadWorldMap(mapId)` (`loadMap.ts`) when the screen opens: `fetch` of the map's own hashed file (`map.topo.json?url`, `asia-map.topo.json?url`), which the service worker keeps with the app's other files, and a lazy `import()` of `geometry.ts`, the only file that imports `topojson-client`.
+- A failed load of a map can be tried again, per map.
 - `topojson-client` is the one dependency the app got for it; the paths of the map are built from it in `geometry.ts` (about 130 kB as path strings, in km with y down, so the frame is a `viewBox`).
 
 ### Pan and zoom
 
 - `useMapView` (`src/world/useMapView.ts`) is our own code with no library: Pointer Events (one pointer drags, two pinch), the wheel, a `wheel` with `ctrlKey` as a trackpad pinch, and the zoom buttons.
-- The maths is pure and tested without a browser in `mapView.ts`: a `View` is the middle and the zoom (1 is the whole map, at most ×16), `zoomAround` keeps a point of the surface where it is, `clampView` keeps the surface on the map, `transformBetween` gives the CSS transform from the drawn view to the live one.
+- The maths is pure and tested without a browser in `mapView.ts`: a `View` is the middle and the zoom (1 is the whole map, at most the map's own maximum), `zoomAround` keeps a point of the surface where it is, `clampView` keeps the surface on the map, `transformBetween` gives the CSS transform from the drawn view to the live one.
+- The maximum zoom is per map (`MAX_ZOOMS` in `mapView.ts`, given to `useMapView`): ×16 for Europe, where Luxembourg is then about 44 px wide, and ×32 for Asia, where Singapore and Bahrain are still smaller than a finger on a phone; their sea counts for a tap and Lijst always has them (`mapView.test.ts`, `WorldScreen.test.tsx`).
+- Asia is wider than it is tall (about 1.5 to 1), so on a phone zoomed all the way out it fills the width with sea above and below; on a wide screen the whole map fits next to the bar, the zoom buttons and the card.
+- Beyond a map's frame is sea, in the colour of the sea outside the world (the background of `.world-map`), never the page.
 - While a finger moves, only a CSS `transform` of `.world-wrapper` changes. When the gesture ends the view moves into the SVG's `viewBox` and the transform is reset in the same commit, so the map is sharp again (Safari on iOS draws a transformed SVG as a bitmap) and the borders keep their width (`vector-effect: non-scaling-stroke`).
 - A tap moves less than 8 px; a drag that moves further takes the pointer (`setPointerCapture`), and the click that follows it is stopped (`onClickCapture`).
 - `touch-action: none` is on the map's surface only. `gesturestart` and `gesturechange` are stopped there, so Safari doesn't zoom the page; the page keeps allowing zoom elsewhere.
 - The + and − buttons animate the transform for about 200 ms with the Web Animations API, and jump when `useMotion` isn't `full`. There is no inertia.
 - The screen opens before anything is drawn on `opening` (your countries and what you can attack, with a margin), so the whole map is never seen first; "Naar jouw landen" goes back to it.
-- Tests: `mapView.test.ts`, `useMapView.test.tsx`, `WorldScreen.test.tsx` (Dutch, English and Frisian) and the stories "Wereld" in the style guide.
+- Tests: `mapView.test.ts`, `useMapView.test.tsx`, `WorldScreen.test.tsx` (Dutch, English and Frisian, on both maps) and the stories "Wereld" in the style guide, those on Asia named `Asia…`.
 
 ## Playing a world
 

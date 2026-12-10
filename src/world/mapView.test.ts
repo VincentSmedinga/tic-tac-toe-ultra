@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   MAX_ZOOM,
+  MAX_ZOOMS,
   clampView,
   cssTransform,
   fitBox,
@@ -42,6 +43,32 @@ describe('the view of the map', () => {
   it('never zooms out beyond the whole map or in beyond the maximum', () => {
     expect(clampView({ cx: 0, cy: 0, zoom: 0.2 }, size, frame).zoom).toBe(1)
     expect(clampView({ cx: 0, cy: 0, zoom: 99 }, size, frame).zoom).toBe(MAX_ZOOM)
+  })
+
+  it('has a maximum per map: ×16 for Europe, ×32 for Asia', () => {
+    expect(MAX_ZOOMS).toEqual({ europe: 16, asia: 32 })
+    expect(MAX_ZOOM).toBe(MAX_ZOOMS.europe)
+    for (const max of [MAX_ZOOMS.europe, MAX_ZOOMS.asia]) {
+      expect(clampView({ cx: 0, cy: 0, zoom: 99 }, size, frame, max).zoom).toBe(max)
+      expect(clampView({ cx: 0, cy: 0, zoom: 20 }, size, frame, max).zoom).toBe(Math.min(20, max))
+      const centre = { x: 200, y: 200 }
+      expect(zoomAround({ cx: 0, cy: 0, zoom: max / 2 }, size, frame, centre, 4, max).zoom).toBe(
+        max,
+      )
+      expect(panBy({ cx: 0, cy: 0, zoom: 99 }, size, frame, 1, 1, max).zoom).toBe(max)
+      expect(fitBox({ x: 0, y: 0, w: 0.01, h: 0.01 }, size, frame, 0.25, max).zoom).toBe(max)
+      const fingers = [
+        [
+          { x: 190, y: 200 },
+          { x: 210, y: 200 },
+        ],
+        [
+          { x: 100, y: 200 },
+          { x: 300, y: 200 },
+        ],
+      ] as const
+      expect(pinch({ cx: 0, cy: 0, zoom: max / 2 }, size, frame, ...fingers, max).zoom).toBe(max)
+    }
   })
 
   it('keeps the surface on the map when it is panned too far', () => {

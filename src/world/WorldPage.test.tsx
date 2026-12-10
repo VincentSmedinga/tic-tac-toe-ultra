@@ -139,7 +139,7 @@ afterEach(() => {
 describe('a world at its address', () => {
   it('shows the map of the world, with your countries and your lives', async () => {
     await opened(going(['NLD', 'BEL']))
-    expect(screen.getByRole('dialog', { name: 'Wereld' })).toBeVisible()
+    expect(screen.getByRole('dialog', { name: 'Europa' })).toBeVisible()
     expect(screen.getByText('2 van 47 landen')).toBeVisible()
     expect(screen.getByRole('img', { name: '3 van 3 levens over' })).toBeVisible()
   })
@@ -334,7 +334,7 @@ describe('a battle', () => {
     await screen.findByRole('heading', { name: 'Aanval op België' })
     await user.click(cell(1, 1))
     await user.click(button('Stop de aanval'))
-    expect(screen.getByRole('dialog', { name: 'Wereld' })).toBeVisible()
+    expect(screen.getByRole('dialog', { name: 'Europa' })).toBeVisible()
     expect(fake.calls).not.toContain('handIn')
     expect(fake.world().owners.BEL).toEqual({ kind: 'bot', country: 'BEL' })
     expect(screen.getByText('1 van 47 landen')).toBeVisible()
@@ -349,7 +349,7 @@ describe('a battle', () => {
       'De wereld liet deze aanval niet toe. Op de kaart zie je wat er veranderd is.',
     )
     await user.click(button('Terug naar de kaart'))
-    expect(screen.getByRole('dialog', { name: 'Wereld' })).toBeVisible()
+    expect(screen.getByRole('dialog', { name: 'Europa' })).toBeVisible()
   })
 
   it('says so when there is no connection to begin an attack', async () => {
