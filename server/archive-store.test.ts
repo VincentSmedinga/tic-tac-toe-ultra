@@ -444,6 +444,7 @@ describe('the archive store', () => {
   describe('the worlds of a browser', () => {
     const SOLO: WorldSummary = {
       id: 'world-solo-world',
+      map: 'europe',
       field: { width: 7, height: 7, winLength: 5 },
       players: [{ id: '1', shape: 'cross', name: '', country: 'NLD', lives: 3, countries: 1 }],
       owners: { NLD: { kind: 'player', id: '1' }, BEL: { kind: 'bot', country: 'BEL' } },
@@ -521,6 +522,18 @@ describe('the archive store', () => {
       store.saveWorld(SHARED, 30, [ANNA, BAS])
       database.prepare("UPDATE worlds SET data = 'not json' WHERE id = ?").run(SHARED.id)
       expect(store.listWorlds('hash-anna').map(({ id }) => id)).toEqual([SOLO.id])
+    })
+
+    it('lists a summary kept before worlds named their map as Europe, and one in Asia as Asia', () => {
+      store.saveWorld(SOLO, 20, [ANNA])
+      store.saveWorld({ ...SHARED, map: 'asia' }, 30, [ANNA, BAS])
+      // As a summary was kept before #179: the same JSON without its map.
+      const old = Object.fromEntries(Object.entries(SOLO).filter(([key]) => key !== 'map'))
+      database.prepare('UPDATE worlds SET data = ? WHERE id = ?').run(JSON.stringify(old), SOLO.id)
+      expect(store.listWorlds('hash-anna').map(({ id, map }) => [id, map])).toEqual([
+        [SHARED.id, 'asia'],
+        [SOLO.id, 'europe'],
+      ])
     })
 
     it('tells a browser at most a hundred worlds, the ones changed last', () => {

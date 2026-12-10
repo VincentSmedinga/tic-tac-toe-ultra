@@ -58,7 +58,8 @@ const STATS_MAX_AGE = 30
  *   GET  /api/worlds         the worlds of the browser whose token is in the header, the one
  *                            changed last first, from the archive
  *   POST /api/worlds         make a world for the browser whose token is in the header, answers
- *                            { id }; the body says the field, the country and the shape
+ *                            { id }; the body says the map (Europe without one), the field,
+ *                            the country and the shape
  *   GET  /api/worlds/:id     the world, for anyone with the id; with a token also which player
  *                            that browser is
  *   GET  /api/worlds/:id/ws  the WebSocket of the world: who is there, and the challenges

@@ -77,7 +77,8 @@ describe('listing the worlds', () => {
 
   it('asks /api/worlds with the token in a header, never in the address', async () => {
     const fetch = answer({ worlds: [WORLD] })
-    expect(await gamesApi.listWorlds(TOKEN)).toEqual([WORLD])
+    // A world listed without a map, as one kept before worlds named theirs, is read as Europe.
+    expect(await gamesApi.listWorlds(TOKEN)).toEqual([{ ...WORLD, map: 'europe' }])
     expect(fetch).toHaveBeenCalledWith('/api/worlds', { headers: { 'X-Player-Token': TOKEN } })
   })
 

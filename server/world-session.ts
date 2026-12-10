@@ -4,7 +4,7 @@ import type { FieldSettings } from '../shared/room.ts'
 import type { StoredPlayer } from '../shared/protocol.ts'
 import { SHAPE_IDS } from '../shared/shapes.ts'
 import type { ShapeId } from '../shared/shapes.ts'
-import { EUROPE } from '../shared/world/europe.ts'
+import { WORLD_MAPS } from '../shared/world/maps.ts'
 import { createWorld, finishBattle, startBattle, WORLD_PLAYERS } from '../shared/world/rules.ts'
 import type {
   BattleResult,
@@ -13,7 +13,7 @@ import type {
   WorldMap,
   WorldPlayer,
 } from '../shared/world/rules.ts'
-import { parseWorldClientMessage } from '../shared/world-protocol.ts'
+import { DEFAULT_MAP, parseWorldClientMessage } from '../shared/world-protocol.ts'
 import type {
   Attack,
   AttackAnswer,
@@ -22,6 +22,7 @@ import type {
   NewWorld,
   SharedWorld,
   WorldErrorCode,
+  WorldMapId,
   WorldServerMessage,
   WorldState as WorldStateMessage,
   WorldSummary,
@@ -59,11 +60,13 @@ export interface Duel {
 }
 
 /**
- * What a world keeps: its id, the state of the rules, the hashed token of each player and the
- * battles going on, each as the attack of a battle against a bot, a challenge or a duel.
+ * What a world keeps: its id, its map, the state of the rules, the hashed token of each player and
+ * the battles going on, each as the attack of a battle against a bot, a challenge or a duel.
  */
 export interface WorldData {
   readonly id: string
+  /** The map it is played on; a world from before worlds named their map has none and is Europe. */
+  readonly map?: WorldMapId
   readonly world: WorldState
   /** The SHA-256 of each player's token, by player id: a token itself is never kept. */
   readonly tokens: Readonly<Record<string, string>>
@@ -158,11 +161,20 @@ export const CLOSE_UNKNOWN_WORLD = 4404
  */
 export class WorldSession {
   private readonly host: WorldHost
-  private readonly map: WorldMap
+  private readonly only: WorldMap | undefined
 
-  constructor(host: WorldHost, map: WorldMap = EUROPE) {
+  /**
+   * Every world is played on the map it names (`WORLD_MAPS`); a test may pass `only`, one map that
+   * every world of this session is played on, such as a small hand-made one.
+   */
+  constructor(host: WorldHost, only?: WorldMap) {
     this.host = host
-    this.map = map
+    this.only = only
+  }
+
+  /** The map a world is played on: the one it names, and Europe when it names none. */
+  private mapOf(map: WorldMapId | undefined): WorldMap {
+    return this.only ?? WORLD_MAPS[map ?? DEFAULT_MAP]
   }
 
   /**
@@ -172,17 +184,17 @@ export class WorldSession {
   async create(
     id: string,
     token: string,
-    { field, country, shape }: NewWorld,
+    { map = DEFAULT_MAP, field, country, shape }: NewWorld,
   ): Promise<{ readonly ok: true } | Refused | { readonly ok: false; readonly error: 'taken' }> {
     const hash = await this.host.hash(token)
     if (this.host.load() !== null) return { ok: false, error: 'taken' }
-    const made = createWorld(this.map, {
+    const made = createWorld(this.mapOf(map), {
       field,
       players: [{ id: SOLO_PLAYER, shape, name: '', country }],
       now: this.host.now(),
     })
     if (!made.ok) return { ok: false, error: 'bad-world' }
-    this.keep({ id, world: made.world, tokens: { [SOLO_PLAYER]: hash }, attacks: [] })
+    this.keep({ id, map, world: made.world, tokens: { [SOLO_PLAYER]: hash }, attacks: [] })
     return { ok: true }
   }
 
@@ -193,7 +205,7 @@ export class WorldSession {
    */
   async createTogether(
     id: string,
-    { field, players }: SharedWorld,
+    { map = DEFAULT_MAP, field, players }: SharedWorld,
   ): Promise<{ readonly ok: true } | Refused | { readonly ok: false; readonly error: 'taken' }> {
     if (players.length < 2 || players.length > WORLD_PLAYERS.max) {
       return { ok: false, error: 'bad-world' }
@@ -201,7 +213,7 @@ export class WorldSession {
     const hashes = await Promise.all(players.map(({ token }) => this.host.hash(token)))
     if (this.host.load() !== null) return { ok: false, error: 'taken' }
     if (new Set(hashes).size !== hashes.length) return { ok: false, error: 'bad-world' }
-    const made = createWorld(this.map, {
+    const made = createWorld(this.mapOf(map), {
       field,
       players: players.map(({ name, shape, country }, index) => ({
         id: playerId(index),
@@ -214,6 +226,7 @@ export class WorldSession {
     if (!made.ok) return { ok: false, error: 'bad-world' }
     this.keep({
       id,
+      map,
       world: made.world,
       tokens: Object.fromEntries(hashes.map((hash, index) => [playerId(index), hash])),
       attacks: [],
@@ -253,7 +266,14 @@ export class WorldSession {
     }
 
     const now = this.host.now()
-    const begun = startBattle(data.world, this.map, player.id, country, this.present(), now)
+    const begun = startBattle(
+      data.world,
+      this.mapOf(data.map),
+      player.id,
+      country,
+      this.present(),
+      now,
+    )
     if (!begun.ok) return begun
     const { defender } = begun
     const attacks = data.attacks.filter(({ attacker }) => attacker !== player.id)
@@ -557,7 +577,7 @@ export class WorldSession {
    * defender stays busy until it is handed in; its result counts as if they had played.
    */
   private standIn(data: WorldData, challenge: WaitingChallenge): WorldData {
-    const country = this.map.find(({ code }) => code === challenge.country)
+    const country = this.mapOf(data.map).find(({ code }) => code === challenge.country)
     const attacker = data.world.players.find(({ id }) => id === challenge.attacker)
     const challenges = (data.challenges ?? []).filter((each) => each !== challenge)
     if (country === undefined || attacker === undefined) return { ...data, challenges }
@@ -743,6 +763,7 @@ function viewOf(data: WorldData, you: string | undefined): WorldView {
   const { world } = data
   return {
     id: data.id,
+    map: data.map ?? DEFAULT_MAP,
     ...world,
     players: [...world.players],
     battles: [...world.battles],
@@ -752,14 +773,15 @@ function viewOf(data: WorldData, you: string | undefined): WorldView {
 }
 
 /**
- * What a card of this world shows in Spellen: per player the name, shape, the country they began
+ * What a card of this world shows in Spellen: its map (Europe when it names none), per player the name, shape, the country they began
  * in, how many countries they hold and their lives; who holds every country; the field; whether it
  * is going, won or over; and when it began and ended. Never a token.
  */
-export function summaryOf({ id, world }: WorldData): WorldSummary {
+export function summaryOf({ id, map = DEFAULT_MAP, world }: WorldData): WorldSummary {
   const owners = Object.values(world.owners)
   return {
     id,
+    map,
     field: { ...world.field },
     players: world.players.map((player) => ({
       ...player,

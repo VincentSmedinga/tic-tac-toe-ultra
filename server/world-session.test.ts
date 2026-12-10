@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Move } from '../shared/game/index.ts'
 import { storedGameSchema } from '../shared/protocol.ts'
 import type { ShapeId } from '../shared/shapes.ts'
+import { ASIA } from '../shared/world/asia.ts'
 import { EUROPE } from '../shared/world/europe.ts'
 import { createWorld } from '../shared/world/rules.ts'
 import type { WorldMap } from '../shared/world/rules.ts'
@@ -31,8 +32,11 @@ const FIELD = { width: 7, height: 7, winLength: 5 }
 const NEW: NewWorld = { field: FIELD, country: 'AAA', shape: 'cross' }
 const WORLD_ID = 'world00000000001'
 
-/** A world without Cloudflare: its data in a variable, a clock that moves on, ids that count up. */
-function fakeWorld(map: WorldMap = MAP) {
+/**
+ * A world without Cloudflare: its data in a variable, a clock that moves on, ids that count up. It
+ * plays on `map`, or with `null` on the map each world names, as the Durable Object does.
+ */
+function fakeWorld(map: WorldMap | null = MAP) {
   let data: WorldData | null = null
   let time = 1_700_000_000_000
   let ids = 0
@@ -62,7 +66,7 @@ function fakeWorld(map: WorldMap = MAP) {
       wakeAt: () => undefined,
       makeRoom: () => Promise.resolve(null),
     },
-    map,
+    map ?? undefined,
   )
   return {
     session,
@@ -199,17 +203,134 @@ describe('making a world', () => {
     expect(await world.session.create(WORLD_ID, OTHER, NEW)).toEqual({ ok: false, error: 'taken' })
     expect(world.data()?.tokens).toEqual({ '1': `hash-of-${TOKEN}` })
   })
+})
 
-  it('is played on the map of Europe by default', async () => {
-    const world = fakeWorld(EUROPE)
-    expect(await world.session.create(WORLD_ID, TOKEN, { ...NEW, country: 'NLD' })).toEqual({
+/** The code, level and character of a country of a map, as its bot plays it. */
+function botOf(map: WorldMap, code: string) {
+  const country = map.find((each) => each.code === code)
+  if (country === undefined) throw new Error(`${code} is not on the map`)
+  return { country: code, level: country.level, character: country.character }
+}
+
+describe('the map of a world', () => {
+  const ASIAN: NewWorld = { map: 'asia', field: FIELD, country: 'TUR', shape: 'cross' }
+
+  async function inAsia(country = 'TUR') {
+    const world = fakeWorld(null)
+    expect(await world.session.create(WORLD_ID, TOKEN, { ...ASIAN, country })).toEqual({
       ok: true,
     })
-    const begun = await world.session.attack(TOKEN, 'BEL')
-    expect(begun).toMatchObject({
-      ok: true,
-      answer: { defender: { country: 'BEL', level: 'easy', character: 'balanced' } },
+    return world
+  }
+
+  it('makes a world on Asia with a country of Asia, and keeps, shows and sums up its map', async () => {
+    const world = await inAsia('JPN')
+    expect(world.data()?.map).toBe('asia')
+    expect(Object.keys(world.data()?.world.owners ?? {})).toHaveLength(48)
+    const seen = await world.session.view(TOKEN)
+    if (!seen.ok) throw new Error(seen.error)
+    expect(worldViewSchema.parse(seen.world).map).toBe('asia')
+    expect(world.summaries.at(-1)?.summary.map).toBe('asia')
+  })
+
+  it('refuses a world on Asia that begins in a country only on the map of Europe', async () => {
+    const world = fakeWorld(null)
+    expect(await refusal(world.session.create(WORLD_ID, TOKEN, { ...ASIAN, country: 'NLD' }))).toBe(
+      'bad-world',
+    )
+    expect(world.data()).toBeNull()
+  })
+
+  it('lets Turkey and Cyprus begin a world on either map', async () => {
+    for (const map of ['europe', 'asia'] as const) {
+      for (const country of ['TUR', 'CYP']) {
+        const world = fakeWorld(null)
+        expect(await world.session.create(WORLD_ID, TOKEN, { ...ASIAN, map, country })).toEqual({
+          ok: true,
+        })
+        expect(world.data()?.map).toBe(map)
+      }
+    }
+  })
+
+  it('attacks the neighbours of Asia, over land and over sea, and no country of Europe', async () => {
+    const fromTurkey = await inAsia('TUR')
+    expect(await attacked(fromTurkey, 'GEO')).toMatchObject({ defender: botOf(ASIA, 'GEO') })
+    expect(await refusal(fromTurkey.session.attack(TOKEN, 'GRC'))).toBe('not-neighbour')
+    expect(await refusal(fromTurkey.session.attack(TOKEN, 'BGR'))).toBe('not-neighbour')
+
+    const fromCyprus = await inAsia('CYP')
+    expect(await attacked(fromCyprus, 'ISR')).toMatchObject({ defender: botOf(ASIA, 'ISR') })
+  })
+
+  it('gives a battle won in Asia the country, played by its bot with its level and character in Asia', async () => {
+    const world = await inAsia('TUR')
+    const attack = await attacked(world, 'IRN')
+    const iran = botOf(ASIA, 'IRN')
+    expect(iran.level).toBe('hard')
+    expect(attack.defender).toEqual(iran)
+    const answer = await handedIn(world, attack, ATTACKER_WINS)
+    expect(answer.world.map).toBe('asia')
+    expect(answer.world.owners.IRN).toEqual({ kind: 'player', id: '1' })
+    expect(world.archived[0]?.game.players[1]).toMatchObject({
+      ai: { level: iran.level, character: iran.character },
+      country: 'IRN',
     })
+  })
+
+  it('is won in Asia with all 48 countries', async () => {
+    const world = await inAsia('TUR')
+    const data = world.data()
+    if (data === null) throw new Error('no world')
+    const owners = Object.fromEntries(
+      ASIA.map(({ code }) => [
+        code,
+        code === 'GEO'
+          ? { kind: 'bot' as const, country: code }
+          : { kind: 'player' as const, id: '1' },
+      ]),
+    )
+    world.setData({ ...data, world: { ...data.world, owners } })
+    const won = await handedIn(world, await attacked(world, 'GEO'), ATTACKER_WINS)
+    expect(Object.values(won.world.owners)).toHaveLength(48)
+    expect(won.world.winner).toBe('1')
+    expect(won.world.endedAt).not.toBeNull()
+  })
+
+  it('is Europe when it is made without a map', async () => {
+    const world = fakeWorld(null)
+    const withoutMap: NewWorld = { field: FIELD, country: 'NLD', shape: 'cross' }
+    expect(await world.session.create(WORLD_ID, TOKEN, withoutMap)).toEqual({ ok: true })
+    expect(world.data()?.map).toBe('europe')
+    expect(await attacked(world, 'BEL')).toMatchObject({ defender: botOf(EUROPE, 'BEL') })
+  })
+
+  it('is Europe when it was stored before worlds named their map', async () => {
+    const world = fakeWorld(null)
+    const made = createWorld(EUROPE, {
+      field: FIELD,
+      players: [{ id: '1', shape: 'cross', name: '', country: 'NLD' }],
+      now: 1,
+    })
+    if (!made.ok) throw new Error(made.error)
+    // As a world was kept before #179: no map.
+    world.setData({
+      id: WORLD_ID,
+      world: made.world,
+      tokens: { '1': `hash-of-${TOKEN}` },
+      attacks: [],
+    })
+
+    const seen = await world.session.view(TOKEN)
+    if (!seen.ok) throw new Error(seen.error)
+    expect(seen.world.map).toBe('europe')
+    expect(await attacked(world, 'BEL')).toMatchObject({ defender: botOf(EUROPE, 'BEL') })
+    expect(await refusal(world.session.attack(TOKEN, 'TUR'))).toBe('not-neighbour')
+    const answer = await handedIn(world, await attacked(world, 'DEU'), ATTACKER_WINS)
+    expect(answer.world.map).toBe('europe')
+    expect(world.summaries.at(-1)?.summary.map).toBe('europe')
+    // Nothing is migrated: the world keeps naming no map.
+    expect(world.data()).not.toHaveProperty('map')
   })
 })
 
@@ -456,6 +577,7 @@ describe('the summary for the archive', () => {
     expect(first?.owners).toEqual([{ token: `hash-of-${TOKEN}`, player: '1' }])
     expect(first?.summary).toEqual({
       id: WORLD_ID,
+      map: 'europe',
       field: FIELD,
       players: [{ id: '1', shape: 'cross', name: '', country: 'AAA', lives: 3, countries: 1 }],
       owners: {

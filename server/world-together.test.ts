@@ -213,6 +213,49 @@ describe('making a world together', () => {
     expect(JSON.stringify(data)).not.toContain(`"${ANNA}"`)
   })
 
+  it('plays on the map it is given, Asia, and on Europe without one', async () => {
+    const asia: SharedWorld = {
+      map: 'asia',
+      field: FIELD,
+      players: [
+        { token: ANNA, name: 'Anna', shape: 'cross', country: 'TUR' },
+        { token: BAS, name: 'Bas', shape: 'heart', country: 'JPN' },
+      ],
+    }
+    // On the maps the worlds name, as the Durable Object plays them.
+    const host = new FakeWorldHost()
+    const session = new WorldSession(host)
+    expect(await session.createTogether(WORLD_ID, asia)).toEqual({ ok: true })
+    expect(host.data?.map).toBe('asia')
+    expect(Object.keys(host.data?.world.owners ?? {})).toHaveLength(48)
+    expect(host.summaries.at(-1)?.summary.map).toBe('asia')
+    const world = { host, session }
+    await join(world, 'anna', ANNA)
+    expect(host.lastState('anna').world.map).toBe('asia')
+    const begun = await session.attack(ANNA, 'GEO')
+    if (!begun.ok) throw new Error(begun.error)
+    expect(attackSchema.parse(begun.answer).defender.country).toBe('GEO')
+    expect(await session.attack(ANNA, 'GRC')).toEqual({ ok: false, error: 'not-neighbour' })
+
+    const inEurope = new WorldSession(new FakeWorldHost())
+    expect(
+      await inEurope.createTogether(WORLD_ID, {
+        ...asia,
+        map: 'europe',
+      }),
+    ).toEqual({ ok: false, error: 'bad-world' })
+    const europe = new FakeWorldHost()
+    const players = [
+      { token: ANNA, name: 'Anna', shape: 'cross' as const, country: 'NLD' },
+      { token: BAS, name: 'Bas', shape: 'heart' as const, country: 'TUR' },
+    ]
+    expect(
+      await new WorldSession(europe).createTogether(WORLD_ID, { field: FIELD, players }),
+    ).toEqual({ ok: true })
+    expect(europe.data?.map).toBe('europe')
+    expect(Object.keys(europe.data?.world.owners ?? {})).toHaveLength(47)
+  })
+
   it('is bad-world with one player or nine, two with one shape, country or token, or a small field', async () => {
     const player = (index: number, changes: Partial<SharedWorld['players'][number]> = {}) => ({
       token: `token-of-player-${String(index).padStart(4, '0')}`,
