@@ -21,7 +21,8 @@ import { Battle } from './Battle.tsx'
 import { worldOf } from './model.ts'
 import { WorldEnd } from './WorldEnd.tsx'
 import { WorldScreen } from './WorldScreen.tsx'
-import type { MapGeometry } from './geometry.ts'
+import { loadWorldMap } from './loadMap.ts'
+import type { LoadMap } from './loadMap.ts'
 import './Battle.css'
 
 type Loaded =
@@ -42,10 +43,10 @@ type Stage =
 interface WorldPageProps {
   id: string
   api?: WorldApi
-  /** Where the bots think and how long they wait, and the map to draw: others in a test or a story. */
+  /** Where the bots think and how long they wait, and the maps to draw: others in a test or a story. */
   think?: Bots['think']
   pause?: Bots['pause']
-  load?: () => Promise<MapGeometry>
+  load?: LoadMap
   /** The socket of a world played together, and the room of a battle in it. */
   createSocket?: CreateWorldSocket
   roomDeps?: RoomDeps
@@ -82,7 +83,7 @@ export function WorldPage({
   api = worldApi,
   think = thinkOffThread,
   pause = botPause,
-  load,
+  load = loadWorldMap,
   createSocket,
   roomDeps,
 }: WorldPageProps) {
@@ -123,6 +124,12 @@ export function WorldPage({
       ? told.world
       : (handed ?? fetched)
   const me = view?.you
+  // The map the world is played on (issue #181): unknown until the world is there.
+  const mapId = view?.map ?? null
+  const loadMap = useCallback(
+    () => (mapId === null ? new Promise<never>(() => undefined) : load(mapId)),
+    [load, mapId],
+  )
   const nameOf = useCallback(
     (player: string) => {
       const found = view?.players.find((each) => each.id === player)
@@ -244,6 +251,7 @@ export function WorldPage({
         }}
         onAgain={attack}
         onStale={reload}
+        load={load}
       />
     )
   }
@@ -296,6 +304,7 @@ export function WorldPage({
           onLook={() => {
             setLooking(true)
           }}
+          load={load}
         />
       </section>
     )
@@ -320,7 +329,8 @@ export function WorldPage({
       onRetry={reload}
       onAttack={attack}
       onClose={leave}
-      {...(load ? { load } : {})}
+      mapId={mapId}
+      load={loadMap}
     />
   )
 }

@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactNode } from 'react'
 import type { Attack } from '../../shared/world-protocol.ts'
+import { ASIA } from '../../shared/world/asia.ts'
 import { EUROPE } from '../../shared/world/europe.ts'
 import { ComputerGame } from '../play/ComputerGame.tsx'
 import { getToken, setLastWorld } from '../online/identity.ts'
 import { Screen } from '../styleguide/Screen.tsx'
 import { Battle, BattleEnd } from './Battle.tsx'
 import { afterBattle, fakeWorld, viewOf, WORLD_ID, worldWith } from './testApi.ts'
+import { loadWorldMap } from './loadMap.ts'
 import { WorldEnd } from './WorldEnd.tsx'
 import './Battle.css'
 
@@ -31,6 +33,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const nearlyAll = EUROPE.map(({ code }) => code).filter((code) => code !== 'MLT')
+const nearlyAsia = ASIA.map(({ code }) => code).filter((code) => code !== 'BHR')
 
 /** The part of a game under the board, as a finished battle shows it. */
 function Under({ children }: { children: ReactNode }) {
@@ -41,6 +44,20 @@ function Under({ children }: { children: ReactNode }) {
 export const NewWorld: Story = {
   name: 'Wereld kiezen',
   render: () => <ComputerGame mode="world" world={{ api: fakeWorld().api }} />,
+}
+
+/** A world in Asia going: "Je wereld" says its map. */
+export const AsiaGoing: Story = {
+  name: 'Wereld kiezen, met Je wereld in Azië',
+  render: () => {
+    setLastWorld(WORLD_ID)
+    const fake = fakeWorld({
+      world: worldWith(['JPN', 'KOR', 'TWN'], { lives: 2, mapId: 'asia' }),
+      token: getToken(),
+      mapId: 'asia',
+    })
+    return <ComputerGame mode="world" world={{ api: fake.api }} />
+  },
 }
 
 /** The same with a world going: "Je wereld" and "Verder spelen" above the new one. */
@@ -156,7 +173,7 @@ export const SaveFailed: Story = {
   ),
 }
 
-/** The world is won: all 47 countries are yours. */
+/** Europe is won: all 47 countries are yours, with a small map in your colour. */
 export const WorldWon: Story = {
   name: 'Wereld gewonnen',
   render: () => (
@@ -165,6 +182,22 @@ export const WorldWon: Story = {
         view={afterBattle('attacker', 'MLT', nearlyAll, { days: 19 })}
         onLook={noop}
         onReplay={noop}
+        load={loadWorldMap}
+      />
+    </div>
+  ),
+}
+
+/** Asia is won: all 48 countries are yours, with a small map in your colour. */
+export const AsiaWon: Story = {
+  name: 'Azië gewonnen',
+  render: () => (
+    <div className="world-end-page">
+      <WorldEnd
+        view={afterBattle('attacker', 'BHR', nearlyAsia, { days: 23, mapId: 'asia' })}
+        onLook={noop}
+        onReplay={noop}
+        load={loadWorldMap}
       />
     </div>
   ),

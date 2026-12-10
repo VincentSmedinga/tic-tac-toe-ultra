@@ -1,7 +1,9 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ASIA } from '../../shared/world/asia.ts'
 import { EUROPE } from '../../shared/world/europe.ts'
+import type { MapId } from '../../shared/world/maps.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import { getLastWorld, getToken } from '../online/identity.ts'
@@ -17,7 +19,7 @@ vi.mock('../online/route.ts', async (original) => ({
   canGoBack: vi.fn(() => false),
 }))
 
-const load = () => Promise.resolve(realGeometry())
+const load = vi.fn((id: MapId) => Promise.resolve(realGeometry(id)))
 const atOnce = () => 0
 
 type Cells = readonly (readonly [number, number])[]
@@ -386,7 +388,7 @@ describe('the end of a world', () => {
     await screen.findByRole('heading', { name: 'Aanval op Malta' })
     await playOut(user, WIN)
     const heading = await screen.findByRole('heading', {
-      name: /^De wereld is van jou! Alle 47 landen, in 2 dagen\.$/,
+      name: /^Europa is van jou! Alle 47 landen, in 2 dagen\.$/,
     })
     expect(heading).toHaveFocus()
     expect(button('Nieuwe wereld')).toBeVisible()
@@ -414,11 +416,11 @@ describe('the end of a world', () => {
     await attack(first.user, 'MLT', 'Malta')
     await screen.findByRole('heading', { name: 'Aanval op Malta' })
     await playOut(first.user, WIN)
-    await screen.findByRole('heading', { name: /^De wereld is van jou!/ })
+    await screen.findByRole('heading', { name: /^Europa is van jou!/ })
     first.unmount()
 
     render(<WorldPage id={WORLD_ID} api={fake.api} load={load} />)
-    expect(await screen.findByRole('heading', { name: /^De wereld is van jou!/ })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: /^Europa is van jou!/ })).toBeVisible()
     await userEvent.setup().click(button('Bekijk de kaart'))
     await waitFor(() => {
       expect(document.querySelector('svg.world-map')).not.toBeNull()
@@ -433,7 +435,7 @@ describe('the end of a world', () => {
     await attack(first.user, 'MLT', 'Malta')
     await screen.findByRole('heading', { name: 'Aanval op Malta' })
     await playOut(first.user, WIN)
-    await screen.findByRole('heading', { name: /^De wereld is van jou!/ })
+    await screen.findByRole('heading', { name: /^Europa is van jou!/ })
     first.unmount()
 
     window.localStorage.setItem('tic-tac-toe-ultra.token', 'a-token-of-another-browser')
@@ -449,7 +451,7 @@ describe('the end of a world', () => {
     await attack(first.user, 'MLT', 'Malta')
     await screen.findByRole('heading', { name: 'Aanval op Malta' })
     await playOut(first.user, WIN)
-    await screen.findByRole('heading', { name: /^De wereld is van jou!/ })
+    await screen.findByRole('heading', { name: /^Europa is van jou!/ })
     await first.user.click(button('Nieuwe wereld'))
     expect(window.location.pathname).toBe('/bot')
     expect(window.localStorage.getItem('tic-tac-toe-ultra.bot-mode')).toBe('world')
@@ -458,6 +460,77 @@ describe('the end of a world', () => {
     render(<WorldPage id={WORLD_ID} api={fake.api} load={load} />)
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Naar Spellen' }))
     expect(window.location.pathname).toBe('/spellen')
+  })
+})
+
+describe('a world in Asia', () => {
+  /** Every country of Asia but Bahrain is yours, and the battle for Bahrain is the last one. */
+  const nearlyAsia = ASIA.map(({ code }) => code).filter((code) => code !== 'BHR')
+  const inAsia = (own: readonly string[], extra: Parameters<typeof worldWith>[1] = {}) =>
+    fakeWorld({
+      world: worldWith(own, { ...extra, mapId: 'asia' }),
+      token: getToken(),
+      mapId: 'asia',
+    })
+
+  it('opens on the map of Asia, with its name and its 48 countries', async () => {
+    load.mockClear()
+    await opened(inAsia(['JPN']))
+    const world = screen.getByRole('dialog', { name: 'Azië' })
+    expect(within(world).getByText('1 van 48 landen')).toBeVisible()
+    expect(
+      within(world).getByRole('img', { name: /^De kaart van Azië\. Jij hebt Japan\./ }),
+    ).toBeVisible()
+    expect(load.mock.calls.map(([id]) => id)).not.toContain('europe')
+  })
+
+  it('plays a battle against an Asian neighbour, which gives you the country', async () => {
+    const fake = inAsia(['JPN'])
+    const { user } = await opened(fake, bot(BOT_LOSING))
+    await attack(user, 'TWN', 'Taiwan')
+    await screen.findByRole('heading', { name: 'Aanval op Taiwan' })
+    await playOut(user, WIN)
+    expect(await screen.findByRole('heading', { name: 'Taiwan is van jou!' })).toBeVisible()
+    expect(fake.world().owners.TWN).toEqual({ kind: 'player', id: '1' })
+    await user.click(button('Terug naar de kaart'))
+    expect(await screen.findByText('2 van 48 landen')).toBeVisible()
+  })
+
+  it('is won with all 48 countries, and says that Asia is yours over a map in your colour', async () => {
+    const fake = inAsia(nearlyAsia)
+    const { user } = await opened(fake, bot(BOT_LOSING))
+    await attack(user, 'BHR', 'Bahrein')
+    await screen.findByRole('heading', { name: 'Aanval op Bahrein' })
+    await playOut(user, WIN)
+    const heading = await screen.findByRole('heading', {
+      name: /^Azië is van jou! Alle 48 landen, in 2 dagen\.$/,
+    })
+    expect(heading).toHaveFocus()
+    expect(fake.world().winner).toBe('1')
+    const map = await vi.waitFor(() => {
+      const found = document.querySelector('.world-end-map svg.world-mini')
+      if (!found) throw new Error('no map yet')
+      return found
+    })
+    expect(map).toHaveAttribute('aria-hidden', 'true')
+    expect(map.querySelectorAll('path.world-land[data-holder="me"]')).toHaveLength(48)
+  })
+
+  it.each([
+    { id: 'en', heading: /^Asia is yours! All 48 countries, in 2 days\.$/, name: 'Asia' },
+    { id: 'fy', heading: /^Aazje is fan dy! Alle 48 lannen, yn 2 dagen\.$/, name: 'Aazje' },
+  ] as const)('is won in $id without Dutch on it', async ({ id, heading, name }) => {
+    setLanguage(id)
+    const fake = inAsia(nearlyAsia)
+    const { user } = await opened(fake, bot(BOT_LOSING))
+    expect(screen.getByRole('dialog', { name })).toBeVisible()
+    expect(dutchLeaks(id)).toEqual([])
+    await user.click(land('BHR'))
+    await user.click(screen.getByRole('button', { name: /^(Attack|Fal) / }))
+    await screen.findByRole('heading', { name: /^(Attack on|Oanfal op) / })
+    await playOut(user, WIN)
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible()
+    expect(dutchLeaks(id)).toEqual([])
   })
 })
 
@@ -550,7 +623,7 @@ describe.each([
       await screen.findByRole('heading', { name: /^(Attack on|Oanfal op) / })
       await playOut(user, WIN)
       expect(
-        await screen.findByRole('heading', { name: /^(The world is yours|De wrâld is fan dy)/ }),
+        await screen.findByRole('heading', { name: /^(Europe is yours|Europa is fan dy)/ }),
       ).toBeVisible()
       expect(dutchLeaks(id)).toEqual([])
     })

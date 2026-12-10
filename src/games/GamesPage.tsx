@@ -11,7 +11,7 @@ import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import { OwnStats } from '../stats/OwnStats.tsx'
 import type { OwnStatsApi } from '../stats/api.ts'
-import type { MapGeometry } from '../world/geometry.ts'
+import type { LoadMap } from '../world/loadMap.ts'
 import { gamesApi } from './api.ts'
 import type { GamesApi } from './api.ts'
 import { Worlds } from './Worlds.tsx'
@@ -23,7 +23,7 @@ interface GamesPageProps {
   /** Where "your statistics" come from, when it isn't the server. */
   ownStats?: OwnStatsApi
   /** Where the map of the worlds' cards comes from, when it isn't the app's own file. */
-  loadMap?: () => Promise<MapGeometry>
+  loadMap?: LoadMap
 }
 
 /**

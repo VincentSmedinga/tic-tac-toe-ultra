@@ -5,11 +5,12 @@ import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import type { GameSummary, GamesPage as Page } from '../../shared/protocol.ts'
 import type { ListedWorld } from '../../shared/world-protocol.ts'
+import type { MapId } from '../../shared/world/maps.ts'
 import { getToken } from '../online/identity.ts'
 import type { GamesApi } from './api.ts'
 import { GamesPage } from './GamesPage.tsx'
 import { realGeometry } from '../world/testMap.ts'
-import { SHARED_GOING, SOLO_GOING, SOLO_OVER, SOLO_WON } from './worlds-fixture.ts'
+import { ASIA_GOING, SHARED_GOING, SOLO_GOING, SOLO_OVER, SOLO_WON } from './worlds-fixture.ts'
 
 const idOf = (n: number) => n.toString().padStart(16, 'g')
 
@@ -225,7 +226,7 @@ describe('GamesPage', () => {
 })
 
 /** The map at once, as the app has it after its file has come. */
-const loadMap = () => Promise.resolve(realGeometry())
+const loadMap = (id: MapId) => Promise.resolve(realGeometry(id))
 
 describe('the worlds on Spellen', () => {
   it('shows no part "Werelden" for a browser without a world, and never fetches the map', async () => {
@@ -245,7 +246,7 @@ describe('the worlds on Spellen', () => {
     expect(card).toHaveAttribute('href', `/wereld/${SOLO_GOING.id}`)
     // The card is one link, and its words are its name; the small map says nothing more.
     expect(card).toHaveAccessibleName(
-      'Vanuit Nederland 12 van 47 landen · 7 × 7, vijf op een rij 2 van 3 levens over Verder spelen',
+      'Europa Jij vanuit Nederland 12 van 47 landen · 7 × 7 2 van 3 levens over Verder spelen',
     )
     expect(within(card).queryByRole('button')).not.toBeInTheDocument()
     const games = screen.getByRole('heading', { name: 'Gespeelde spellen' })
@@ -273,13 +274,13 @@ describe('the worlds on Spellen', () => {
     const { container, unmount } = render(
       <GamesPage api={fakeApi([{ games: [] }], [SOLO_GOING])} loadMap={never} />,
     )
-    expect(await screen.findByRole('link', { name: /Vanuit Nederland/ })).toBeVisible()
+    expect(await screen.findByRole('link', { name: /Jij vanuit Nederland/ })).toBeVisible()
     expect(container.querySelector('svg.world-mini')).toBeNull()
     unmount()
 
     const failing = vi.fn(() => Promise.reject(new Error('offline')))
     render(<GamesPage api={fakeApi([{ games: [] }], [SOLO_GOING])} loadMap={failing} />)
-    expect(await screen.findByRole('link', { name: /Vanuit Nederland/ })).toBeVisible()
+    expect(await screen.findByRole('link', { name: /Jij vanuit Nederland/ })).toBeVisible()
     expect(failing).toHaveBeenCalledOnce()
   })
 
@@ -287,21 +288,21 @@ describe('the worlds on Spellen', () => {
     render(<GamesPage api={fakeApi([{ games: [] }], [SHARED_GOING])} loadMap={loadMap} />)
     const card = await screen.findByRole('link', { name: /Met Sanne en Ties/ })
     expect(card).toHaveTextContent('Jij vanuit Nederland')
-    expect(card).toHaveTextContent('3 van 47 landen · 7 × 7, vijf op een rij')
+    expect(card).toHaveTextContent('3 van 47 landen · 7 × 7')
     expect(within(card).getByRole('img', { name: '3 van 3 levens over' })).toBeVisible()
     expect(card).toHaveTextContent('Verder spelen')
   })
 
   it('says of a world that ended that it was won, or is over, with "Bekijk"', async () => {
     render(<GamesPage api={fakeApi([{ games: [] }], [SOLO_WON, SOLO_OVER])} loadMap={loadMap} />)
-    const won = await screen.findByRole('link', { name: /Vanuit Malta/ })
+    const won = await screen.findByRole('link', { name: /Jij vanuit Malta/ })
     expect(won).toHaveTextContent('Gewonnen!')
     expect(won).toHaveTextContent('47 van 47 landen · 3 november')
     expect(won).toHaveTextContent('Bekijk')
     expect(won).not.toHaveTextContent('Verder spelen')
     expect(within(won).queryByRole('img')).not.toBeInTheDocument()
 
-    const over = screen.getByRole('link', { name: /Vanuit Nederland/ })
+    const over = screen.getByRole('link', { name: /Jij vanuit Nederland/ })
     expect(over).toHaveTextContent('Voorbij')
     expect(over).toHaveTextContent('0 van 47 landen · 3 november')
     expect(over).toHaveTextContent('Bekijk')
@@ -321,6 +322,33 @@ describe('the worlds on Spellen', () => {
     const card = await screen.findByRole('link', { name: /Met Sanne en Ties/ })
     expect(card).toHaveTextContent('Voorbij')
     expect(card).not.toHaveTextContent('Gewonnen!')
+  })
+
+  it('names the map of every world, and draws each on its own map', async () => {
+    const map = vi.fn(loadMap)
+    const { container } = render(
+      <GamesPage api={fakeApi([{ games: [] }], [ASIA_GOING, SOLO_GOING])} loadMap={map} />,
+    )
+    const asia = await screen.findByRole('link', { name: /^Azië Jij vanuit Japan/ })
+    expect(asia).toHaveTextContent('3 van 48 landen · 7 × 7')
+    expect(screen.getByRole('link', { name: /^Europa Jij vanuit Nederland/ })).toBeVisible()
+    await vi.waitFor(() => {
+      expect(container.querySelectorAll('svg.world-mini')).toHaveLength(2)
+    })
+    // Each small map is its own map's, in the players' colours: Japan, Korea and Taiwan are yours.
+    expect(asia.querySelectorAll('path.world-land[data-holder="me"]')).toHaveLength(3)
+    expect(asia.querySelectorAll('path.world-land[data-holder="bot"]')).toHaveLength(45)
+    expect(map.mock.calls.map(([id]) => id).sort()).toEqual(['asia', 'europe'])
+  })
+
+  it('fetches only the maps the worlds are on', async () => {
+    const map = vi.fn(loadMap)
+    render(<GamesPage api={fakeApi([{ games: [] }], [SOLO_GOING, SOLO_WON])} loadMap={map} />)
+    await screen.findByRole('region', { name: 'Werelden' })
+    await vi.waitFor(() => {
+      expect(map).toHaveBeenCalledOnce()
+    })
+    expect(map).toHaveBeenCalledWith('europe')
   })
 
   it('puts the worlds that are going first, then the ones that ended, each as the server ordered them', async () => {
@@ -348,18 +376,20 @@ describe.each([
   {
     language: 'en',
     title: 'Worlds',
-    solo: 'From Netherlands 12 of 47 countries · 7 × 7, five in a row 2 of 3 lives left Keep playing',
-    shared: /^With Sanne and Ties You from Netherlands 3 of 47 countries/,
-    won: /^From Malta Won! 47 of 47 countries · 3 November Look$/,
-    over: /^From Netherlands Over 0 of 47 countries · 3 November Look$/,
+    solo: 'Europe You from Netherlands 12 of 47 countries · 7 × 7 2 of 3 lives left Keep playing',
+    shared: /^Europe With Sanne and Ties You from Netherlands 3 of 47 countries/,
+    won: /^Europe Won! You from Malta 47 of 47 countries · 3 November Look$/,
+    over: /^Europe Over You from Netherlands 0 of 47 countries · 3 November Look$/,
+    asia: 'Asia You from Japan 3 of 48 countries · 7 × 7 3 of 3 lives left Keep playing',
   },
   {
     language: 'fy',
     title: 'Wrâlden',
-    solo: 'Begûn yn Nederlân 12 fan 47 lannen · 7 × 7, fiif op in rige 2 fan 3 libbens oer Fierder spylje',
-    shared: /^Mei Sanne en Ties Do begûn yn Nederlân 3 fan 47 lannen/,
-    won: /^Begûn yn Malta Wûn! 47 fan 47 lannen · 3 novimber Besjoch$/i,
-    over: /^Begûn yn Nederlân Foarby 0 fan 47 lannen · 3 novimber Besjoch$/i,
+    solo: 'Europa Do begûn yn Nederlân 12 fan 47 lannen · 7 × 7 2 fan 3 libbens oer Fierder spylje',
+    shared: /^Europa Mei Sanne en Ties Do begûn yn Nederlân 3 fan 47 lannen/,
+    won: /^Europa Wûn! Do begûn yn Malta 47 fan 47 lannen · 3 novimber Besjoch$/i,
+    over: /^Europa Foarby Do begûn yn Nederlân 0 fan 47 lannen · 3 novimber Besjoch$/i,
+    asia: 'Aazje Do begûn yn Japan 3 fan 48 lannen · 7 × 7 3 fan 3 libbens oer Fierder spylje',
   },
 ] as const)('the worlds on Spellen in $language', (text) => {
   const { language } = text
@@ -385,6 +415,14 @@ describe.each([
     render(<GamesPage api={fakeApi([{ games: [] }], [SHARED_GOING])} loadMap={loadMap} />)
     const part = await screen.findByRole('region', { name: text.title })
     expect(within(part).getByRole('link')).toHaveAccessibleName(text.shared)
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('shows a world in Asia under the name of its map', async () => {
+    setLanguage(language)
+    render(<GamesPage api={fakeApi([{ games: [] }], [ASIA_GOING])} loadMap={loadMap} />)
+    const part = await screen.findByRole('region', { name: text.title })
+    expect(within(part).getByRole('link')).toHaveAccessibleName(text.asia)
     expect(dutchLeaks(language)).toEqual([])
   })
 

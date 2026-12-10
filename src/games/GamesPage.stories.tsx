@@ -6,7 +6,7 @@ import type { OwnStatsApi } from '../stats/api.ts'
 import { Screen } from '../styleguide/Screen.tsx'
 import type { GamesApi } from './api.ts'
 import { GamesPage } from './GamesPage.tsx'
-import { SHARED_GOING, SOLO_GOING, SOLO_OVER, SOLO_WON } from './worlds-fixture.ts'
+import { ASIA_GOING, SHARED_GOING, SOLO_GOING, SOLO_OVER, SOLO_WON } from './worlds-fixture.ts'
 
 const GAMES: GameSummary[] = [
   {
@@ -77,6 +77,19 @@ export const Worlds: Story = {
 export const TwoWorlds: Story = {
   name: 'Twee werelden op een telefoon',
   args: { api: api([SHARED_GOING, SOLO_GOING]) },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+}
+
+/** A world on each map: the name of its map is the title, with that map small. */
+export const TwoMaps: Story = {
+  name: 'Werelden op twee kaarten',
+  args: { api: api([ASIA_GOING, SHARED_GOING, SOLO_WON]) },
+}
+
+/** The same on a phone. */
+export const TwoMapsPhone: Story = {
+  name: 'Werelden op twee kaarten, op een telefoon',
+  args: { api: api([ASIA_GOING, SOLO_WON]) },
   globals: { viewport: { value: 'phone', isRotated: false } },
 }
 

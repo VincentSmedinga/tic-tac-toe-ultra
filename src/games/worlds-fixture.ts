@@ -1,16 +1,23 @@
 import type { ListedWorld } from '../../shared/world-protocol.ts'
+import type { MapId } from '../../shared/world/maps.ts'
 import { createWorld } from '../../shared/world/rules.ts'
 import type { CountryCode, World } from '../../shared/world/rules.ts'
 import { summaryOf } from '../../server/world-session.ts'
 import { ME, sampleWorld } from '../world/sample.ts'
-import { WORLD_MAP } from '../world/worldMap.ts'
+import { EUROPE } from '../../shared/world/europe.ts'
 
 /**
  * Worlds as `GET /api/worlds` lists them, for the tests and stories of Spellen: the summary is the
  * server's own (`summaryOf`), of a world made with the rules.
  */
-function listed(id: string, world: World, changedAt: number, you: string = ME): ListedWorld {
-  return { ...summaryOf({ id, world, tokens: {}, attacks: [] }), you, changedAt }
+function listed(
+  id: string,
+  world: World,
+  changedAt: number,
+  you: string = ME,
+  map: MapId = 'europe',
+): ListedWorld {
+  return { ...summaryOf({ id, map, world, tokens: {}, attacks: [] }), you, changedAt }
 }
 
 const DAY = 24 * 60 * 60 * 1000
@@ -23,8 +30,17 @@ export const SOLO_GOING = listed(
   START + 20 * DAY,
 )
 
+/** Alone from Japan in Asia: three countries after two battles won. */
+export const ASIA_GOING = listed(
+  'asia-going-world',
+  sampleWorld(['KOR', 'TWN'], 0, 'JPN', 'asia'),
+  START + 22 * DAY,
+  ME,
+  'asia',
+)
+
 function shared(): World {
-  const made = createWorld(WORLD_MAP, {
+  const made = createWorld(EUROPE, {
     players: [
       { id: '1', shape: 'heart', name: 'Sanne', country: 'FRA' },
       { id: '2', shape: 'cross', name: 'Vincent', country: 'NLD' },
@@ -51,7 +67,7 @@ function ended(begin: CountryCode, holder: World['owners'][CountryCode], lives: 
   const world = sampleWorld([], 3 - lives, begin)
   return {
     ...world,
-    owners: Object.fromEntries(WORLD_MAP.map(({ code }) => [code, holder])),
+    owners: Object.fromEntries(EUROPE.map(({ code }) => [code, holder])),
     startedAt: START,
     endedAt: START + 19 * DAY,
     winner: holder.kind === 'player' ? holder.id : null,

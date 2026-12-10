@@ -6,6 +6,9 @@ import type { MapGeometry, WorldTopology } from './geometry.ts'
 /** The hashed address of each map's drawing, which the service worker keeps with the app's files. */
 const URLS: Readonly<Record<MapId, string>> = { europe: europeUrl, asia: asiaUrl }
 
+/** Gives the drawing of a map: `loadWorldMap`, or another in a test or a story. */
+export type LoadMap = (id: MapId) => Promise<MapGeometry>
+
 const loading = new Map<MapId, Promise<MapGeometry>>()
 
 /**

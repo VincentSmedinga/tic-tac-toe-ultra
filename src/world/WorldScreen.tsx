@@ -40,8 +40,11 @@ interface Common {
   onRetry?: () => void
   /** The world can't be loaded. */
   failed?: boolean
-  /** Which map the world is played on: its countries, its drawing, its zoom and its name. Europe when not given. */
-  mapId?: MapId
+  /**
+   * Which map the world is played on: its countries, its drawing, its zoom and its name. Europe when
+   * not given; null while the world isn't there yet, so nothing is loaded and the bar says "Wereld".
+   */
+  mapId?: MapId | null
   /** The rules' map of the countries; the map's own unless a test has a smaller one. */
   map?: WorldMap
   /** Gives the drawn map; the map's own is fetched when the screen opens. */
@@ -98,13 +101,18 @@ const STAY_SHAPE: ShapeId = 'cross'
  * somebody attacks, chooses or closes; it asks the server nothing. docs/architecture/world.md.
  */
 export function WorldScreen(props: WorldScreenProps) {
-  const { mode, onClose, onRetry, failed = false, mapId = 'europe' } = props
+  const { mode, onClose, onRetry, failed = false } = props
+  const known = props.mapId !== null
+  const mapId = props.mapId ?? 'europe'
   const map = props.map ?? WORLD_MAPS[mapId]
   const maxZoom = MAX_ZOOMS[mapId]
   const t = useText()
   const format = useFormat()
   const motion = useMotion()
-  const loadOwn = useCallback(() => loadWorldMap(mapId), [mapId])
+  const loadOwn = useCallback(
+    () => (known ? loadWorldMap(mapId) : new Promise<never>(() => undefined)),
+    [known, mapId],
+  )
   const { loaded, retry } = useGeometry(props.load ?? loadOwn)
   const geometry = loaded.status === 'ready' ? loaded.geometry : null
 
@@ -340,7 +348,7 @@ export function WorldScreen(props: WorldScreenProps) {
   )
 
   // The map's name ("Azië") in the bar, and which map it is ("De kaart van Azië.") in its label.
-  const mapTitle = t(`world.map.name.${mapId}`)
+  const mapTitle = known ? t(`world.map.name.${mapId}`) : t('world.title')
   const mapName = useMemo(() => {
     const which = t(`world.map.which.${mapId}`)
     if (mode === 'choose') return t('world.map.labelChoose', { map: which })

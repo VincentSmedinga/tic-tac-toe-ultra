@@ -10,8 +10,8 @@ import './WorldMini.css'
 interface WorldMiniProps {
   geometry: MapGeometry
   states: ReadonlyMap<CountryCode, CountryState>
-  /** Your shape: your countries have its colour, as on the world screen. */
-  shape: ShapeId
+  /** Your shape: your countries have its colour, as on the world screen. None for a map nobody plays. */
+  shape?: ShapeId
 }
 
 /**
@@ -29,7 +29,7 @@ export function WorldMini({ geometry, states, shape }: WorldMiniProps) {
       viewBox={`${frame.x} ${frame.y} ${frame.w} ${frame.h}`}
       aria-hidden="true"
       focusable="false"
-      style={{ ['--own' as string]: `var(--shape-${shape})` }}
+      {...(shape ? { style: { ['--own' as string]: `var(--shape-${shape})` } } : {})}
     >
       {outsideSea && <path className="world-sea" data-outside="" d={outsideSea} />}
       {codes.map((code) => {

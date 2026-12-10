@@ -1,14 +1,19 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { WorldView } from '../../shared/world-protocol.ts'
+import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import { worldDays } from '../../shared/world/rules.ts'
 import type { Owner } from '../../shared/world/rules.ts'
+import type { ShapeId } from '../shapes/shapes.ts'
 import { useText } from '../i18n/store.ts'
 import { navigate } from '../online/route.ts'
 import { countryName } from './countryNames.ts'
 import { useShapeNames } from '../shapes/names.ts'
+import type { MapGeometry } from './geometry.ts'
+import type { LoadMap } from './loadMap.ts'
 import { startNewWorld, worldOf } from './model.ts'
-import { WORLD_MAP } from './worldMap.ts'
+import { viewWorld } from './view.ts'
+import { WorldMini } from './WorldMini.tsx'
 import './Battle.css'
 
 interface WorldEndProps {
@@ -17,15 +22,18 @@ interface WorldEndProps {
   onLook?: () => void
   /** Opens the replay of the last battle. */
   onReplay?: () => void
+  /** Gives the drawing of the world's map, for the small map of a world you won; none without it. */
+  load?: LoadMap
 }
 
 /**
  * The end of a world, which is won (every country is yours) or over (your lives are gone, and
  * whoever took the last one has all your countries). In a world played together it is also the end
  * for one player while the others go on, and it says who won. It says so in a polite status and
- * takes the focus, and offers a new world and the way to Spellen.
+ * takes the focus, and offers a new world and the way to Spellen. A world you won says its map's
+ * name ("Azië is van jou!") over a small map in your colour.
  */
-export function WorldEnd({ view, onLook, onReplay }: WorldEndProps) {
+export function WorldEnd({ view, onLook, onReplay, load }: WorldEndProps) {
   const t = useText()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -51,13 +59,18 @@ export function WorldEnd({ view, onLook, onReplay }: WorldEndProps) {
   )
   const me = view.players.find(({ id }) => id === view.you)
   const days = worldDays(worldOf(view), view.endedAt ?? 0)
-  const all = WORLD_MAP.length
+  const map = WORLD_MAPS[view.map]
+  const all = map.length
+  const name = t(`world.map.name.${view.map}`)
   let text: string
   if (view.you === undefined) {
     // Somebody who looks at a world that isn't theirs: nothing of it is theirs to say.
     text = t('world.error.over')
   } else if (won) {
-    text = days === 0 ? t('world.end.wonToday', { all }) : t('world.end.won', { all, count: days })
+    text =
+      days === 0
+        ? t('world.end.wonToday', { map: name, all })
+        : t('world.end.won', { map: name, all, count: days })
   } else if (view.winner !== null) {
     text = t('world.end.wonBy', { name: nameOf({ kind: 'player', id: view.winner }) })
   } else if (me !== undefined && me.lives > 0) {
@@ -101,7 +114,37 @@ export function WorldEnd({ view, onLook, onReplay }: WorldEndProps) {
           {text}
         </h2>
       </div>
+      {won && load && me && <WonMap view={view} load={load} shape={me.shape} />}
       <div className="game-actions">{actions}</div>
+    </div>
+  )
+}
+
+/** The small map of a world you won: every country in your colour. A picture, so a screen reader skips it. */
+function WonMap({ view, load, shape }: { view: WorldView; load: LoadMap; shape: ShapeId }) {
+  const [geometry, setGeometry] = useState<MapGeometry | null>(null)
+  useEffect(() => {
+    let current = true
+    load(view.map).then(
+      (loaded) => {
+        if (current) setGeometry(loaded)
+      },
+      // Without the map the words say everything.
+      () => undefined,
+    )
+    return () => {
+      current = false
+    }
+  }, [load, view.map])
+  const states = useMemo(
+    () => viewWorld(worldOf(view), WORLD_MAPS[view.map], view.you ?? '').states,
+    [view],
+  )
+  if (!geometry) return null
+  const { w, h } = geometry.frame
+  return (
+    <div className="world-end-map" style={{ aspectRatio: `${String(w)} / ${String(h)}` }}>
+      <WorldMini geometry={geometry} states={states} shape={shape} />
     </div>
   )
 }

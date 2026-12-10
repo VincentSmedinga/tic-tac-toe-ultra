@@ -217,6 +217,7 @@ export const ro: Dictionary = {
   'field.tip': 'Sfat: pe această tablă se joacă cel mai bine cu {row} la rând.',
   'field.takeTip': 'Ia sfatul',
   'field.label': '{width} × {height}, {row}',
+  'field.size': '{width} × {height}',
   'field.outlineLabel': '{name}, {row}',
   'field.inARow.3': 'trei la rând',
   'field.inARow.4': 'patru la rând',
@@ -672,9 +673,11 @@ export const ro: Dictionary = {
   'world.mode.single': 'Un joc',
   'world.mode.world': 'Lume',
   'world.setup.yours.title': 'Lumea ta',
-  'world.setup.yours.from': 'Pornind din {country}',
+  'world.setup.yours.from': '{map} · pornind din {country}',
   'world.setup.yours.continue': 'Continuă să joci',
   'world.setup.new.title': 'Lume nouă',
+  'world.setup.map': 'Hartă',
+  'world.setup.map.count': '{all} de țări',
   'world.setup.country': 'Țara ta',
   'world.setup.country.none': 'Nicio țară aleasă încă',
   'world.setup.country.summary': '{country} · {level}',
@@ -703,11 +706,11 @@ export const ro: Dictionary = {
   'world.result.toMap': 'Înapoi la hartă',
   'world.result.replay': 'Privește înapoi',
   'world.end.won': {
-    one: 'Lumea e a ta! Toate cele {all} de țări, într-o zi.',
-    few: 'Lumea e a ta! Toate cele {all} de țări, în {count} zile.',
-    other: 'Lumea e a ta! Toate cele {all} de țări, în {count} de zile.',
+    one: '{map} e a ta! Toate cele {all} de țări, într-o zi.',
+    few: '{map} e a ta! Toate cele {all} de țări, în {count} zile.',
+    other: '{map} e a ta! Toate cele {all} de țări, în {count} de zile.',
   },
-  'world.end.wonToday': 'Lumea e a ta! Toate cele {all} de țări, într-o singură zi.',
+  'world.end.wonToday': '{map} e a ta! Toate cele {all} de țări, într-o singură zi.',
   'world.end.over':
     'Ți-au rămas fără vieți. {country} a câștigat ultimul joc și primește toate țările tale.',
   'world.end.new': 'Lume nouă',
@@ -781,5 +784,5 @@ export const ro: Dictionary = {
   'world.end.wonBy': '{name} câștigă lumea!',
   'info.world.title': 'Lume',
   'info.world.body':
-    'Alege Lume la Împotriva unui bot și cucerește Europa și Africa de Nord, țară cu țară. Începi într-o țară și ataci o țară care se învecinează cu una de-a ta. Fiecare țară joacă ca un bot: o țară mică e Ușoară, una mare Grea. Dacă câștigi, țara e a ta. Dacă pierzi, pierzi una din cele trei vieți, dar nicio țară. Când toate țările sunt ale tale, ai câștigat lumea; când viețile s-au terminat, s-a sfârșit. Lumea ta este păstrată și o continui mai târziu pe acest dispozitiv cu Continuă să joci. Poți juca o lume și împreună: alege Lume când faci o cameră. Fiecare alege o țară, apoi atacați țările boților și pe ale celorlalți.',
+    'Alege Lume la Împotriva unui bot și cucerește Europa și Africa de Nord sau Asia, țară cu țară. Începi într-o țară și ataci o țară care se învecinează cu una de-a ta. Fiecare țară joacă ca un bot: o țară mică e Ușoară, una mare Grea. Dacă câștigi, țara e a ta. Dacă pierzi, pierzi una din cele trei vieți, dar nicio țară. Când toate țările sunt ale tale, ai câștigat lumea; când viețile s-au terminat, s-a sfârșit. Lumea ta este păstrată și o continui mai târziu pe acest dispozitiv cu Continuă să joci. Poți juca o lume și împreună: alege Lume când faci o cameră. Fiecare alege o țară, apoi atacați țările boților și pe ale celorlalți.',
 }

@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FieldSettings } from '../../shared/room.ts'
 import type { WorldView } from '../../shared/world-protocol.ts'
+import { WORLD_MAPS } from '../../shared/world/maps.ts'
+import type { MapId } from '../../shared/world/maps.ts'
 import { DEFAULT_WORLD_FIELD, isWorldField } from '../../shared/world/rules.ts'
 import type { CountryCode } from '../../shared/world/rules.ts'
 import { useText } from '../i18n/store.ts'
@@ -19,16 +21,17 @@ import type { ShapeId } from '../shapes/shapes.ts'
 import { worldApi } from './api.ts'
 import type { WorldApi } from './api.ts'
 import { countryName } from './countryNames.ts'
-import type { MapGeometry } from './geometry.ts'
 import { Hearts } from './Hearts.tsx'
+import { loadWorldMap } from './loadMap.ts'
+import type { LoadMap } from './loadMap.ts'
+import { MapPicker } from './MapPicker.tsx'
 import { WorldScreen } from './WorldScreen.tsx'
-import { WORLD_MAP } from './worldMap.ts'
 import './WorldSetup.css'
 
 export interface WorldSetupProps {
   api?: WorldApi
-  /** The map to draw, when it isn't the real one fetched from the build (a test or a story). */
-  load?: () => Promise<MapGeometry>
+  /** The maps to draw, when they aren't the real ones fetched from the build (a test or a story). */
+  load?: LoadMap
 }
 
 /** How many countries a player holds in a world. */
@@ -65,12 +68,14 @@ function useWorldGoing(api: WorldApi): WorldView | null {
 
 /**
  * What "Tegen een bot" shows when you choose Wereld (issue #156): the world that is going, if there
- * is one, and a new world to begin: your country, the field and your shape. "Start de wereld" makes
- * the world on the server and goes to its address.
+ * is one, and a new world to begin: the map (issue #181), your country, the field and your shape.
+ * "Start de wereld" makes the world on the server and goes to its address.
  */
-export function WorldSetup({ api = worldApi, load }: WorldSetupProps) {
+export function WorldSetup({ api = worldApi, load = loadWorldMap }: WorldSetupProps) {
   const t = useText()
   const going = useWorldGoing(api)
+  // Europa first, every time: the choice isn't remembered.
+  const [mapId, setMapId] = useState<MapId>('europe')
   const [country, setCountry] = useState<CountryCode | null>(null)
   const [field, setField] = useState<FieldSettings>(DEFAULT_WORLD_FIELD)
   const [shape, setShape] = useState<ShapeId>(() => getShape() ?? 'cross')
@@ -79,14 +84,22 @@ export function WorldSetup({ api = worldApi, load }: WorldSetupProps) {
   const [failed, setFailed] = useState(false)
   const pick = useRef<HTMLButtonElement>(null)
 
+  const map = WORLD_MAPS[mapId]
   const summary = useMemo(() => {
-    const level = WORLD_MAP.find(({ code }) => code === country)?.level
+    const level = map.find(({ code }) => code === country)?.level
     if (country === null || level === undefined) return t('world.setup.country.none')
     return t('world.setup.country.summary', {
       country: countryName(t, country),
       level: t(LEVEL_NAMES[level]),
     })
-  }, [country, t])
+  }, [map, country, t])
+  const loadChosen = useCallback(() => load(mapId), [load, mapId])
+
+  // Another map keeps your country only when it is on that map too: Turkey and Cyprus are on both.
+  const chooseMap = (next: MapId) => {
+    setMapId(next)
+    if (!WORLD_MAPS[next].some(({ code }) => code === country)) setCountry(null)
+  }
 
   const start = async () => {
     if (country === null) {
@@ -95,7 +108,7 @@ export function WorldSetup({ api = worldApi, load }: WorldSetupProps) {
     }
     setStarting(true)
     setFailed(false)
-    const made = await api.createWorld(getToken(), { field, country, shape })
+    const made = await api.createWorld(getToken(), { map: mapId, field, country, shape })
     if (!made.ok) {
       setStarting(false)
       setFailed(true)
@@ -112,9 +125,16 @@ export function WorldSetup({ api = worldApi, load }: WorldSetupProps) {
       {going && you && (
         <section className="choice choice-primary world-going" aria-labelledby="world-going-title">
           <h2 id="world-going-title">{t('world.setup.yours.title')}</h2>
-          <p>{t('world.setup.yours.from', { country: countryName(t, you.country) })}</p>
+          <p>
+            {t('world.setup.yours.from', {
+              map: t(`world.map.name.${going.map}`),
+              country: countryName(t, you.country),
+            })}
+          </p>
           <p className="world-going-count">
-            <span>{t('world.count', { have: countriesOf(going), all: WORLD_MAP.length })}</span>
+            <span>
+              {t('world.count', { have: countriesOf(going), all: WORLD_MAPS[going.map].length })}
+            </span>
             <Hearts left={you.lives} />
           </p>
           <button
@@ -131,6 +151,7 @@ export function WorldSetup({ api = worldApi, load }: WorldSetupProps) {
 
       <section className="world-new" aria-labelledby="world-new-title">
         <h2 id="world-new-title">{t('world.setup.new.title')}</h2>
+        <MapPicker value={mapId} onChange={chooseMap} load={load} />
         <div className="world-country">
           <div>
             <p className="world-country-label">{t('world.setup.country')}</p>
@@ -151,7 +172,7 @@ export function WorldSetup({ api = worldApi, load }: WorldSetupProps) {
         <ShapePicker label={t('room.pickShape')} value={shape} onChange={setShape} />
         <section className="world-how" aria-labelledby="world-how-title">
           <h3 id="world-how-title">{t('world.setup.how.title')}</h3>
-          <p>{t('world.setup.how.body', { all: WORLD_MAP.length })}</p>
+          <p>{t('world.setup.how.body', { all: map.length })}</p>
         </section>
         {failed && (
           <p className="world-setup-failed" role="alert">
@@ -178,6 +199,8 @@ export function WorldSetup({ api = worldApi, load }: WorldSetupProps) {
       {choosing && (
         <WorldScreen
           mode="choose"
+          mapId={mapId}
+          load={loadChosen}
           shape={shape}
           onChoose={(code) => {
             setCountry(code)
@@ -186,7 +209,6 @@ export function WorldSetup({ api = worldApi, load }: WorldSetupProps) {
           onClose={() => {
             setChoosing(false)
           }}
-          {...(load ? { load } : {})}
         />
       )}
     </>

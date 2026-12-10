@@ -15,8 +15,9 @@ import { countryName } from './countryNames.ts'
 import { Hearts } from './Hearts.tsx'
 import { lastBattle, livesOf, worldOf } from './model.ts'
 import { sortCountries, viewWorld } from './view.ts'
+import type { LoadMap } from './loadMap.ts'
 import { WorldEnd } from './WorldEnd.tsx'
-import { WORLD_MAP } from './worldMap.ts'
+import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import './Battle.css'
 import '../play/Game.css'
 
@@ -38,6 +39,8 @@ interface BattleProps {
   onAgain: (country: string) => void
   /** The world refused the hand-in, so the map the page holds may be out of date: load it again. */
   onStale: () => void
+  /** Gives the drawing of the world's map, for the end of a world you won. */
+  load?: LoadMap
 }
 
 export type Saved =
@@ -61,6 +64,7 @@ export function Battle({
   onBack,
   onAgain,
   onStale,
+  load,
 }: BattleProps) {
   const t = useText()
   const [saved, setSaved] = useState<Saved | null>(null)
@@ -124,6 +128,7 @@ export function Battle({
         }}
         onAgain={onAgain}
         onReplay={replay}
+        {...(load ? { load } : {})}
       />
     ),
   }
@@ -148,6 +153,7 @@ export interface BattleEndProps {
   onBack: () => void
   onAgain: (country: string) => void
   onReplay: () => void
+  load?: LoadMap
 }
 
 /** What stands below the finished game: it is being saved, it couldn't be, or how it ended. */
@@ -159,6 +165,7 @@ export function BattleEnd({
   onBack,
   onAgain,
   onReplay,
+  load,
 }: BattleEndProps) {
   const t = useText()
   if (saved === null || saved.kind === 'saving') {
@@ -188,7 +195,9 @@ export function BattleEnd({
     )
   }
   const world = saved.answer.world
-  if (world.endedAt !== null) return <WorldEnd view={world} onLook={onBack} onReplay={onReplay} />
+  if (world.endedAt !== null) {
+    return <WorldEnd view={world} onLook={onBack} onReplay={onReplay} {...(load ? { load } : {})} />
+  }
   const result = lastBattle(world)?.result
   if (result === 'attacker') {
     return <Won view={world} country={attack.country} onBack={onBack} onReplay={onReplay} />
@@ -262,17 +271,18 @@ interface ResultProps {
 function Won({ view, country, onBack, onReplay }: ResultProps & { country: string }) {
   const t = useText()
   const format = useFormat()
-  const model = useMemo(() => viewWorld(worldOf(view), WORLD_MAP, view.you ?? ''), [view])
+  const map = WORLD_MAPS[view.map]
+  const model = useMemo(() => viewWorld(worldOf(view), map, view.you ?? ''), [view, map])
   const borders = useMemo(
     () =>
       sortCountries(
         model.open,
-        (code) => WORLD_MAP.find((entry) => entry.code === code)?.level ?? 'easy',
+        (code) => map.find((entry) => entry.code === code)?.level ?? 'easy',
         (code) => countryName(t, code),
         format.locale,
         true,
       ),
-    [model, t, format.locale],
+    [model, map, t, format.locale],
   )
   return (
     <Result

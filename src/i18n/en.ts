@@ -210,6 +210,7 @@ export const en: Dictionary = {
   'field.tip': 'Tip: on this field, {row} in a row plays best.',
   'field.takeTip': 'Take the tip',
   'field.label': '{width} × {height}, {row}',
+  'field.size': '{width} × {height}',
   'field.outlineLabel': '{name}, {row}',
   'field.inARow.3': 'three in a row',
   'field.inARow.4': 'four in a row',
@@ -639,9 +640,11 @@ export const en: Dictionary = {
   'world.mode.single': 'One game',
   'world.mode.world': 'World',
   'world.setup.yours.title': 'Your world',
-  'world.setup.yours.from': 'From {country}',
+  'world.setup.yours.from': '{map} · from {country}',
   'world.setup.yours.continue': 'Keep playing',
   'world.setup.new.title': 'New world',
+  'world.setup.map': 'Map',
+  'world.setup.map.count': '{all} countries',
   'world.setup.country': 'Your country',
   'world.setup.country.none': 'No country chosen yet',
   'world.setup.country.summary': '{country} · {level}',
@@ -669,10 +672,10 @@ export const en: Dictionary = {
   'world.result.toMap': 'Back to the map',
   'world.result.replay': 'Look back',
   'world.end.won': {
-    one: 'The world is yours! All {all} countries, in {count} day.',
-    other: 'The world is yours! All {all} countries, in {count} days.',
+    one: '{map} is yours! All {all} countries, in {count} day.',
+    other: '{map} is yours! All {all} countries, in {count} days.',
   },
-  'world.end.wonToday': 'The world is yours! All {all} countries, in one day.',
+  'world.end.wonToday': '{map} is yours! All {all} countries, in one day.',
   'world.end.over':
     'Your lives are gone. {country} won the last game and takes all your countries.',
   'world.end.new': 'New world',
@@ -741,5 +744,5 @@ export const en: Dictionary = {
   'world.end.wonBy': '{name} wins the world!',
   'info.world.title': 'World',
   'info.world.body':
-    'Choose World under Against a bot and conquer Europe and North Africa, country by country. You begin in one country and attack a country that borders one of yours. Every country plays as a bot: a small country is Easy, a big one Hard. If you win, the country is yours. If you lose, you lose one of your three lives, but no country. When every country is yours you have won the world; when your lives are gone it is over. Your world is kept, and you go on with it later on this device with Keep playing. You can also play a world together: choose World when you make a room. Everybody chooses a country, and then you attack the countries of the bots and of each other.',
+    'Choose World under Against a bot and conquer Europe and North Africa, or Asia, country by country. You begin in one country and attack a country that borders one of yours. Every country plays as a bot: a small country is Easy, a big one Hard. If you win, the country is yours. If you lose, you lose one of your three lives, but no country. When every country is yours you have won the world; when your lives are gone it is over. Your world is kept, and you go on with it later on this device with Keep playing. You can also play a world together: choose World when you make a room. Everybody chooses a country, and then you attack the countries of the bots and of each other.',
 }
