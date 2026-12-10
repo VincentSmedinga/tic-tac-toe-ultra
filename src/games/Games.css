@@ -121,6 +121,14 @@
   aspect-ratio: 6 / 7;
   border: 2px solid var(--line);
   border-radius: 0.5rem;
+  /* The sea outside the world (WorldScreen.css), where the map doesn't fill the frame. */
+  background: color-mix(in srgb, var(--world-out), white var(--world-sea-lighten));
+}
+
+/* Asia is wider than it is tall (`bbox` of asia-map.topo.json, about 3 to 2). */
+.world-item-map[data-map='asia'] {
+  width: 7.5rem;
+  aspect-ratio: 3 / 2;
 }
 
 .world-item-words {
@@ -141,6 +149,10 @@
 
 .world-item-sub {
   font-size: 0.875rem;
+}
+
+.world-item-with {
+  overflow-wrap: anywhere;
 }
 
 .world-item .world-item-action {

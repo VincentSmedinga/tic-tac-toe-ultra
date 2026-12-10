@@ -59,6 +59,14 @@
   font-weight: 600;
 }
 
+/* The small map of a world you won, under the words. */
+.world-end-map {
+  overflow: hidden;
+  width: min(100%, 18rem);
+  border: 2px solid var(--line);
+  border-radius: calc(var(--radius) / 2);
+}
+
 /* The end of a world, or a world that is looked at after it ended, on a page of its own. */
 .world-end-page {
   display: flex;
@@ -83,6 +91,11 @@
 
 .game[data-play-mode] .world-result h2 {
   font-size: 1.25rem;
+}
+
+/* In the full screen mode the field keeps the room: the words say that the world is yours. */
+.game[data-play-mode] .world-end-map {
+  display: none;
 }
 
 .game[data-play-mode] .world-result p {

@@ -61,6 +61,22 @@ describe('InfoPage', () => {
     expect(window.location.pathname).toBe('/bot')
   })
 
+  it('says that a world is Europe and North Africa or Asia', () => {
+    render(<InfoPage />)
+    expect(
+      section('Wereld').getByText(/verover Europa en Noord-Afrika of Azië, land voor land/),
+    ).toBeVisible()
+  })
+
+  it.each([
+    ['en', 'World', /conquer Europe and North Africa, or Asia, country by country/],
+    ['fy', 'Wrâld', /ferover Europa en Noard-Afrika of Aazje, lân foar lân/],
+  ] as const)('says so in %s too', (language, title, text) => {
+    setLanguage(language)
+    render(<InfoPage />)
+    expect(section(title).getByText(text)).toBeVisible()
+  })
+
   it('has what the settings page had as Over: the family, the version, the fonts and the code, and the map', () => {
     render(<InfoPage />)
     const about = section('Over')

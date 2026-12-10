@@ -1,0 +1,68 @@
+/* "Kaart" at the top of Nieuwe wereld: two tiles side by side, also on a phone. */
+
+.map-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.map-picker legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.map-tiles {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.map-tile {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 3px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* The chosen map has a thick edge: the picture stays as it is. */
+.map-tile[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px var(--text);
+}
+
+.map-tile-picture {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  max-width: 9rem;
+  aspect-ratio: 11 / 8;
+  border-radius: calc(var(--radius) / 2);
+  /* The sea outside the world, as on the world screen (WorldScreen.css). */
+  background: color-mix(in srgb, var(--world-out), white var(--world-sea-lighten));
+}
+
+.map-tile-name {
+  font-size: 1.125rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.map-tile-count {
+  font-size: 0.8125rem;
+}
+
+/* Nobody plays on a tile's map: its land is one grey, darker than the sea, as in the design. */
+.map-tile .world-land:not([data-outside]) {
+  --fill: var(--world-medium);
+}

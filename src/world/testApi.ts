@@ -2,7 +2,8 @@ import type { Move } from '../../shared/game/index.ts'
 import { EUROPE } from '../../shared/world/europe.ts'
 import { createWorld, finishBattle, START_LIVES, startBattle } from '../../shared/world/rules.ts'
 import type { BattleResult, World, WorldMap } from '../../shared/world/rules.ts'
-import type { WorldView } from '../../shared/world-protocol.ts'
+import type { WorldMapId, WorldView } from '../../shared/world-protocol.ts'
+import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import { WorldSession } from '../../server/world-session.ts'
 import type { WorldData } from '../../server/world-session.ts'
 import type { WorldApi, WorldFailure, WorldResult } from './api.ts'
@@ -30,6 +31,9 @@ interface Options {
   world?: World
   /** The token of the player of `world`. */
   token?: string
+  /** The map `world` is played on; a world made through the api names its own. */
+  mapId?: WorldMapId
+  /** One small map for every world, in place of the real ones. */
   map?: WorldMap
 }
 
@@ -44,7 +48,8 @@ export function fakeWorld({
   start = Date.UTC(2026, 11, 1, 12),
   world,
   token,
-  map = EUROPE,
+  mapId,
+  map,
 }: Options = {}): FakeWorld {
   let data: WorldData | null = null
   let time = start
@@ -53,7 +58,13 @@ export function fakeWorld({
   const failures = new Map<string, WorldFailure>()
 
   if (world !== undefined && token !== undefined) {
-    data = { id: WORLD_ID, world, tokens: { '1': hashOf(token) }, attacks: [] }
+    data = {
+      id: WORLD_ID,
+      ...(mapId ? { map: mapId } : {}),
+      world,
+      tokens: { '1': hashOf(token) },
+      attacks: [],
+    }
   }
   const session = new WorldSession(
     {
@@ -137,10 +148,23 @@ export function fakeWorld({
   }
 }
 
-/** A world of a player with this token who has the countries of `own`, as in the middle of a game. */
+/**
+ * A world of a player with this token who has the countries of `own`, as in the middle of a game,
+ * on Europe or on the map of `mapId`.
+ */
 export function worldWith(
   own: readonly string[],
-  { lives = START_LIVES, field = { width: 7, height: 7, winLength: 5 }, map = EUROPE } = {},
+  {
+    lives = START_LIVES,
+    field = { width: 7, height: 7, winLength: 5 },
+    mapId = 'europe',
+    map = WORLD_MAPS[mapId],
+  }: {
+    lives?: number
+    field?: World['field']
+    mapId?: WorldMapId
+    map?: WorldMap
+  } = {},
   start = Date.UTC(2026, 11, 1, 12),
 ): World {
   const [first = 'NLD'] = own
@@ -160,10 +184,10 @@ export function worldWith(
 }
 
 /** A world as the server tells it to the player of it (`you`), for a story. */
-export function viewOf(world: World): WorldView {
+export function viewOf(world: World, map: WorldMapId = 'europe'): WorldView {
   return {
     id: WORLD_ID,
-    map: 'europe',
+    map,
     ...world,
     players: [...world.players],
     battles: [...world.battles],
@@ -181,11 +205,15 @@ export function afterBattle(
   result: BattleResult,
   country: string,
   own: readonly string[],
-  { lives = START_LIVES, days = 0 } = {},
+  {
+    lives = START_LIVES,
+    days = 0,
+    mapId = 'europe',
+  }: { lives?: number; days?: number; mapId?: WorldMapId } = {},
 ): WorldView {
   const start = Date.UTC(2026, 11, 1, 12)
-  const before = worldWith(own, { lives }, start)
-  const begun = startBattle(before, EUROPE, '1', country, new Set(['1']), start)
+  const before = worldWith(own, { lives, mapId }, start)
+  const begun = startBattle(before, WORLD_MAPS[mapId], '1', country, new Set(['1']), start)
   if (!begun.ok) throw new Error(`${country} can't be attacked: ${begun.error}`)
   const finished = finishBattle(begun.world, {
     country,
@@ -195,7 +223,7 @@ export function afterBattle(
     now: start + days * 24 * 60 * 60 * 1000,
   })
   if (!finished.ok) throw new Error('the battle was not finished')
-  return viewOf(finished.world)
+  return viewOf(finished.world, mapId)
 }
 
 /** The token-less ids of the three players of the shared world of the tests and stories. */
