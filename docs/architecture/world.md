@@ -183,7 +183,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - "Tegen een bot" has a choice at the top between "Eén spel" and "Wereld" (`ComputerGame.tsx`), remembered on the device.
 - With Wereld, `WorldSetup` shows "Je wereld" when the world played last is going and is this browser's, on whichever map, with the map's name ("Azië · vanuit Japan"), and "Nieuwe wereld": the map, your country (chosen on the map of `WorldScreen` in `choose` mode), the field, your shape and "Zo werkt het" with that map's number of countries.
 - The map is chosen with the tiles "Kaart" (`MapPicker.tsx`): a button per map with `aria-pressed`, in a `fieldset` whose legend names the group, with a picture that is `aria-hidden` and the name and number of countries as text; Europa is chosen first, every time (`WorldSetup.test.tsx`).
-- The pictures of the tiles are the maps themselves (`WorldMini` with nobody playing), so Nieuwe wereld loads both files; until a file is there its tile shows an empty frame.
+- The pictures of the tiles are the maps themselves (`WorldMini` with nobody playing), so Nieuwe wereld, and a new room or "Een spel beginnen" once Wereld is chosen, load both files; until a file is there its tile shows an empty frame.
 - Choosing another map keeps your country only when it is on that map too, as Turkey and Cyprus are; otherwise it says "Nog geen land gekozen" again.
 - The field picker takes an `allowed` test (`isWorldField`): only fields of more than 36 cells are offered, a field of your own included; 7 × 7 with five in a row is the first.
 - "Start de wereld" makes the world on the chosen map (`POST /api/worlds` with `map`), remembers it and goes to its address; without a country it puts the focus on "Kies op de kaart".

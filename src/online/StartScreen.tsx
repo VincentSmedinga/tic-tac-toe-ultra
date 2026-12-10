@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { HOUSE_CODE_LENGTH } from '../../shared/house.ts'
 import { houseCodeSchema } from '../../shared/house-protocol.ts'
-import { roomCodeSchema } from '../../shared/protocol.ts'
+import { DEFAULT_MAP, roomCodeSchema } from '../../shared/protocol.ts'
 import {
   CLASSIC_FIELD,
   DEFAULT_PLAYERS,
@@ -90,7 +90,7 @@ export function StartScreen({
   // One game in the room, or a world its people play together: the choice of "Tegen een bot".
   const [world, setWorldState] = useState(last?.world === true)
   // The map of that world: Europa first, every time, as in Nieuwe wereld (#181).
-  const [map, setMap] = useState<MapId>('europe')
+  const [map, setMap] = useState<MapId>(DEFAULT_MAP)
   // The way to change them is behind a line that says what they are.
   const [adjusting, setAdjusting] = useState(false)
   // The room this browser last sat in, when it is still there: a way back after going to the start.
