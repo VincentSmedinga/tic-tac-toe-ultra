@@ -305,6 +305,10 @@ describe.each([
     asia: 'Asia 48 countries',
     japan: 'Begin in Japan',
     from: 'Europe · from Netherlands',
+    europe: 'Europe 47 countries',
+    none: 'No country chosen yet',
+    turkey: 'Begin in Turkey',
+    turkeyHard: 'Turkey · Hard',
   },
   {
     id: 'fy',
@@ -320,10 +324,32 @@ describe.each([
     asia: 'Aazje 48 lannen',
     japan: 'Begjin yn Japan',
     from: 'Europa · begûn yn Nederlân',
+    europe: 'Europa 47 lannen',
+    none: 'Noch gjin lân keazen',
+    turkey: 'Begjin yn Turkije',
+    turkeyHard: 'Turkije · Dreech',
   },
 ] as const)(
   'the choice of a world in $id',
-  ({ id, one, world, fresh, pick, begin, start, yours, keep, maps, asia, japan, from }) => {
+  ({
+    id,
+    one,
+    world,
+    fresh,
+    pick,
+    begin,
+    start,
+    yours,
+    keep,
+    maps,
+    asia,
+    japan,
+    from,
+    europe,
+    none,
+    turkey,
+    turkeyHard,
+  }) => {
     it('has no Dutch on it, with a country chosen', async () => {
       setLanguage(id)
       const fake = fakeWorld({ world: worldWith(['NLD']), token: getToken() })
@@ -366,6 +392,28 @@ describe.each([
         expect(fake.calls).toContain('createWorld')
       })
       expect(fake.world().players[0]).toMatchObject({ country: 'JPN' })
+    })
+
+    it('forgets the Netherlands on Asia, keeps Turkey, and has no Dutch on it', async () => {
+      setLanguage(id)
+      const { user } = shown()
+      const tiles = within(screen.getByRole('group', { name: maps }))
+      const pickOn = async (code: string, name: string) => {
+        await user.click(screen.getByRole('button', { name: pick }))
+        await waitFor(() => {
+          expect(document.querySelector('svg.world-map')).not.toBeNull()
+        })
+        await user.click(land(code))
+        await user.click(screen.getByRole('button', { name }))
+      }
+      await pickOn('NLD', begin)
+      await user.click(tiles.getByRole('button', { name: asia }))
+      expect(screen.getByText(none)).toBeVisible()
+      await user.click(tiles.getByRole('button', { name: europe }))
+      await pickOn('TUR', turkey)
+      await user.click(tiles.getByRole('button', { name: asia }))
+      expect(screen.getByText(turkeyHard)).toBeVisible()
+      expect(dutchLeaks(id)).toEqual([])
     })
   },
 )

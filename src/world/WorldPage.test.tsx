@@ -484,6 +484,30 @@ describe('a world in Asia', () => {
     expect(load.mock.calls.map(([id]) => id)).not.toContain('europe')
   })
 
+  it('says Wereld and loads no map until the world has come, then opens on Asia', async () => {
+    load.mockClear()
+    const fake = inAsia(['JPN'])
+    let arrive: (value?: undefined) => void = () => undefined
+    const came = new Promise<undefined>((resolve) => {
+      arrive = resolve
+    })
+    const getWorld = fake.api.getWorld.bind(fake.api)
+    const api = {
+      ...fake.api,
+      getWorld: async (...args: Parameters<typeof getWorld>) => {
+        await came
+        return getWorld(...args)
+      },
+    }
+    render(<WorldPage id={WORLD_ID} api={api} think={bot()} pause={atOnce} load={load} />)
+    expect(await screen.findByRole('dialog', { name: 'Wereld' })).toBeVisible()
+    await settle()
+    expect(load).not.toHaveBeenCalled()
+    arrive(undefined)
+    expect(await screen.findByRole('dialog', { name: 'Azië' })).toBeVisible()
+    expect(load.mock.calls.map(([id]) => id)).toEqual(['asia'])
+  })
+
   it('plays a battle against an Asian neighbour, which gives you the country', async () => {
     const fake = inAsia(['JPN'])
     const { user } = await opened(fake, bot(BOT_LOSING))
