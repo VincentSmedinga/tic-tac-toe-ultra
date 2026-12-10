@@ -2,12 +2,13 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientMessage, ErrorCode, StateMessage } from '../../shared/protocol.ts'
+import type { MapId } from '../../shared/world/maps.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import { realGeometry } from '../world/testMap.ts'
 import { WorldLobby } from './WorldLobby.tsx'
 
-const load = () => Promise.resolve(realGeometry())
+const load = (id: MapId = 'europe') => Promise.resolve(realGeometry(id))
 const FIELD = { width: 7, height: 7, winLength: 5 }
 
 type Player = StateMessage['players'][number]
@@ -20,6 +21,7 @@ function lobby(
   countries: Record<string, string>,
   you = 'X',
   world?: string,
+  map: MapId = 'europe',
 ): StateMessage {
   return {
     type: 'state',
@@ -30,7 +32,7 @@ function lobby(
     round: 0,
     players,
     moves: [],
-    lobby: { countries, ...(world === undefined ? {} : { world }) },
+    lobby: { map, countries, ...(world === undefined ? {} : { world }) },
   }
 }
 
@@ -54,7 +56,7 @@ afterEach(() => {
 describe.each([
   {
     language: 'nl',
-    field: 'Wereld · veld: 7 × 7, vijf op een rij · 3 spelers',
+    field: 'Wereld · Europa · veld: 7 × 7, vijf op een rij · 3 spelers',
     pick: 'Kies op de kaart',
     choose: 'Kies je land',
     begin: 'Begin in België',
@@ -68,13 +70,17 @@ describe.each([
     others: 'Kruis kiest nog…',
     startNow: 'Er is nog 1 plek vrij. Start de wereld, of wacht op meer spelers.',
     waitHost: 'Wachten tot Anna de wereld start…',
-    map: 'De kaart van de wereld. Gekozen: Nederland door Jij en Duitsland door Sanne.',
+    map: 'De kaart van Europa en Noord-Afrika. Gekozen: Nederland door Jij en Duitsland door Sanne.',
     refused: 'Dat land heeft iemand anders net gekozen. Kies een ander land.',
     going: 'De wereld is begonnen. Je gaat ernaartoe…',
+    asiaField: 'Wereld · Azië · veld: 7 × 7, vijf op een rij · 3 spelers',
+    asiaMap: 'De kaart van Azië. Gekozen: Japan door Jij en India door Sanne.',
+    asiaCount: 'Azië · 48 landen',
+    beginChina: 'Begin in China',
   },
   {
     language: 'en',
-    field: 'World · field: 7 × 7, five in a row · 3 players',
+    field: 'World · Europe · field: 7 × 7, five in a row · 3 players',
     pick: 'Choose on the map',
     choose: 'Choose your country',
     begin: 'Begin in Belgium',
@@ -88,13 +94,17 @@ describe.each([
     others: 'Cross is still choosing…',
     startNow: 'There is 1 seat left. Start the world, or wait for more players.',
     waitHost: 'Waiting for Anna to start the world…',
-    map: 'The map of the world. Chosen: Netherlands by You and Germany by Sanne.',
+    map: 'The map of Europe and North Africa. Chosen: Netherlands by You and Germany by Sanne.',
     refused: 'Somebody else has just chosen that country. Choose another one.',
     going: 'The world has started. Taking you there…',
+    asiaField: 'World · Asia · field: 7 × 7, five in a row · 3 players',
+    asiaMap: 'The map of Asia. Chosen: Japan by You and India by Sanne.',
+    asiaCount: 'Asia · 48 countries',
+    beginChina: 'Begin in China',
   },
   {
     language: 'fy',
-    field: 'Wrâld · fjild: 7 × 7, fiif op in rige · 3 spilers',
+    field: 'Wrâld · Europa · fjild: 7 × 7, fiif op in rige · 3 spilers',
     pick: 'Kies op de kaart',
     choose: 'Kies dyn lân',
     begin: 'Begjin yn België',
@@ -108,9 +118,13 @@ describe.each([
     others: 'Krús kiest noch…',
     startNow: 'Der is noch 1 plak frij. Start de wrâld, of wachtsje op mear spilers.',
     waitHost: 'Wachtsje oant Anna de wrâld start…',
-    map: 'De kaart fan de wrâld. Keazen: Nederlân troch Do en Dútslân troch Sanne.',
+    map: 'De kaart fan Europa en Noard-Afrika. Keazen: Nederlân troch Do en Dútslân troch Sanne.',
     refused: 'Dat lân hat in oar krekt keazen. Kies in oar lân.',
     going: 'De wrâld is begûn. Do giest dernei ta…',
+    asiaField: 'Wrâld · Aazje · fjild: 7 × 7, fiif op in rige · 3 spilers',
+    asiaMap: 'De kaart fan Aazje. Keazen: Japan troch Do en Yndia troch Sanne.',
+    asiaCount: 'Aazje · 48 lannen',
+    beginChina: 'Begjin yn Sina',
   },
 ] as const)('the room of a world in $language', (text) => {
   const { language } = text
@@ -155,6 +169,28 @@ describe.each([
     expect(send).not.toHaveBeenCalled()
     // Your own country is free to you: you may pick it again, or another one.
     expect(land('NLD').getAttribute('data-holder')).not.toBe('player')
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('is on the map of the room, Asia, and lets you pick a country of Asia (#182)', async () => {
+    setLanguage(language)
+    const { send, user } = shown(
+      lobby([anna, sanne], { X: 'JPN', O: 'IND' }, 'X', undefined, 'asia'),
+    )
+    expect(screen.getByText(text.asiaField)).toBeVisible()
+    expect(await screen.findByRole('img', { name: text.asiaMap })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: text.pick }))
+    const map = await screen.findByRole('dialog', { name: text.choose })
+    expect(within(map).getByText(text.asiaCount)).toBeVisible()
+    await waitFor(() => {
+      expect(map.querySelector('svg.world-map')).not.toBeNull()
+    })
+    // Asia's countries, and none of Europe's.
+    expect(document.querySelector('.world path.world-land[data-code="NLD"]')).toBeNull()
+    await user.click(land('CHN'))
+    await user.click(within(map).getByRole('button', { name: text.beginChina }))
+    expect(send).toHaveBeenCalledWith({ type: 'choose-country', country: 'CHN' })
     expect(dutchLeaks(language)).toEqual([])
   })
 

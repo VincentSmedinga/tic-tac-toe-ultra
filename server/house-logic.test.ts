@@ -172,25 +172,17 @@ describe('the map of a world in a house (#182)', () => {
   it('reads an invitation and a game kept before maps as a world in Europe', () => {
     const data = invitedTo('europe')
     // As a house kept them before maps: `world` without `map`.
-    const old: HouseData = {
-      ...data,
-      invitations: data.invitations.map(({ map: _map, ...invitation }) => invitation),
-    }
+    const old = structuredClone(data)
     const invitation = old.invitations[0]
     if (!invitation) throw new Error('no invitation')
+    delete invitation.map
     expect(mapOf(invitation)).toBe('europe')
     expect(stateFor([anna, bas], 'b', '123456', old, 200).invitation?.map).toBe('europe')
     const made = gameMade(old, invitation, 'BCDF', 300)
-    const { map: _map, ...game } = made.games[0] ?? { room: '' }
-    const world = reported(
-      { ...made, games: [game as (typeof made.games)[number]] },
-      'BCDF',
-      {
-        kind: 'world',
-        world: 'a-world',
-      },
-      400,
-    )
+    const game = made.games[0]
+    if (!game) throw new Error('no game')
+    delete game.map
+    const world = reported(made, 'BCDF', { kind: 'world', world: 'a-world' }, 400)
     expect(stateFor([anna, bas], 'a', '123456', world, 500).worlds?.[0]?.map).toBe('europe')
   })
 

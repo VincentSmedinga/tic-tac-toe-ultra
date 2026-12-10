@@ -339,9 +339,9 @@ export const fy: Dictionary = {
   'house.invited.no': 'Nee, tankewol',
   'house.waiting':
     'Wachtsje oant elkenien antwurde hat. Nei in minút begjint it spul mei wa’t ja sei.',
-  'house.invited.titleWorld': '{name} noeget dy út foar in wrâld',
+  'house.invited.titleWorld': '{name} noeget dy út foar in wrâld yn {map}',
   'house.invited.bodyWorld':
-    'Foar in wrâld op {field}. Do kiest dyn lân letter. Do hast in minút om te antwurdzjen.',
+    'Foar in wrâld yn {map} op {field}. Do kiest dyn lân letter. Do hast in minút om te antwurdzjen.',
   'house.waitingWorld':
     'Wachtsje oant elkenien antwurde hat. Nei in minút begjint de wrâld mei wa’t ja sei.',
   'house.playing.title': 'Do spilest in spul',
@@ -353,7 +353,7 @@ export const fy: Dictionary = {
   'house.games.watchLabel': 'Sjoch mei by {names}',
   'house.games.watchers': { one: '{count} sjocht mei', other: '{count} sjogge mei' },
   'house.games.failed': 'De spile spultsjes binne no net op te heljen.',
-  'house.worlds.row': 'Wrâld · {field}',
+  'house.worlds.row': 'Wrâld · {map} · {field}',
   'house.worlds.going': 'Dwaande',
   'house.worlds.won': '{name} hat wûn',
   'house.worlds.viewLabel': 'Besjoch de wrâld fan {names}',
@@ -693,12 +693,12 @@ export const fy: Dictionary = {
   'world.missing': 'Dizze wrâld bestiet net.',
   // A world together, from a room (docs/architecture/world.md, Together).
   'play.worldMaxPlayers': 'Yn in wrâld kinne op syn heechst {count} spilers.',
-  'start.create.summaryWorld': 'Wrâld · {count} spilers · {field}',
-  'room.world.field': 'Wrâld · fjild: {field} · {seats} spilers',
+  'start.create.summaryWorld': 'Wrâld · {map} · {count} spilers · {field}',
+  'room.world.field': 'Wrâld · {map} · fjild: {field} · {seats} spilers',
   'room.world.choosing': 'Kiest noch in lân',
   'room.world.tip': 'In lân dat al keazen is, kin net mear. Starte kin as elkenien in lân hat.',
-  'room.world.map.none': 'De kaart fan de wrâld. Der is noch gjin lân keazen.',
-  'room.world.map.chosen': 'De kaart fan de wrâld. Keazen: {chosen}.',
+  'room.world.map.none': '{map} Der is noch gjin lân keazen.',
+  'room.world.map.chosen': '{map} Keazen: {chosen}.',
   'room.world.map.entry': '{country} troch {name}',
   'room.world.status.pickCountry': 'Kies it lân dêr’tst yn begjinst.',
   'room.world.status.choosing': {

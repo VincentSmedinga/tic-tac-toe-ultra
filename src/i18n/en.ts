@@ -335,9 +335,9 @@ export const en: Dictionary = {
   'house.invited.no': 'No, thanks',
   'house.waiting':
     'Waiting for everybody to answer. After a minute the game starts with whoever said yes.',
-  'house.invited.titleWorld': '{name} invites you to a world',
+  'house.invited.titleWorld': '{name} invites you to a world in {map}',
   'house.invited.bodyWorld':
-    'To a world on {field}. You choose your country next. You have a minute to answer.',
+    'To a world in {map} on {field}. You choose your country next. You have a minute to answer.',
   'house.waitingWorld':
     'Waiting for everybody to answer. After a minute the world starts with whoever said yes.',
   'house.playing.title': 'You are playing a game',
@@ -349,7 +349,7 @@ export const en: Dictionary = {
   'house.games.watchLabel': 'Watch {names}',
   'house.games.watchers': { one: '{count} watching', other: '{count} watching' },
   'house.games.failed': 'The played games cannot be fetched just now.',
-  'house.worlds.row': 'World · {field}',
+  'house.worlds.row': 'World · {map} · {field}',
   'house.worlds.going': 'Going on',
   'house.worlds.won': '{name} won',
   'house.worlds.viewLabel': 'See the world of {names}',
@@ -687,13 +687,13 @@ export const en: Dictionary = {
   'world.missing': 'This world doesn’t exist.',
   // A world together, from a room (docs/architecture/world.md, Together).
   'play.worldMaxPlayers': 'A world takes at most {count} players.',
-  'start.create.summaryWorld': 'World · {count} players · {field}',
-  'room.world.field': 'World · field: {field} · {seats} players',
+  'start.create.summaryWorld': 'World · {map} · {count} players · {field}',
+  'room.world.field': 'World · {map} · field: {field} · {seats} players',
   'room.world.choosing': 'Still choosing a country',
   'room.world.tip':
     'A country that is already chosen can’t be chosen again. The world can start once everybody has a country.',
-  'room.world.map.none': 'The map of the world. No country has been chosen yet.',
-  'room.world.map.chosen': 'The map of the world. Chosen: {chosen}.',
+  'room.world.map.none': '{map} No country has been chosen yet.',
+  'room.world.map.chosen': '{map} Chosen: {chosen}.',
   'room.world.map.entry': '{country} by {name}',
   'room.world.status.pickCountry': 'Choose the country you begin in.',
   'room.world.status.choosing': {

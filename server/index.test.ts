@@ -240,13 +240,13 @@ describe('making a room with a field of its own', () => {
 
   it('makes a room for a world on the map it asks for, Europe without one (#182)', async () => {
     const { env, forWorlds } = fakeEnv()
-    const field = { width: 7, height: 7, winLength: 5, world: true }
+    const game = { width: 7, height: 7, winLength: 5 }
+    const field = { ...game, world: true }
     expect((await post(JSON.stringify({ ...field, map: 'asia' }), env)).status).toBe(201)
     expect((await post(JSON.stringify({ ...field, map: 'europe' }), env)).status).toBe(201)
     expect(forWorlds).toEqual(['asia', 'europe'])
     // A map that isn't one, or a map for one game.
     expect((await post(JSON.stringify({ ...field, map: 'africa' }), env)).status).toBe(400)
-    const { world: _world, ...game } = field
     expect((await post(JSON.stringify({ ...game, map: 'asia' }), env)).status).toBe(400)
   })
 

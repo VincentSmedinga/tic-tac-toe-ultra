@@ -11,6 +11,7 @@ import {
   ROOM_CODE_LENGTH,
 } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
+import type { MapId } from '../../shared/world/maps.ts'
 import { DEFAULT_WORLD_FIELD, WORLD_PLAYERS, isWorldField } from '../../shared/world/rules.ts'
 import { Rich } from '../i18n/Rich.tsx'
 import { useText } from '../i18n/store.ts'
@@ -18,6 +19,9 @@ import type { PlainKey } from '../i18n/types.ts'
 import { Choices } from '../play/Choices.tsx'
 import { FieldPicker } from '../play/FieldPicker.tsx'
 import { PlayerCount } from '../play/PlayerCount.tsx'
+import { loadWorldMap } from '../world/loadMap.ts'
+import type { LoadMap } from '../world/loadMap.ts'
+import { MapPicker } from '../world/MapPicker.tsx'
 import { fieldLabel, isClassic } from '../play/field.ts'
 import type { HouseApi } from '../house/api.ts'
 import { houseApi as browserHouseApi } from '../house/api.ts'
@@ -41,6 +45,8 @@ interface StartScreenProps {
   notice?: 'bad-code' | 'bad-house-code'
   api?: RoomApi
   houseApi?: HouseApi
+  /** The drawings of the maps on the tiles "Kaart"; the real ones are fetched. */
+  loadMap?: LoadMap
 }
 
 /**
@@ -58,6 +64,7 @@ export function StartScreen({
   notice,
   api = roomApi,
   houseApi = browserHouseApi,
+  loadMap = loadWorldMap,
 }: StartScreenProps) {
   const t = useText()
   // The name is chosen on the settings page; the start screen only says whose it is.
@@ -82,6 +89,8 @@ export function StartScreen({
   const [players, setPlayersState] = useState(last?.players ?? DEFAULT_PLAYERS)
   // One game in the room, or a world its people play together: the choice of "Tegen een bot".
   const [world, setWorldState] = useState(last?.world === true)
+  // The map of that world: Europa first, every time, as in Nieuwe wereld (#181).
+  const [map, setMap] = useState<MapId>('europe')
   // The way to change them is behind a line that says what they are.
   const [adjusting, setAdjusting] = useState(false)
   // The room this browser last sat in, when it is still there: a way back after going to the start.
@@ -148,7 +157,7 @@ export function StartScreen({
     setBusy(true)
     setMessage(null)
     try {
-      const settings = { ...field, players, ...(world ? { world: true as const } : {}) }
+      const settings = { ...field, players, ...(world ? { world: true as const, map } : {}) }
       navigate(roomPath(await api.createRoom(settings)))
     } catch {
       setMessage({ card: 'create', key: 'common.createRoomFailed' })
@@ -250,10 +259,13 @@ export function StartScreen({
             setAdjusting(!adjusting)
           }}
         >
-          {t(world ? 'start.create.summaryWorld' : 'start.create.summary', {
-            count: players,
-            field: fieldLabel(t, field),
-          })}{' '}
+          {world
+            ? t('start.create.summaryWorld', {
+                map: t(`world.map.name.${map}`),
+                count: players,
+                field: fieldLabel(t, field),
+              })
+            : t('start.create.summary', { count: players, field: fieldLabel(t, field) })}{' '}
           · {t('start.create.adjust')}
         </button>
         {adjusting && (
@@ -269,6 +281,7 @@ export function StartScreen({
                 choose({ world: mode === 'world' })
               }}
             />
+            {world && <MapPicker value={map} onChange={setMap} load={loadMap} />}
             <PlayerCount
               id="player-count"
               value={players}

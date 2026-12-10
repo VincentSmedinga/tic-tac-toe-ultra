@@ -309,11 +309,11 @@ describe('what a room is made with', () => {
   })
 
   it('names the map of a world, and only of a world (#182)', () => {
-    const world = { width: 7, height: 7, winLength: 5, world: true }
+    const game = { width: 7, height: 7, winLength: 5 }
+    const world = { ...game, world: true }
     expect(roomSettingsSchema.parse({ ...world, map: 'asia' })).toEqual({ ...world, map: 'asia' })
     expect(roomSettingsSchema.safeParse({ ...world, map: 'europe' }).success).toBe(true)
     expect(roomSettingsSchema.safeParse({ ...world, map: 'africa' }).success).toBe(false)
-    const { world: _world, ...game } = world
     expect(roomSettingsSchema.safeParse({ ...game, map: 'asia' }).success).toBe(false)
   })
 

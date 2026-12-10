@@ -347,9 +347,9 @@ export const ro: Dictionary = {
   'house.invited.no': 'Nu, mulțumesc',
   'house.waiting':
     'Se așteaptă răspunsul tuturor. După un minut jocul începe cu cei care au spus da.',
-  'house.invited.titleWorld': '{name} te invită într-o lume',
+  'house.invited.titleWorld': '{name} te invită într-o lume în {map}',
   'house.invited.bodyWorld':
-    'Într-o lume pe {field}. Îți alegi apoi țara. Ai un minut să răspunzi.',
+    'Într-o lume în {map}, pe {field}. Îți alegi apoi țara. Ai un minut să răspunzi.',
   'house.waitingWorld':
     'Se așteaptă răspunsul tuturor. După un minut lumea începe cu cei care au spus da.',
   'house.playing.title': 'Joci un joc',
@@ -365,7 +365,7 @@ export const ro: Dictionary = {
     other: '{count} privesc',
   },
   'house.games.failed': 'Jocurile jucate nu pot fi aduse chiar acum.',
-  'house.worlds.row': 'Lume · {field}',
+  'house.worlds.row': 'Lume · {map} · {field}',
   'house.worlds.going': 'În desfășurare',
   'house.worlds.won': '{name} a câștigat',
   'house.worlds.viewLabel': 'Vezi lumea lui {names}',
@@ -722,13 +722,13 @@ export const ro: Dictionary = {
   'world.missing': 'Această lume nu există.',
   // A world together, from a room (docs/architecture/world.md, Together).
   'play.worldMaxPlayers': 'O lume are cel mult {count} jucători.',
-  'start.create.summaryWorld': 'Lume · {count} jucători · {field}',
-  'room.world.field': 'Lume · teren: {field} · {seats} jucători',
+  'start.create.summaryWorld': 'Lume · {map} · {count} jucători · {field}',
+  'room.world.field': 'Lume · {map} · teren: {field} · {seats} jucători',
   'room.world.choosing': 'Încă alege o țară',
   'room.world.tip':
     'O țară deja aleasă nu mai poate fi aleasă. Lumea poate începe când toți au o țară.',
-  'room.world.map.none': 'Harta lumii. Nicio țară nu a fost aleasă încă.',
-  'room.world.map.chosen': 'Harta lumii. Alese: {chosen}.',
+  'room.world.map.none': '{map} Nicio țară nu a fost aleasă încă.',
+  'room.world.map.chosen': '{map} Alese: {chosen}.',
   'room.world.map.entry': '{country} de {name}',
   'room.world.status.pickCountry': 'Alege țara în care începi.',
   'room.world.status.choosing': {

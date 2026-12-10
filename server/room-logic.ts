@@ -698,16 +698,18 @@ export function sharedWorldOf(room: RoomState): SharedWorld | null {
 
 /** The world of a room for a world has been made, with this id: everybody is told where to go. */
 export function worldMade(room: RoomState, world: string): RoomState {
-  if (room.lobby === undefined) return room
-  const { starting: _starting, ...lobby } = room.lobby
-  return { ...room, lobby: { ...lobby, world } }
+  return room.lobby === undefined ? room : { ...room, lobby: { ...openLobby(room.lobby), world } }
 }
 
 /** The world couldn't be made: the lobby is open again, and starting can be tried again. */
 export function worldFailed(room: RoomState): RoomState {
   if (room.lobby === undefined || room.lobby.world !== undefined) return room
-  const { starting: _starting, ...lobby } = room.lobby
-  return { ...room, lobby }
+  return { ...room, lobby: openLobby(room.lobby) }
+}
+
+/** A lobby no longer starting: its map and countries as they are. */
+function openLobby(lobby: WorldLobby): WorldLobby {
+  return { ...(lobby.map === undefined ? {} : { map: lobby.map }), countries: lobby.countries }
 }
 
 /**

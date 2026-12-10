@@ -1262,8 +1262,8 @@ describe('a room for a world', () => {
   })
 
   it('is on Europe when it was kept before rooms named their map', () => {
-    const { map: _map, ...lobby } = two().lobby ?? { countries: {} }
-    const old: RoomState = { ...two(), lobby }
+    const old = two()
+    if (old.lobby) delete old.lobby.map
     expect(chooseCountry(old, TOKEN_X, 'JPN')).toEqual({ ok: false, error: 'invalid-message' })
     const chosen = room(chooseCountry(room(chooseCountry(old, TOKEN_X, 'NLD')), TOKEN_O, 'BEL'))
     expect(stateFor(chosen, TOKEN_O, 'BCDF', new Set())?.lobby?.map).toBe('europe')
