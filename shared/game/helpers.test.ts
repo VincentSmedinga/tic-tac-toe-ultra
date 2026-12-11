@@ -249,8 +249,9 @@ describe('a win with a helper', () => {
 
 describe('a dead position with helpers', () => {
   it('is the same with and without helpers, on every position of small games', () => {
-    // Every game of 4 × 1 with four in a row, 3 players on 6 × 1 with three in a row: the marks
-    // and the sides' turns are the same, so is the answer, and the game ends at the same move.
+    // Every position of a few small games, each once however it was reached: the marks and the
+    // sides' turns are the same with and without helpers, so is the answer, and a game ends at
+    // the same move. A position is its marks, because they also say whose seat is next.
     const small: GameConfig[] = [
       { width: 4, height: 1, winLength: 4, players: ['X', 'O'] },
       { width: 4, height: 2, winLength: 3, players: ['X', 'O'] },
@@ -258,7 +259,11 @@ describe('a dead position with helpers', () => {
     ]
     for (const config of small) {
       const withHelpers: GameConfig = { ...config, helpers: [...config.players.slice(0, 2)] }
+      const seen = new Set<string>()
       const walk = (plain: GameState, helped: GameState): void => {
+        const key = plain.cells.map((mark) => mark ?? '.').join('')
+        if (seen.has(key)) return
+        seen.add(key)
         expect(helped.status.kind).toBe(plain.status.kind)
         expect(helped.cells).toEqual(plain.cells)
         if (helped.status.kind !== 'playing' || plain.status.kind !== 'playing') return
@@ -278,6 +283,7 @@ describe('a dead position with helpers', () => {
         }
       }
       walk(createGame(config), createGame(withHelpers))
+      expect(seen.size).toBeGreaterThan(20)
     }
   })
 })
