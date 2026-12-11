@@ -153,7 +153,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - An unknown id, or something that is no id, is `no-world` (404).
 - `POST /api/worlds/:id/attacks` with a token and `{ country }`: checks the attack with the rules and answers its id, the country, the bot country that defends it with its level and character, and the shapes of the battle (`attackSchema`); on a country of a player who is there it answers `{ challenge }` instead (`attackAnswerSchema`), see Together.
 - The attacker plays their own shape and moves first; the bot plays the first shape in the order of `SHAPE_IDS` that the attacker doesn't have (`botShape`).
-- A refusal is the rules' code (`world-over`, `out`, `own`, `not-neighbour`, `busy`, `locked`, 409), or `not-player` (403) for a token that isn't in the world.
+- A refusal is the rules' code (`world-over`, `out`, `own`, `not-neighbour`, `busy`, `locked`, and `helper` for a helper that isn't the attacker's squire, 409), or `not-player` (403) for a token that isn't in the world.
 - A new attack by the same player replaces one of theirs against a bot that was never handed in; handing that one in is `no-battle` and changes nothing.
 - An attacker whose challenge waits or whose battle against a player is on can't attack (`busy`): a battle with a player is never dropped.
 - `POST /api/worlds/:id/attacks/:attack` with a token and `{ moves }`: the world builds the config itself (its field, the attacker's shape first) and replays the moves with the engine's `applyMove`.

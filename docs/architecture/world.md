@@ -82,7 +82,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - At the start every country is its own bot country, except where the players begin, and every player has three lives (`START_LIVES`).
 - An owner is a player or a bot country.
 - A player is out without lives or without a country, which a player can lose while defending (`isIn`); their lives stay as they are.
-- `checkAttack` answers who defends, or one code: `world-over`, `out`, `own`, `not-neighbour`, `busy` or `locked`, checked in that order.
+- `checkAttack` answers who defends, or one code: `world-over`, `out`, `own`, `not-neighbour`, `busy`, `locked` or `helper`, checked in that order.
 - `not-neighbour`: the country borders none of the attacker's, over land or over sea.
 - `busy`: somebody else's battle is going on for the country, or with the player who owns it, or with the attacker as its defender.
 - `locked`: the country's owner is a player who isn't there; who is there is passed in (`present`), as only the server knows it.
@@ -91,6 +91,17 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - `finishBattle` takes the result (`attacker`, `defender` or `draw`) and the id of the stored game; checking the game itself is for the server.
 - The attacker who wins gets the country; the attacker who loses loses a life and no country; a draw changes nothing; a defender never loses a life.
 - With the attacker's last life all their countries go to whoever defended, a player or a bot country, and the attacker is out.
+- A squire (schildknaap) is a conquered country that its leader named so: `World.squires` holds the codes players named, optional, so a world stored before has none and nothing is migrated.
+- Whose squire a country is (`squireOf`): a player's when they named it and hold it, never the country they began in; a bot country's when it holds a country that is not its own, so a bot country has squires only by taking a player's countries, all of them with a player's last life.
+- `nameSquire` refuses a country that isn't yours (`not-yours`), the country you began in (`start`), one named already (`already`), a world that is over and a player who is out; naming costs nothing, changes no owner, and has no way back.
+- `squiresOf` lists a leader's squires in the order of the world's owners, and `strongestSquire` picks the highest level (hard, medium, easy) and on a tie the lower country code.
+- Squires help only against bot countries: any helper in an attack on a player's country is refused with `helper`, and a battle between players is as before.
+- `checkAttack` and `startBattle` take the attacker's helper as their last argument, a code of one of their squires or none (`null`); a country that isn't their squire, or the attacked country, is refused with `helper`, after every other reason.
+- `helpersOf` says who helps each side: the attacker's helper as chosen, and the defender's, which is the attacked country itself when it is a squire of its holder (its holder plays for the win) and otherwise the strongest squire of the bot country that holds it; nobody against a player.
+- `helperBot` says how a squire plays, for the server, the app and the measurement: the level of its own country, and the leader's character when a bot country leads (`leader` is that country) or its own country's when a person does (`leader` is `null`).
+- `Fight` and `Battle` keep both helpers (`helpers`: the attacker's and the defender's, each a code or `null`), so a battle means the same if the world changes; a battle without any helper keeps no `helpers`, as one from before.
+- `finishBattle` ends a helped battle as any other (a win takes the country, a loss costs the attacker a life, a draw changes nothing, and only the leader ever loses a life), and drops the names of every country that changed hands (`rules.test.ts`).
+- What is yours (the bar, "Van jou" in Lijst) is the owners' count, so squires are in it: they are your countries.
 - A world is won when one player owns every country of the map, also when they get them with somebody's last life, and over without a winner when every player is out; both end the battles going on.
 - A shared world goes on while somebody is in, and a player who is out can still look.
 - `Battle.gameId` is null for a battle between players that somebody lost by being away: it keeps no game.

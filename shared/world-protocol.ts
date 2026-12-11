@@ -224,6 +224,8 @@ export const worldErrorSchema = z.enum([
   'not-neighbour',
   'busy',
   'locked',
+  /** An attack with a helper that isn't one of the attacker's squires (`AttackError`). */
+  'helper',
 ])
 export type WorldErrorCode = z.infer<typeof worldErrorSchema>
 

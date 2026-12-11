@@ -71,6 +71,21 @@ export type Defender =
 /** Who won a battle: the attacker, the defender, or nobody. */
 export type BattleResult = 'attacker' | 'defender' | 'draw'
 
+/**
+ * The squires that help in a battle, one per side, by their country code: the attacker's, and the
+ * defender's (a bot country's squire, or the attacked country itself when it is a squire).
+ */
+export interface Helpers {
+  readonly attacker: CountryCode | null
+  readonly defender: CountryCode | null
+}
+
+/** How a squire plays: its own country's level, and a character (see `helperBot`). */
+export interface HelperBot {
+  readonly level: BotLevel
+  readonly character: BotCharacter
+}
+
 /** A battle that has been played. */
 export interface Battle {
   readonly country: CountryCode
@@ -84,6 +99,8 @@ export interface Battle {
   readonly gameId: string | null
   /** When it ended, in milliseconds since 1970. */
   readonly at: number
+  /** Who helped, when somebody did; a battle from before squires, or without helpers, has none. */
+  readonly helpers?: Helpers
 }
 
 /** A battle that is going on. */
@@ -93,6 +110,8 @@ export interface Fight {
   readonly defender: Owner
   /** When it began, in milliseconds since 1970. */
   readonly since: number
+  /** Who helps, when somebody does: kept, so the battle means the same if the world changes. */
+  readonly helpers?: Helpers
 }
 
 export interface World {
@@ -109,6 +128,12 @@ export interface World {
   readonly endedAt: number | null
   /** The player who owns every country, once somebody does. */
   readonly winner: string | null
+  /**
+   * The countries players have named a squire of their own country (`nameSquire`); a world stored
+   * before squires has none. The country's owner is the player who named it: a name is dropped
+   * when the country changes hands (`finishBattle`).
+   */
+  readonly squires?: readonly CountryCode[]
 }
 
 export interface NewPlayer {
@@ -128,10 +153,18 @@ export type WorldError = 'field' | 'players' | 'country'
 /**
  * Why a player can't attack a country: the world is won or over, the player is out (without lives
  * or countries, or not in this world), they own it already, it borders none of theirs, a battle is
- * going on for it or with whoever owns it or with the attacker as defender (`busy`), or its owner
- * isn't there (`locked`).
+ * going on for it or with whoever owns it or with the attacker as defender (`busy`), its owner
+ * isn't there (`locked`), or the helper they ask for isn't one of their squires, or they ask for
+ * one against a player's country (`helper`).
  */
-export type AttackError = 'world-over' | 'out' | 'own' | 'not-neighbour' | 'busy' | 'locked'
+export type AttackError =
+  'world-over' | 'out' | 'own' | 'not-neighbour' | 'busy' | 'locked' | 'helper'
+
+/**
+ * Why a player can't name a country a squire: the world is won or over, the player is out, the
+ * country isn't theirs, it is the country they began in, or it is a squire already.
+ */
+export type NameError = 'world-over' | 'out' | 'not-yours' | 'start' | 'already'
 
 /**
  * Whether a player is in: they have lives left and own a country. A player who is out can look,
@@ -232,6 +265,7 @@ export function checkAttack(
   attacker: string,
   country: CountryCode,
   present: ReadonlySet<string>,
+  helper: CountryCode | null = null,
 ):
   | { readonly ok: true; readonly defender: Defender }
   | { readonly ok: false; readonly error: AttackError } {
@@ -263,12 +297,20 @@ export function checkAttack(
     return { ok: false, error: 'busy' }
   }
   if (owner.kind === 'player' && !present.has(owner.id)) return { ok: false, error: 'locked' }
+  if (
+    helper !== null &&
+    (owner.kind === 'player' ||
+      !squiresOf(world, { kind: 'player', id: attacker }).includes(helper))
+  ) {
+    return { ok: false, error: 'helper' }
+  }
   return { ok: true, defender }
 }
 
 /**
- * Begins a battle for a country, when `checkAttack` allows it. A battle the attacker began before
- * and never finished is dropped: it changes nothing.
+ * Begins a battle for a country, when `checkAttack` allows it, with the attacker's helper (one of
+ * their squires, or none). A battle the attacker began before and never finished is dropped: it
+ * changes nothing. The helpers of both sides are kept in the battle when there are any.
  */
 export function startBattle(
   world: World,
@@ -277,18 +319,26 @@ export function startBattle(
   country: CountryCode,
   present: ReadonlySet<string>,
   now: number,
+  helper: CountryCode | null = null,
 ):
-  | { readonly ok: true; readonly world: World; readonly defender: Defender }
+  | {
+      readonly ok: true
+      readonly world: World
+      readonly defender: Defender
+      readonly helpers: Helpers
+    }
   | { readonly ok: false; readonly error: AttackError } {
-  const checked = checkAttack(world, map, attacker, country, present)
+  const checked = checkAttack(world, map, attacker, country, present, helper)
   if (!checked.ok) return checked
   const owner = world.owners[country]
   if (owner === undefined) return { ok: false, error: 'not-neighbour' }
+  const helpers = helpersOf(world, map, country, helper)
+  const helped = helpers.attacker !== null || helpers.defender !== null
   const fights = [
     ...world.fights.filter((fight) => fight.attacker !== attacker),
-    { country, attacker, defender: owner, since: now },
+    { country, attacker, defender: owner, since: now, ...(helped ? { helpers } : {}) },
   ]
-  return { ok: true, world: { ...world, fights }, defender: checked.defender }
+  return { ok: true, world: { ...world, fights }, defender: checked.defender, helpers }
 }
 
 /**
@@ -296,8 +346,9 @@ export function startBattle(
  * stored game. The attacker who wins gets the country; the attacker who loses loses a life and no
  * country, and with the last one all their countries go to whoever defended and they are out. A
  * draw changes nothing, and a defender never loses a life, though a player who loses their last
- * country while defending is out. Then the world is won when one player owns every country, and
- * over when every player is out.
+ * country while defending is out. Whoever helped changes none of it, and the names of the squires
+ * of every country that changed hands are dropped. Then the world is won when one player owns
+ * every country, and over when every player is out.
  */
 export function finishBattle(
   world: World,
@@ -338,7 +389,16 @@ export function finishBattle(
     }
   }
 
-  const battle: Battle = { country, attacker, defender: fight.defender, result, gameId, at: now }
+  const battle: Battle = {
+    country,
+    attacker,
+    defender: fight.defender,
+    result,
+    gameId,
+    at: now,
+    ...(fight.helpers === undefined ? {} : { helpers: fight.helpers }),
+  }
+  const squires = keptSquires(world, owners)
   const winner = soleOwner(owners)
   const over = winner !== null || !players.some((player) => isIn({ owners }, player))
   return {
@@ -347,12 +407,148 @@ export function finishBattle(
       ...world,
       players,
       owners,
+      ...(squires === undefined ? {} : { squires }),
       battles: [...world.battles, battle],
       fights: over ? [] : world.fights.filter((each) => each !== fight),
       endedAt: over ? now : null,
       winner,
     },
   }
+}
+
+/**
+ * Whose squire a country is: a player's, when that player named it and holds it (never the country
+ * they began in), or a bot country's, when it holds a country that isn't its own. Otherwise nobody's.
+ */
+export function squireOf(
+  world: Pick<World, 'owners' | 'players' | 'squires'>,
+  country: CountryCode,
+): Owner | null {
+  const owner = world.owners[country]
+  if (owner === undefined) return null
+  if (owner.kind === 'bot') return owner.country === country ? null : owner
+  const named = world.squires?.includes(country) === true
+  const start = world.players.find(({ id }) => id === owner.id)?.country
+  return named && start !== country ? owner : null
+}
+
+/** The squires of a leader, a player or a bot country, in the order of the world's owners. */
+export function squiresOf(
+  world: Pick<World, 'owners' | 'players' | 'squires'>,
+  leader: Owner,
+): CountryCode[] {
+  return Object.keys(world.owners).filter((code) => {
+    const of = squireOf(world, code)
+    return (
+      of !== null &&
+      (of.kind === 'player'
+        ? leader.kind === 'player' && leader.id === of.id
+        : leader.kind === 'bot' && leader.country === of.country)
+    )
+  })
+}
+
+/**
+ * The strongest of some squires: the highest level (hard, medium, easy), and on a tie the lower
+ * country code, so the answer is the same every time. Null when there are none.
+ */
+export function strongestSquire(
+  map: WorldMap,
+  squires: readonly CountryCode[],
+): CountryCode | null {
+  const rank: Record<BotLevel, number> = { easy: 0, medium: 1, hard: 2 }
+  let best: WorldCountry | undefined
+  for (const code of squires) {
+    const country = countryOf(map, code)
+    if (country === undefined) continue
+    const better =
+      best === undefined ||
+      rank[country.level] > rank[best.level] ||
+      (rank[country.level] === rank[best.level] && country.code < best.code)
+    if (better) best = country
+  }
+  return best?.code ?? null
+}
+
+/**
+ * A player names a country of theirs a squire of their own country: any number, none to begin with.
+ * Refused when the world is over, the player is out, the country isn't theirs, it is the country
+ * they began in, or it is a squire already. There is no way back.
+ */
+export function nameSquire(
+  world: World,
+  player: string,
+  country: CountryCode,
+):
+  { readonly ok: true; readonly world: World } | { readonly ok: false; readonly error: NameError } {
+  if (world.endedAt !== null) return { ok: false, error: 'world-over' }
+  const who = world.players.find(({ id }) => id === player)
+  if (who === undefined || !isIn(world, who)) return { ok: false, error: 'out' }
+  const owner = world.owners[country]
+  if (owner?.kind !== 'player' || owner.id !== player) return { ok: false, error: 'not-yours' }
+  if (who.country === country) return { ok: false, error: 'start' }
+  if (squireOf(world, country) !== null) return { ok: false, error: 'already' }
+  return { ok: true, world: { ...world, squires: [...(world.squires ?? []), country] } }
+}
+
+/**
+ * How a squire plays: the level of its own country, and the character of the leader when a bot
+ * country leads (`leader`), or its own country's when a person leads (`leader` null, a person has
+ * none). Null for a country that isn't on the map.
+ */
+export function helperBot(
+  map: WorldMap,
+  helper: CountryCode,
+  leader: CountryCode | null,
+): HelperBot | null {
+  const own = countryOf(map, helper)
+  if (own === undefined) return null
+  const leading = leader === null ? own : countryOf(map, leader)
+  return leading === undefined ? null : { level: own.level, character: leading.character }
+}
+
+/**
+ * Who helps each side in an attack on a country: the attacker's helper as they chose it (`helper`),
+ * and the defender's, which `helperOfDefender` says. `checkAttack` says whether the choice is
+ * allowed; this only answers.
+ */
+export function helpersOf(
+  world: World,
+  map: WorldMap,
+  country: CountryCode,
+  helper: CountryCode | null = null,
+): Helpers {
+  return { attacker: helper, defender: helperOfDefender(world, map, country) }
+}
+
+/**
+ * Who helps the defender of a country: against a player nobody; against a bot country the country
+ * itself when it is a squire of its holder (its holder plays for the win), and otherwise the
+ * strongest squire of the bot country that holds it.
+ */
+function helperOfDefender(world: World, map: WorldMap, country: CountryCode): CountryCode | null {
+  const owner = world.owners[country]
+  if (owner?.kind !== 'bot') return null
+  return squireOf(world, country) === null ? strongestSquire(map, squiresOf(world, owner)) : country
+}
+
+/** The names that stay after a battle: those of countries that still have the same owner. */
+function keptSquires(
+  world: World,
+  owners: Readonly<Record<CountryCode, Owner>>,
+): readonly CountryCode[] | undefined {
+  if (world.squires === undefined) return undefined
+  return world.squires.filter((code) => {
+    const before = world.owners[code]
+    const after = owners[code]
+    return (
+      before !== undefined &&
+      after !== undefined &&
+      before.kind === 'player' &&
+      after.kind === 'player' &&
+      before.id === after.id
+    )
+  })
 }
 
 /**

@@ -789,6 +789,32 @@ Issue #194, milestone `9 · Schildknapen`: a conquered country that helps its le
   Why: a person's accuracy should not depend on a bot's play.
   Alternatives: counting both.
 
+Issue #196: the rules of a world (`shared/world/rules.ts`). What they do is in [world.md](architecture/world.md), Rules.
+
+- **A person names a conquered country a squire, any number; a bot country starts with none and gets squires only by taking a player's countries, all of them with a last life** (2026-12-11, #196).
+  Alternatives: every conquered country automatically; at most three; groups of bot countries from a fixed table; a neighbour that helps.
+- **Each attack has one helper per side: the attacker's own choice (or none), and a bot country's strongest squire; when a squire is attacked, it is the helper and its holder plays for the win** (2026-12-11, #196).
+  Alternative: the strongest squire always.
+- **Squires help only against bot countries; between players nothing changes** (2026-12-11, #196).
+  Why: a duel between people stays fair and simple.
+- **Only the leader loses a life, a draw changes nothing** (2026-12-11, #196).
+  Why: a squire has nothing to lose, so nobody is punished for using one.
+- **A squire plays at the level of its own country, and like a country plays: the leader's character for a bot, its own for a person** (2026-12-11, #196).
+  Why: a measurement of 7 × 7 with five in a row found that a helper that blocks first cuts its own team's wins (a hard attacker against a medium country wins 40 % alone and 9 % with such a helper), while a helper that plays like any bot is as good as playing alone; and the skill of the helper decides a game more than its role: a stronger squire than the opponent's gives 10 to 30 points of wins, so the attacker's choice matters.
+  Alternative: a helper that blocks first.
+- **No way to take the name back** (2026-12-11, #196).
+  Why: naming costs nothing; one route and one button less.
+  Alternative: a button on the card.
+- **The strongest squire on a tie is the one with the lower country code** (2026-12-11, #196, to confirm by Vincent).
+  Why: the answer is the same every time, for the server, the app and a replay.
+  Alternatives: the larger land (the rules have only the level); the one named first.
+- **A name is one flat list in the world, the owner says whose it is, and a name is dropped when its country changes hands; a world stored before has none** (2026-12-11, #196).
+  Why: nothing is migrated, a country that changes hands is plain land of its new owner until they name it, and the same list needs no second place that can disagree with the owners.
+  Alternative: a list per player.
+- **A battle keeps its helpers only when there are any** (2026-12-11, #196).
+  Why: a battle without helpers is stored exactly as before, so older battles and every test of them read as they did.
+  Alternative: always keeping `helpers` with two nulls.
+
 ## The rules of a world
 
 Issue #153, part of #151. How they work is in [architecture/world.md](architecture/world.md), Rules.
