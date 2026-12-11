@@ -109,7 +109,11 @@ export function WorldPage({
       current = false
     }
   }, [api, id, token, attempt])
-  const loaded: Loaded = result?.attempt === attempt ? result.loaded : { status: 'loading' }
+  // While the world is loaded again the map that is there stays, so it doesn't flash.
+  const loaded: Loaded =
+    result?.attempt === attempt || result?.loaded.status === 'ready'
+      ? result.loaded
+      : { status: 'loading' }
   const fetched = loaded.status === 'ready' ? loaded.view : null
 
   // A world with more than one player is played together: its socket says who is there, what is
@@ -158,6 +162,8 @@ export function WorldPage({
   }
   const endedAt = view?.endedAt ?? null
   const reload = useCallback(() => {
+    // What the world says now is newer than the answer of an earlier hand-in.
+    setHanded(null)
     setAttempt((was) => was + 1)
   }, [])
 
