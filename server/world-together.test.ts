@@ -695,3 +695,44 @@ describe('the summary of a shared world for the archive', () => {
     })
   })
 })
+
+describe('squires in a shared world', () => {
+  it('sends every socket the new name, whoever named it', async () => {
+    const world = await annaAndBas()
+    const { host, session } = world
+    await join(world, 'look', STRANGER)
+    expect(host.lastState('bas').world.squires).toEqual([])
+    // Anna holds BBB, which she took from nobody here: make it hers by hand, as a won battle would.
+    const data = host.data
+    if (data === null) throw new Error('no world')
+    host.data = {
+      ...data,
+      world: { ...data.world, owners: { ...data.world.owners, DDD: { kind: 'player', id: '1' } } },
+    }
+    const named = await session.nameSquire(ANNA, 'DDD')
+    expect(named.ok).toBe(true)
+    for (const socket of ['anna', 'bas', 'look']) {
+      expect(host.lastState(socket).world.squires).toEqual(['DDD'])
+    }
+    // Bas cannot name Anna's country, and the refusal changes nothing for anybody.
+    expect(await session.nameSquire(BAS, 'AAA')).toEqual({ ok: false, error: 'not-yours' })
+    expect(host.lastState('bas').world.squires).toEqual(['DDD'])
+  })
+
+  it('refuses a helper against the country of a player, and lets the bot stand in alone', async () => {
+    const world = await annaAndBas()
+    const { host, session } = world
+    expect(await session.attack(ANNA, 'BBB', 'AAA')).toEqual({ ok: false, error: 'helper' })
+    expect(host.data?.world.fights).toEqual([])
+    const begun = await session.attack(ANNA, 'BBB', null)
+    if (!begun.ok) throw new Error(begun.error)
+    const answer = attackAnswerSchema.parse(begun.answer)
+    if (!('challenge' in answer)) throw new Error('no challenge')
+    host.time = answer.challenge.until
+    session.wake()
+    const attack = host.lastState('anna').attack
+    expect(attack).toMatchObject({ country: 'BBB', defender: { country: 'BBB' } })
+    expect(attack).not.toHaveProperty('helpers')
+    expect(host.data?.world.fights[0]).not.toHaveProperty('helpers')
+  })
+})

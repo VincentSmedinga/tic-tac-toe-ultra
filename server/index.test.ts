@@ -731,6 +731,66 @@ describe('a world', () => {
     expect((await handIn(attack.id, { moves: [] }, null)).status).toBe(401)
   })
 
+  it('refuses a squire it cannot name with the code of the rules, and an attack with a helper that is none', async () => {
+    const { env, id } = await made()
+    const squire = (body: unknown, token: string | null = TOKEN) =>
+      call(`/api/worlds/${id}/squires`, json(body, token), env)
+    const start = await squire({ country: 'NLD' })
+    expect([start.status, await start.json()]).toEqual([409, { error: 'start' }])
+    const notYours = await squire({ country: 'BEL' })
+    expect([notYours.status, await notYours.json()]).toEqual([409, { error: 'not-yours' }])
+    const stranger = await squire({ country: 'BEL' }, 'token-of-somebody-else')
+    expect([stranger.status, await stranger.json()]).toEqual([403, { error: 'not-player' }])
+    expect((await squire({ country: 'BEL' }, null)).status).toBe(401)
+    expect((await squire({ land: 'BEL' })).status).toBe(400)
+    expect((await call(`/api/worlds/${id}/squires`, undefined, env)).status).toBe(405)
+    const nowhere = await call(
+      '/api/worlds/abcdefghijklmnop/squires',
+      json({ country: 'BEL' }),
+      env,
+    )
+    expect([nowhere.status, await nowhere.json()]).toEqual([404, { error: 'no-world' }])
+
+    const attack = (helper: unknown) =>
+      call(`/api/worlds/${id}/attacks`, json({ country: 'BEL', helper }), env)
+    const notSquire = await attack('NLD')
+    expect([notSquire.status, await notSquire.json()]).toEqual([409, { error: 'helper' }])
+    expect((await attack(7)).status).toBe(400)
+    expect((await attack(null)).status).toBe(201)
+  })
+
+  it('names a squire after a win, shows it, and lets it help in the next attack', async () => {
+    const { env, id } = await made()
+    const begun = await call(`/api/worlds/${id}/attacks`, json({ country: 'BEL' }), env)
+    const attack = await begun.json<{ id: string; shapes: [string, string] }>()
+    const [cross, circle] = attack.shapes
+    const moves = [0, 1, 2, 3, 4].flatMap((x) => [
+      { player: cross, x, y: 0 },
+      ...(x < 4 ? [{ player: circle, x, y: 6 }] : []),
+    ])
+    await call(`/api/worlds/${id}/attacks/${attack.id}`, json({ moves }), env)
+
+    const named = await call(`/api/worlds/${id}/squires`, json({ country: 'BEL' }), env)
+    expect(named.status).toBe(200)
+    expect(named.headers.get('Cache-Control')).toBe('private, no-store')
+    expect(await named.json()).toMatchObject({ squires: ['BEL'], you: '1' })
+    const again = await call(`/api/worlds/${id}/squires`, json({ country: 'BEL' }), env)
+    expect([again.status, await again.json()]).toEqual([409, { error: 'already' }])
+    const seen = await call(`/api/worlds/${id}`, undefined, env)
+    expect(await seen.json()).toMatchObject({ squires: ['BEL'] })
+
+    const helped = await call(
+      `/api/worlds/${id}/attacks`,
+      json({ country: 'DEU', helper: 'BEL' }),
+      env,
+    )
+    expect(helped.status).toBe(201)
+    expect(await helped.json()).toMatchObject({
+      country: 'DEU',
+      helpers: { attacker: { country: 'BEL', level: 'easy', character: 'balanced' } },
+    })
+  })
+
   it('hands its WebSocket to the world, from this site only', async () => {
     const { env, forwarded, id } = await made()
     const upgrade = { Upgrade: 'websocket' }

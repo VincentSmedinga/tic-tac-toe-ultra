@@ -93,8 +93,12 @@ export class World extends DurableObject<Env> {
     return this.session().view(token)
   }
 
-  attack(token: string, country: CountryCode) {
-    return this.session().attack(token, country)
+  attack(token: string, country: CountryCode, helper?: CountryCode | null) {
+    return this.session().attack(token, country, helper)
+  }
+
+  nameSquire(token: string, country: CountryCode) {
+    return this.session().nameSquire(token, country)
   }
 
   handIn(token: string, attack: string, moves: Move[]) {
