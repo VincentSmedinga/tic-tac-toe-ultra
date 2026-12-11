@@ -50,12 +50,14 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 ## Bots in an invitation
 
 - `invite` takes `bots` (#139): one to four (`MAX_BOTS`), each with a level, a character and a shape of its own, counted with the people against the twelve of a room and the field (`house-protocol.test.ts`); never with `world`.
-- The house refuses a bot whose shape somebody in the house has (`heldShapes`: who has it open, who it keeps and the bots of its running games) with `shape-taken`; it doesn't hold the bots' shapes of an invitation.
+- The house refuses a bot whose shape somebody in the house has (`heldShapes`: who has it open, who it keeps and the bots of its games, running or between two rounds) with `shape-taken`; it doesn't hold the bots' shapes of an invitation.
 - The invitation keeps the bots, and the state's `invitation` says how many (`bots`), to the one who invites and to the invited.
 - When it starts, `seatsOf` makes the seats: the one who invited, those who said yes, then the bots in the order of the form; a bot whose shape somebody took meanwhile gets the first shape nobody has (`house-logic.test.ts`, `house-session.test.ts`).
 - `createForHouse` takes those seats (`HouseRoomSeat`: a person, or a bot with `ai` and a shape); the room plays the bots as any room does (#138, `room-logic.test.ts`).
 - The game of the house keeps the bots' shapes (`bots`), and the state's `games` has them after the players; bots never leave a room, so a rematch keeps them.
-- While that game runs its bots' shapes are held: `choose` answers `shape-taken`, `join` doesn't give one, and a guest doesn't bring one (`house-logic.test.ts`); the shape picker shows them as "<vorm>, van Bot 1" (`HousePage.test.tsx`).
+- Its bots' shapes are held for as long as the game is alive (`isAlive`: the house has heard from its room within a day), also between two rounds; a world holds none: `choose` answers `shape-taken`, `join` doesn't give one, and a guest doesn't bring one (`house-logic.test.ts`).
+- The state's `games` lists only the games being played; the state's `between` lists the bots' shapes of the games between two rounds, one list per game, newest first, and is left out when there are none (`house-session.test.ts`).
+- The shape picker and the bots of "Een spel beginnen" take both: a shape is shown as "<vorm>, van Bot 1" and no new bot gets it (`HousePage.test.tsx`, in Dutch, English and Frisian).
 
 ## Inviting to a world
 
