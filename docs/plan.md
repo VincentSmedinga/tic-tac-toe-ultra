@@ -813,6 +813,7 @@ Issue #196: the rules of a world (`shared/world/rules.ts`). What they do is in [
   Alternative: a list per player.
 - **A battle keeps its helpers only when there are any** (2026-12-11, #196).
   Why: a battle without helpers is stored exactly as before, so older battles and every test of them read as they did.
+  Alternative: always keeping `helpers` with two nulls.
 
 Issue #197: the server (`server/world-session.ts`). What it does is in [server.md](architecture/server.md), Worlds.
 
@@ -827,7 +828,7 @@ Issue #197: the server (`server/world-session.ts`). What it does is in [server.m
   Alternative: bots on the server.
 - **A kept battle names the helper of each side on its stored player, and the world's list of battles says who helped** (2026-12-11, #197).
   Why: the replay and the page of a game need to say who played, and a game without helpers reads exactly as before.
-  Alternative: always keeping `helpers` with two nulls.
+  Alternative: naming the helpers only in the config, so the stored players say nothing about them.
 
 ## The rules of a world
 
