@@ -347,8 +347,8 @@ export function startBattle(
  * country, and with the last one all their countries go to whoever defended and they are out. A
  * draw changes nothing, and a defender never loses a life, though a player who loses their last
  * country while defending is out. Whoever helped changes none of it, and the names of the squires
- * of every country that changed hands are dropped. Then the world is won when one player owns every country, and
- * over when every player is out.
+ * of every country that changed hands are dropped. Then the world is won when one player owns
+ * every country, and over when every player is out.
  */
 export function finishBattle(
   world: World,
