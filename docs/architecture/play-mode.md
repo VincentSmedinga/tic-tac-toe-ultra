@@ -16,6 +16,7 @@ The decision and its reasons are in [docs/plan.md](../plan.md), Full screen (iss
 - The Wake Lock keeps the screen on while the mode is on.
 - The board measures itself against its frame in container units, keeps the 2.75 rem cell minimum and scrolls what doesn't fit. Landscape puts the bar beside it.
 - The layer paints the look's backdrop and a wallpaper of its own, because the browser's real full screen draws nothing of the page behind it.
+- A battle with squires shows its two groups (`Sides`) in the bar instead of the row of the players, small, in a column on the right when turned (`Sides.css`).
 - The mode is never shared with the room; a test checks that nothing is sent.
 - The button and F are offered in an installed app too.
 - Tests: `src/play/playMode.test.tsx`, `src/online/OnlineGame.test.tsx`, `e2e/play-mode.spec.ts` and the stories "Volledig scherm".

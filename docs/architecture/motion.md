@@ -13,6 +13,7 @@ The decisions are in [docs/plan.md](../plan.md), Animations; the ideas are issue
 - Nothing flashes more than three times a second.
 - No animation library: the Web Animations API is enough.
 - The status line and screen readers are not touched.
+- A helper's mark (a squire's, dotted and 84 % of the size, see [board.md](board.md)) is written with the same plan as any mark, through its mask of dots; only strokes are animated and the dots stand still.
 - A new animation gets its variants in `arrival.ts` (or a file next to it), a test of the picker, and a story.
 
 ## How a shape is written (`src/motion/`)

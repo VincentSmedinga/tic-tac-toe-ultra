@@ -171,6 +171,21 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - What the world answered sets the result: won (the country, how many you have now, which you border now, easiest first), lost (the lives left; no country), a draw ("Nog een keer" asks for a new attack on the same country), or the end of the world.
 - A result is a polite status whose heading takes the focus; in play mode it takes the place of the buttons under the field.
 - "Kijk terug" is the replay of `/bot`.
+- A battle with squires (#198) has up to four bots on two shapes: the defender (the bot country that holds the country), and a helper on each side that has one (`attack.helpers`, each a country with its level and character).
+  The helper is a `BotPlayer` with `helper: true` on its side's shape, so a side has at most one bot of each kind (`botAt` of `computer.ts`).
+- `LocalPlay` asks the engine whose seat is next (`mover`) and never works it out: the reducer builds a move with the helper flag from it, `useComputerMove` picks the bot of that seat, and your own cells are blocked while a bot's seat is next.
+  The attacker's seat always begins, as before; its helper's marks are made by a bot after the usual pause (`botPause`), two bots in a row waiting as bots do.
+- The config of the game has `helpers` for the shapes whose side has one, so the moves handed in carry the flags the server expects (`BattleTeam.test.tsx`, against the real `WorldSession`, also the order attacker, defender, attacker's helper, defender's helper).
+- With a helper on either side the screen shows the two sides as two groups (`Sides`), each named for a screen reader ("Jij + Duitsland", "Frankrijk + Polen", a side alone by its leader's name), with its leader's colour on the edge, the hearts on "Jij" only and the helper with "schildknaap" and how it plays.
+  The side to move has `aria-current`, a tint and a thick line under it, so it isn't told by colour alone.
+  A battle with no helper has no groups, as before.
+- On a phone the groups stand above the field; on a wide screen (56 rem) they stand left of it, one above the other; in the full screen mode they sit in the bar, small and without their labels.
+- The status line names who plays by name, a helper too ("Duitsland denkt na…"), and says where a bot played, for a screen reader.
+- The result is as ever (`BattleEnd`).
+  A helper that made the line is named under it ("Duitsland maakte de vijf op een rij."), with the field's own row (`rowLabel`), and a lost battle says "Ook Duitsland verliest niets." beside the lost life of the leader, when the attacker had a helper.
+  A draw is as before.
+- `Battle` takes the finished game (`finished`) to know who made the line; `BattleEnd` is as small as it was and the screens that follow (naming a squire, choosing one, the replay) rely on `Battle`, `BattleEnd`, `Board`'s `squire` input and `Sides`, nothing else.
+- `WorldApi.attack` takes the attacker's helper: a country code, or `null` for alone; `WorldPage` sends `null` until a squire can be chosen on the card (#200).
 - The end of a world (`WorldEnd`) is won (the map's name, all its countries and the days it took: "Azië is van jou! Alle 48 landen, in 23 dagen.", with the small map in your colour, which the full screen mode leaves out) or over (the bot country that won the last battle takes all your countries), with "Nieuwe wereld" (the Wereld choice of "Tegen een bot"), "Naar Spellen", "Kijk terug" after a battle and "Bekijk de kaart".
 - A world that has ended opens on `WorldEnd`; its map has no attack to offer.
 - To somebody who is no player (no `you`) `WorldEnd` says only that the world has ended, never who won or lost (`WorldPage.test.tsx`).

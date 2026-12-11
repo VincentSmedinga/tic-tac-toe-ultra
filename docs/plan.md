@@ -830,6 +830,24 @@ Issue #197: the server (`server/world-session.ts`). What it does is in [server.m
   Why: the replay and the page of a game need to say who played, and a game without helpers reads exactly as before.
   Alternative: naming the helpers only in the config, so the stored players say nothing about them.
 
+Issue #198: the first screen, a battle with squires. What it does is in [world.md](architecture/world.md), A battle, and [board.md](architecture/board.md), A helper's marks.
+
+- **Two sides in two colours: each side has one shape, and a helper's marks are in its leader's shape, smaller (84 %) and dotted; a line of both counts together** (2026-12-11, #198).
+  Why: the contrast tested for the shape's colour (`palette.test.ts`) holds for the helper too, and the lines and the win are the side's, as the engine has it (#195).
+  Alternative: four shapes, a shape per player.
+- **Who played is always also in words** (2026-12-11, #198).
+  Why: a dotted, smaller mark is less visible, so each cell is named with who made it ("Rij 2, kolom 2: kruis, Duitsland, schildknaap van jou"), the status line says whose turn it is by name, and the side to move is told by a tint and a thick line, not by colour alone.
+  Alternative: the dots alone.
+- **The groups of the two sides only show when a side has a helper; a battle without helpers keeps the screen it has** (2026-12-12, #198).
+  Why: nothing changes for a battle against a country without squires, and the existing tests and what people know stay as they are.
+  Alternative: groups in every battle.
+- **A helper that makes the line is named in the result with the field's own words** (2026-12-12, #198).
+  Why: a world's field is not always five in a row (a field of your own is allowed), so "Duitsland maakte de vijf op een rij" takes its row from `rowLabel` ("de drie op een rij", "de zes op een rij") instead of saying five.
+  Alternative: always "de vijf".
+- **The app always sends `helper` with an attack, `null` until a squire can be chosen** (2026-12-12, #198, then #200).
+  Why: no field at all is an app from before squires and gets a battle without helpers (#197); `null` is "alone" and lets the server give the defender its helper.
+  Alternative: sending the field only when a squire is chosen, so nobody would meet a defender's helper until #200.
+
 ## The rules of a world
 
 Issue #153, part of #151. How they work is in [architecture/world.md](architecture/world.md), Rules.
