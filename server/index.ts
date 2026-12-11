@@ -176,6 +176,7 @@ const WORLD_STATUS: Readonly<Record<WorldErrorCode, number>> = {
   'not-neighbour': 409,
   busy: 409,
   locked: 409,
+  helper: 409,
 }
 
 function worldError(error: WorldErrorCode): Response {

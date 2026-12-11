@@ -4,12 +4,18 @@ import {
   createWorld,
   defenderOf,
   finishBattle,
+  helperBot,
+  helpersOf,
   isIn,
+  nameSquire,
+  squireOf,
+  squiresOf,
   startBattle,
+  strongestSquire,
   START_LIVES,
   worldDays,
 } from './rules.ts'
-import type { AttackError, BattleResult, NewPlayer, World, WorldMap } from './rules.ts'
+import type { AttackError, BattleResult, NewPlayer, Owner, World, WorldMap } from './rules.ts'
 
 /**
  * A small hand-made map: a row of countries over land, AAA – BBB – CCC – EEE – FFF, and the island DDD,
@@ -440,5 +446,345 @@ describe('how long a world lasted', () => {
     // 23:30 on 27 March 2027 in winter time; 24 hours later it is 00:30 on 29 March in summer time.
     const before = { ...world(), startedAt: Date.UTC(2027, 2, 27, 22, 30) }
     expect(worldDays(before, Date.UTC(2027, 2, 28, 22, 30))).toBe(2)
+  })
+})
+
+/** The same world with some countries held by somebody else, to set a situation up. */
+function hold(current: World, owners: Readonly<Record<string, Owner>>): World {
+  return { ...current, owners: { ...current.owners, ...owners } }
+}
+
+/** Names a country a squire, and expects it to be allowed. */
+function named(current: World, player: string, country: string): World {
+  const made = nameSquire(current, player, country)
+  if (!made.ok) throw new Error(`naming ${country} was refused: ${made.error}`)
+  return made.world
+}
+
+const ann1: Owner = { kind: 'player', id: 'ann' }
+const bobOwner: Owner = { kind: 'player', id: 'bob' }
+const bot = (country: string): Owner => ({ kind: 'bot', country })
+
+describe('a squire', () => {
+  it('is nobody in a new world, and in one stored before squires', () => {
+    const fresh = world([ann, bob])
+    expect(Object.keys(fresh.owners).filter((code) => squireOf(fresh, code) !== null)).toEqual([])
+    expect(fresh.squires).toBeUndefined()
+    expect(squiresOf(fresh, ann1)).toEqual([])
+    expect(squiresOf({ ...fresh, squires: [] }, ann1)).toEqual([])
+    // A world as an older server stored it has no `squires` at all, and finishing a battle in it
+    // doesn't add one.
+    const after = battle(fresh, 'ann', 'BBB', 'attacker')
+    expect('squires' in after).toBe(false)
+  })
+
+  it('is a country a player named, until it changes hands', () => {
+    const won = battle(world([ann, bob]), 'ann', 'BBB', 'attacker')
+    expect(squireOf(won, 'BBB')).toBeNull()
+    const ok = named(won, 'ann', 'BBB')
+    expect(squireOf(ok, 'BBB')).toEqual(ann1)
+    expect(squiresOf(ok, ann1)).toEqual(['BBB'])
+    expect(squiresOf(ok, bobOwner)).toEqual([])
+    // Naming costs nothing: the same countries are still yours.
+    expect(ok.owners).toEqual(won.owners)
+    expect(ok.players).toEqual(won.players)
+    // A bot country that holds it has it as its squire, whatever the name.
+    expect(squireOf(hold(ok, { BBB: bot('CCC') }), 'BBB')).toEqual(bot('CCC'))
+  })
+
+  it('is any number of countries, in the order of the map', () => {
+    const three = ['BBB', 'CCC'].reduce(
+      (current, country) => named(battle(current, 'ann', country, 'attacker'), 'ann', country),
+      world([ann, bob]),
+    )
+    expect(squiresOf(three, ann1)).toEqual(['BBB', 'CCC'])
+  })
+
+  it('is refused a name when it is not yours, the country you began in, one already or out', () => {
+    const won = battle(world([ann, bob]), 'ann', 'BBB', 'attacker')
+    const refused = (current: World, player: string, country: string) => {
+      const made = nameSquire(current, player, country)
+      if (made.ok) throw new Error('the name was allowed')
+      return made.error
+    }
+    expect(refused(won, 'ann', 'CCC')).toBe('not-yours')
+    expect(refused(won, 'ann', 'EEE')).toBe('not-yours')
+    expect(refused(won, 'ann', 'ZZZ')).toBe('not-yours')
+    expect(refused(won, 'ann', 'AAA')).toBe('start')
+    expect(refused(won, 'eve', 'BBB')).toBe('out')
+    expect(refused(named(won, 'ann', 'BBB'), 'ann', 'BBB')).toBe('already')
+
+    // The country you began in stays unnameable after it was lost and won back.
+    const lostAndBack = hold(won, { AAA: bot('BBB') })
+    expect(refused(hold(lostAndBack, { AAA: ann1 }), 'ann', 'AAA')).toBe('start')
+
+    const alone = [1, 2, 3].reduce((current) => battle(current, 'ann', 'BBB', 'defender'), world())
+    expect(alone.endedAt).not.toBeNull()
+    expect(refused(alone, 'ann', 'AAA')).toBe('world-over')
+
+    const annOut = [1, 2, 3].reduce(
+      (current) => battle(current, 'ann', 'BBB', 'defender'),
+      world([ann, bob]),
+    )
+    expect(annOut.endedAt).toBeNull()
+    expect(refused(annOut, 'ann', 'AAA')).toBe('out')
+  })
+
+  it('of a bot country is a country it holds that is not its own', () => {
+    const taken = hold(world([ann, bob]), { BBB: bot('CCC'), DDD: bot('CCC') })
+    expect(squireOf(taken, 'BBB')).toEqual(bot('CCC'))
+    expect(squiresOf(taken, bot('CCC'))).toEqual(['BBB', 'DDD'])
+    expect(squireOf(taken, 'CCC')).toBeNull()
+    expect(squiresOf(taken, bot('FFF'))).toEqual([])
+    expect(squiresOf(taken, bot('BBB'))).toEqual([])
+    // A name has no say over a bot country's squires.
+    expect(squireOf({ ...taken, squires: ['BBB', 'CCC'] }, 'CCC')).toBeNull()
+  })
+
+  it('of a bot country is every country a player had when it took their last life', () => {
+    // Ann takes BBB, names it, and loses her three lives against CCC.
+    const lost = [1, 2, 3].reduce(
+      (current) => battle(current, 'ann', 'CCC', 'defender'),
+      named(battle(world([ann, bob]), 'ann', 'BBB', 'attacker'), 'ann', 'BBB'),
+    )
+    expect(lost.owners.AAA).toEqual(bot('CCC'))
+    expect(lost.owners.BBB).toEqual(bot('CCC'))
+    expect(squiresOf(lost, bot('CCC'))).toEqual(['AAA', 'BBB'])
+    expect(squiresOf(lost, ann1)).toEqual([])
+    expect(lost.squires).toEqual([])
+  })
+
+  it('loses its name when somebody conquers the country', () => {
+    // Bob names FFF; Ann takes BBB, CCC, EEE and then FFF from Bob.
+    const bobHasFFF = named(battle(world([ann, bob]), 'bob', 'FFF', 'attacker'), 'bob', 'FFF')
+    expect(squireOf(bobHasFFF, 'FFF')).toEqual(bobOwner)
+    const annNear = ['BBB', 'CCC'].reduce(
+      (current, country) => battle(current, 'ann', country, 'attacker'),
+      bobHasFFF,
+    )
+    expect(annNear.squires).toEqual(['FFF'])
+    const takesEEE = battle(annNear, 'ann', 'EEE', 'attacker')
+    expect(takesEEE.squires).toEqual(['FFF'])
+    const takesFFF = battle(takesEEE, 'ann', 'FFF', 'attacker')
+    expect(takesFFF.owners.FFF).toEqual(ann1)
+    expect(takesFFF.squires).toEqual([])
+    expect(squireOf(takesFFF, 'FFF')).toBeNull()
+  })
+
+  it('keeps the names of the countries that did not change hands', () => {
+    const near = named(battle(world([ann, bob]), 'ann', 'BBB', 'attacker'), 'ann', 'BBB')
+    const more = battle(near, 'ann', 'CCC', 'attacker')
+    expect(more.squires).toEqual(['BBB'])
+    expect(battle(more, 'ann', 'EEE', 'draw').squires).toEqual(['BBB'])
+    expect(battle(more, 'ann', 'EEE', 'defender').squires).toEqual(['BBB'])
+  })
+})
+
+describe('the strongest squire', () => {
+  it('is the highest level, and on a tie the lower country code', () => {
+    expect(strongestSquire(map, [])).toBeNull()
+    expect(strongestSquire(map, ['DDD', 'BBB', 'AAA'])).toBe('BBB')
+    expect(strongestSquire(map, ['BBB', 'FFF', 'CCC'])).toBe('CCC')
+    expect(strongestSquire(map, ['FFF', 'CCC', 'BBB'])).toBe('CCC')
+    expect(strongestSquire(map, ['DDD', 'AAA'])).toBe('AAA')
+    expect(strongestSquire(map, ['AAA', 'DDD'])).toBe('AAA')
+    expect(strongestSquire(map, ['ZZZ', 'EEE'])).toBe('EEE')
+  })
+})
+
+describe('who helps in an attack', () => {
+  // Ann holds AAA, BBB and CCC; BBB and CCC are her squires. Bob holds EEE.
+  function annNamed(): World {
+    const base = hold(world([ann, bob]), { BBB: ann1, CCC: ann1 })
+    return named(named(base, 'ann', 'BBB'), 'ann', 'CCC')
+  }
+
+  it('accepts an attacker helper that is one of their squires, or none', () => {
+    const w = annNamed()
+    // FFF and DDD are bots': Ann borders DDD over sea from AAA and FFF from none, so use DDD.
+    expect(checkAttack(w, map, 'ann', 'DDD', everybody)).toMatchObject({ ok: true })
+    expect(checkAttack(w, map, 'ann', 'DDD', everybody, null)).toMatchObject({ ok: true })
+    expect(checkAttack(w, map, 'ann', 'DDD', everybody, 'BBB')).toMatchObject({ ok: true })
+    expect(checkAttack(w, map, 'ann', 'DDD', everybody, 'CCC')).toMatchObject({ ok: true })
+  })
+
+  it('refuses a helper that is not their squire, is the country attacked or began the game', () => {
+    const w = annNamed()
+    const helperRefusal = (helper: string, country = 'DDD') => {
+      const checked = checkAttack(w, map, 'ann', country, everybody, helper)
+      return checked.ok ? 'allowed' : checked.error
+    }
+    expect(helperRefusal('AAA')).toBe('helper')
+    expect(helperRefusal('FFF')).toBe('helper')
+    expect(helperRefusal('EEE')).toBe('helper')
+    expect(helperRefusal('DDD')).toBe('helper')
+    expect(helperRefusal('ZZZ')).toBe('helper')
+    // A country of hers that is not named is not a squire.
+    const plain = hold(world([ann, bob]), { BBB: ann1 })
+    expect(checkAttack(plain, map, 'ann', 'DDD', everybody, 'BBB')).toEqual({
+      ok: false,
+      error: 'helper',
+    })
+    // Bob is no squire holder either, and the helper of one player is not another's.
+    expect(checkAttack(w, map, 'bob', 'FFF', everybody, 'BBB')).toEqual({
+      ok: false,
+      error: 'helper',
+    })
+  })
+
+  it('refuses any helper in an attack on the country of a player, and still allows the attack', () => {
+    const w = annNamed()
+    expect(checkAttack(w, map, 'ann', 'EEE', everybody)).toMatchObject({ ok: true })
+    expect(checkAttack(w, map, 'ann', 'EEE', everybody, 'BBB')).toEqual({
+      ok: false,
+      error: 'helper',
+    })
+    expect(startBattle(w, map, 'ann', 'EEE', everybody, START, 'BBB')).toEqual({
+      ok: false,
+      error: 'helper',
+    })
+  })
+
+  it('keeps the other reasons first', () => {
+    const w = annNamed()
+    expect(checkAttack(w, map, 'ann', 'AAA', everybody, 'BBB')).toEqual({ ok: false, error: 'own' })
+    expect(checkAttack(w, map, 'eve', 'DDD', everybody, 'BBB')).toEqual({ ok: false, error: 'out' })
+  })
+
+  it('is the strongest squire of the bot country that holds the attacked country', () => {
+    // Ann at AAA attacks BBB, which CCC holds together with DDD and FFF (a hard squire).
+    const w = hold(world([ann, bob]), {
+      BBB: bot('BBB'),
+      DDD: bot('BBB'),
+      CCC: bot('BBB'),
+      FFF: bot('BBB'),
+    })
+    expect(squiresOf(w, bot('BBB'))).toEqual(['CCC', 'DDD', 'FFF'])
+    expect(helpersOf(w, map, 'BBB')).toEqual({ attacker: null, defender: 'CCC' })
+    expect(helpersOf(w, map, 'BBB', 'AAA')).toEqual({ attacker: 'AAA', defender: 'CCC' })
+  })
+
+  it('is the attacked squire itself when the country is a squire of its holder', () => {
+    const w = hold(world([ann, bob]), { BBB: bot('CCC'), DDD: bot('CCC'), CCC: bot('CCC') })
+    expect(helpersOf(w, map, 'BBB').defender).toBe('BBB')
+    expect(helpersOf(w, map, 'DDD').defender).toBe('DDD')
+    // The holder itself is helped by its strongest squire: BBB.
+    expect(helpersOf(w, map, 'CCC').defender).toBe('BBB')
+  })
+
+  it('is nobody when the holder has none, and nobody against a player', () => {
+    const w = world([ann, bob])
+    expect(helpersOf(w, map, 'BBB')).toEqual({ attacker: null, defender: null })
+    expect(helpersOf(w, map, 'EEE')).toEqual({ attacker: null, defender: null })
+    const bobsOwn = hold(w, { FFF: bobOwner })
+    expect(helpersOf(named(bobsOwn, 'bob', 'FFF'), map, 'EEE').defender).toBeNull()
+    expect(helpersOf(named(bobsOwn, 'bob', 'FFF'), map, 'FFF').defender).toBeNull()
+  })
+
+  it('is recorded in the battle, which keeps meaning the same if the world changes', () => {
+    const w = hold(annNamed(), { EEE: bot('FFF'), DDD: bot('DDD') })
+    const started = startBattle(w, map, 'ann', 'DDD', everybody, START, 'CCC')
+    if (!started.ok) throw new Error(started.error)
+    expect(started.helpers).toEqual({ attacker: 'CCC', defender: null })
+    expect(started.world.fights).toEqual([
+      {
+        country: 'DDD',
+        attacker: 'ann',
+        defender: bot('DDD'),
+        since: START,
+        helpers: { attacker: 'CCC', defender: null },
+      },
+    ])
+    const finished = finishBattle(started.world, {
+      country: 'DDD',
+      attacker: 'ann',
+      result: 'attacker',
+      gameId: 'g',
+      now: START + 1,
+    })
+    if (!finished.ok) throw new Error(finished.error)
+    expect(finished.world.battles).toMatchObject([
+      { country: 'DDD', helpers: { attacker: 'CCC', defender: null } },
+    ])
+  })
+
+  it('leaves no record in a battle without helpers, as before', () => {
+    const after = battle(world([ann, bob]), 'ann', 'BBB', 'attacker')
+    expect(after.battles[0]).not.toHaveProperty('helpers')
+    const started = startBattle(world(), map, 'ann', 'BBB', everybody, START)
+    if (!started.ok) throw new Error(started.error)
+    expect(started.helpers).toEqual({ attacker: null, defender: null })
+    expect(started.world.fights[0]).not.toHaveProperty('helpers')
+  })
+})
+
+describe('how a squire plays', () => {
+  it("has its own country's level and the leader's character when a bot country leads", () => {
+    expect(helperBot(map, 'BBB', 'CCC')).toEqual({ level: 'medium', character: 'wild' })
+    expect(helperBot(map, 'FFF', 'AAA')).toEqual({ level: 'hard', character: 'balanced' })
+  })
+
+  it("has its own country's level and character when a person leads", () => {
+    expect(helperBot(map, 'BBB', null)).toEqual({ level: 'medium', character: 'defender' })
+    expect(helperBot(map, 'DDD', null)).toEqual({ level: 'easy', character: 'attacker' })
+  })
+
+  it('is nobody for a country that is not on the map', () => {
+    expect(helperBot(map, 'ZZZ', null)).toBeNull()
+    expect(helperBot(map, 'BBB', 'ZZZ')).toBeNull()
+  })
+})
+
+describe('a battle with helpers', () => {
+  const results: readonly BattleResult[] = ['attacker', 'defender', 'draw']
+
+  function sameBattle(result: BattleResult, lastLife = false) {
+    const base = hold(world([ann, bob]), { BBB: ann1 })
+    const squires = named(base, 'ann', 'BBB')
+    const prepared = (current: World) =>
+      lastLife
+        ? {
+            ...current,
+            players: current.players.map((p) => (p.id === 'ann' ? { ...p, lives: 1 } : p)),
+          }
+        : current
+    const run = (current: World, helper: string | null) => {
+      const started = startBattle(prepared(current), map, 'ann', 'DDD', everybody, START, helper)
+      if (!started.ok) throw new Error(started.error)
+      const finished = finishBattle(started.world, {
+        country: 'DDD',
+        attacker: 'ann',
+        result,
+        gameId: 'g',
+        now: START + 1,
+      })
+      if (!finished.ok) throw new Error(finished.error)
+      return finished.world
+    }
+    return { plain: run(base, null), helped: run(squires, 'BBB') }
+  }
+
+  it.each(results)('ends with the same owners and lives as without one: %s', (result) => {
+    const { plain, helped } = sameBattle(result)
+    expect(helped.owners).toEqual(plain.owners)
+    expect(helped.players).toEqual(plain.players)
+    expect(helped.endedAt).toEqual(plain.endedAt)
+    expect(helped.battles.map(({ result: each }) => each)).toEqual([result])
+  })
+
+  it('costs only the attacker a life when it is lost, and a draw nothing', () => {
+    expect(lives(sameBattle('defender').helped, 'ann')).toBe(2)
+    expect(lives(sameBattle('draw').helped, 'ann')).toBe(3)
+    expect(lives(sameBattle('attacker').helped, 'ann')).toBe(3)
+    expect(lives(sameBattle('defender').helped, 'bob')).toBe(3)
+  })
+
+  it("gives every country of the attacker's last life to the defender, squires too", () => {
+    const { plain, helped } = sameBattle('defender', true)
+    expect(helped.owners).toEqual(plain.owners)
+    expect(helped.owners.BBB).toEqual(bot('DDD'))
+    expect(helped.owners.AAA).toEqual(bot('DDD'))
+    expect(squiresOf(helped, bot('DDD'))).toEqual(['AAA', 'BBB'])
+    expect(helped.squires).toEqual([])
   })
 })
