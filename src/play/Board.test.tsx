@@ -519,3 +519,77 @@ describe('a field with an outline', () => {
     expect(cell(1, 7).tabIndex).toBe(0)
   })
 })
+
+describe('a side’s helper', () => {
+  /** 2 against 1: the cross has a helper, which makes the third mark of the cross (move 2). */
+  const team = () => {
+    let game = board({ width: 5, height: 5, winLength: 4, helpers: ['cross'] })
+    const moves = [
+      { player: 'cross', x: 0, y: 0 },
+      { player: 'circle', x: 4, y: 4 },
+      { player: 'cross', x: 1, y: 0, helper: true as const },
+      { player: 'circle', x: 4, y: 3 },
+    ]
+    for (const move of moves) {
+      const result = applyMove(game, move)
+      if (!result.ok) throw new Error(`refused ${JSON.stringify(move)}`)
+      game = result.state
+    }
+    return game
+  }
+  const squire = (side: string) =>
+    side === 'cross' ? { name: 'Duitsland', leader: null } : undefined
+
+  it('is drawn in its side’s shape and colour, smaller and dotted, which a leader’s mark isn’t', () => {
+    render(<Board game={team()} onPlay={vi.fn()} squire={squire} />)
+    const leader = screen.getByRole('button', { name: /^Rij 1, kolom 1:/ }).querySelector('svg')
+    const helper = screen.getByRole('button', { name: /^Rij 1, kolom 2:/ }).querySelector('svg')
+    expect(leader).not.toHaveAttribute('data-helper')
+    expect(leader?.querySelector('mask')).toBeNull()
+    expect(helper).toHaveAttribute('data-helper')
+    // The same colour, so the contrast tested for the shape holds for its helper (palette.test.ts).
+    expect(helper?.style.stroke).toBe(leader?.style.stroke)
+    expect(helper?.style.stroke).toBe('var(--shape-cross)')
+    // Through a mask of dots, and at 84 % of its size.
+    expect(helper?.querySelector('mask pattern, defs pattern')).not.toBeNull()
+    expect(helper?.querySelector('g[mask] > g')?.getAttribute('transform')).toContain('scale(0.84)')
+    // Written in with the same strokes as any mark.
+    expect(helper?.querySelectorAll('path').length).toBe(leader?.querySelectorAll('path').length)
+  })
+
+  it('says who made a mark in words: the leader’s is as ever, the helper’s names it and its leader', () => {
+    render(<Board game={team()} onPlay={vi.fn()} squire={squire} />)
+    expect(screen.getByRole('button', { name: 'Rij 1, kolom 1: kruis' })).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Rij 1, kolom 2: kruis, Duitsland, schildknaap van jou' }),
+    ).toBeVisible()
+    // The other side's mark has no helper to name.
+    expect(screen.getByRole('button', { name: 'Rij 5, kolom 5: cirkel' })).toBeVisible()
+  })
+
+  it('names the leader of a helper that isn’t yours', () => {
+    render(
+      <Board
+        game={team()}
+        onPlay={vi.fn()}
+        squire={() => ({ name: 'Polen', leader: 'Frankrijk' })}
+      />,
+    )
+    expect(
+      screen.getByRole('button', {
+        name: 'Rij 1, kolom 2: kruis, Polen, schildknaap van Frankrijk',
+      }),
+    ).toBeVisible()
+  })
+
+  it('is told by its flag alone: a board without a way to name it still draws the dots', () => {
+    render(<Board game={team()} onPlay={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Rij 1, kolom 2: kruis' })).toHaveAttribute(
+      'data-helper',
+    )
+  })
+
+  it('never puts a gap or a border on a cell for it', () => {
+    expect(gameCss).not.toMatch(/\.cell\[data-helper\][^{]*\{[^}]*(border|gap|margin)/)
+  })
+})
