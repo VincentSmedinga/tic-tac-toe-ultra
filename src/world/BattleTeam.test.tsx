@@ -29,12 +29,13 @@ const text = (language: LanguageId, key: string, values: Record<string, string> 
   )
 const country = (language: LanguageId, code: string) => text(language, `world.country.${code}`)
 
-function squired(): World {
+function squired(frances = true): World {
   const world = worldWith(['NLD', 'BEL'])
   return {
     ...world,
     squires: ['BEL'],
-    owners: { ...world.owners, LUX: { kind: 'bot', country: 'FRA' } },
+    // France has a squire of its own, or none: then only you have a helper.
+    owners: frances ? { ...world.owners, LUX: { kind: 'bot', country: 'FRA' } } : world.owners,
   }
 }
 
@@ -361,6 +362,60 @@ describe('handing in a battle with squires', () => {
     await user.click(await screen.findByRole('button', { name: text('fy', 'world.result.toMap') }))
     expect(stale).toHaveBeenCalled()
     expect(fake.world().owners.FRA).toEqual({ kind: 'player', id: '1' })
+  })
+})
+
+describe('a battle with a helper on your side only', () => {
+  it('plays attacker, defender, attacker’s helper, defender, and blocks you while your helper is to move', async () => {
+    const fake = fakeWorld({ world: squired(false), token: TOKEN })
+    const asked: string[] = []
+    const left: [number, number][] = [
+      [7, 1],
+      [7, 2],
+    ]
+    let release: () => void = () => undefined
+    const think: Thinker = (state, side) => {
+      const seat = mover(state)
+      const mine = side === state.config.players[0]
+      asked.push(`${mine ? 'A' : 'D'}${seat?.helper ? '+' : ''}`)
+      if (mine) {
+        // Your helper takes its time, so the board can be looked at while it is its seat.
+        return new Promise<Cell | null>((resolve) => {
+          release = () => {
+            resolve({ y: 0, x: 1 })
+          }
+        })
+      }
+      const next = left.shift()
+      return Promise.resolve(next ? { y: next[0] - 1, x: next[1] - 1 } : null)
+    }
+    const { user, attack } = await begin('nl', 'BEL', think, fake)
+    expect(attack.helpers).toEqual({
+      attacker: expect.objectContaining({ country: 'BEL' }) as unknown,
+      defender: null,
+    })
+    await play(user, [[1, 1]])
+    await waitFor(() => {
+      expect(asked).toEqual(['D', 'A+'])
+    })
+    // Your side is the one to move, but its seat is the helper's, a bot's: nothing can be played.
+    expect(cell(1, 3)).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('België denkt na…')
+    expect(screen.getByRole('group', { name: 'Jij + België' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+    await act(async () => {
+      release()
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(cell(1, 3)).toHaveAttribute('aria-disabled', 'false')
+    })
+    // Then the defender, alone on its side, and your own turn again.
+    expect(asked).toEqual(['D', 'A+', 'D'])
+    expect(cell(1, 2)).toHaveAccessibleName('Rij 1, kolom 2: kruis, België, schildknaap van jou')
+    expect(screen.getByRole('group', { name: 'Frankrijk' })).toBeVisible()
   })
 })
 

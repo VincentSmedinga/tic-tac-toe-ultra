@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
@@ -45,9 +45,7 @@ describe('Sides', () => {
     render(<Sides sides={SIDES} turn="cross" />)
     const mine = screen.getByRole('group', { name: 'Jij + Duitsland' })
     expect(mine.style.getPropertyValue('--side')).toBe('var(--shape-cross)')
-    const [leader, helper] = within(mine).getAllByText(/./).length
-      ? mine.querySelectorAll('svg')
-      : []
+    const [leader, helper] = mine.querySelectorAll('svg')
     expect(leader).not.toHaveAttribute('data-helper')
     expect(helper).toHaveAttribute('data-helper')
   })
