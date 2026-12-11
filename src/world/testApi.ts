@@ -192,6 +192,7 @@ export function viewOf(world: World, map: WorldMapId = 'europe'): WorldView {
     players: [...world.players],
     battles: [...world.battles],
     fights: [...world.fights],
+    squires: [...(world.squires ?? [])],
     you: '1',
   }
 }

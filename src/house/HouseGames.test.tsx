@@ -94,6 +94,7 @@ function view(
   return {
     id,
     map: 'europe',
+    squires: [],
     field: FIELD,
     players: players.map(([name, shape], index) => ({
       id: String(index + 1),

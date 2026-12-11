@@ -272,6 +272,7 @@ describe('the worlds of a house', () => {
           owners: {},
           battles: [],
           fights: [],
+          squires: [],
           startedAt: 0,
           endedAt: 1,
           winner: '1',

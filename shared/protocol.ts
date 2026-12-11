@@ -236,6 +236,11 @@ export const storedPlayerSchema = z.object({
   name: z.string().optional(),
   ai: botSchema.optional(),
   country: countrySchema.optional(),
+  /**
+   * The squire that helped this side of a world's battle: its country and its bot. A game kept
+   * before squires, or without a helper, has none.
+   */
+  helper: z.object({ country: countrySchema, ai: botSchema }).optional(),
 })
 export type StoredPlayer = z.infer<typeof storedPlayerSchema>
 

@@ -630,3 +630,319 @@ describe('the summary for the archive', () => {
     })
   })
 })
+
+/**
+ * A world in which Anna (1) holds AAA, which she began in, and BBB, which she named a squire; the
+ * bot country CCC holds itself and DDD, which is its squire. So an attack on CCC meets CCC's squire
+ * DDD, and an attack on DDD is helped by DDD itself, for its holder CCC.
+ */
+async function squireWorld() {
+  const world = await madeWorld()
+  const data = world.data()
+  if (data === null) throw new Error('no world')
+  world.setData({
+    ...data,
+    world: {
+      ...data.world,
+      owners: {
+        AAA: { kind: 'player', id: '1' },
+        BBB: { kind: 'player', id: '1' },
+        CCC: { kind: 'bot', country: 'CCC' },
+        DDD: { kind: 'bot', country: 'CCC' },
+      },
+      squires: ['BBB'],
+    },
+  })
+  return world
+}
+
+async function attackedWith(
+  world: ReturnType<typeof fakeWorld>,
+  country: string,
+  helper?: string | null,
+): Promise<Attack> {
+  const begun = await world.session.attack(TOKEN, country, helper)
+  if (!begun.ok) throw new Error(`the attack on ${country} was refused: ${begun.error}`)
+  return attackSchema.parse(begun.answer)
+}
+
+/**
+ * The moves of a team battle: the cells in order, sides taking turns, and in a side with a helper
+ * every second mark of the side (the odd rounds) is the helper's.
+ */
+function teamMoves(
+  shapes: readonly [ShapeId, ShapeId],
+  cells: readonly [number, number][],
+  helped: readonly (0 | 1)[],
+): Move[] {
+  return cells.map(([x, y], index) => {
+    const side = (index % 2) as 0 | 1
+    const helper = Math.floor(index / 2) % 2 === 1 && helped.includes(side)
+    return { player: shapes[side], x, y, ...(helper ? { helper: true as const } : {}) }
+  })
+}
+
+describe('naming a squire', () => {
+  it('names a conquered country a squire and answers the world with its name', async () => {
+    const world = await madeWorld()
+    await handedIn(world, await attacked(world, 'BBB'), ATTACKER_WINS)
+    const before = await world.session.view(TOKEN)
+    if (!before.ok) throw new Error(before.error)
+    expect(before.world.squires).toEqual([])
+
+    const named = await world.session.nameSquire(TOKEN, 'BBB')
+    if (!named.ok) throw new Error(named.error)
+    expect(worldViewSchema.parse(named.world).squires).toEqual(['BBB'])
+    expect(named.world.you).toBe('1')
+    const seen = await world.session.view(null)
+    if (!seen.ok) throw new Error(seen.error)
+    expect(seen.world.squires).toEqual(['BBB'])
+  })
+
+  it('refuses the country of a bot, with not-yours', async () => {
+    const world = await madeWorld()
+    expect(await refusal(world.session.nameSquire(TOKEN, 'BBB'))).toBe('not-yours')
+  })
+
+  it('refuses the country the player began in, with start', async () => {
+    const world = await madeWorld()
+    expect(await refusal(world.session.nameSquire(TOKEN, 'AAA'))).toBe('start')
+  })
+
+  it('refuses a squire that is named already, with already', async () => {
+    const world = await squireWorld()
+    expect(await refusal(world.session.nameSquire(TOKEN, 'BBB'))).toBe('already')
+  })
+
+  it('refuses a token that is not in the world, with not-player, and a world that was never made', async () => {
+    const world = await squireWorld()
+    expect(await refusal(world.session.nameSquire(OTHER, 'BBB'))).toBe('not-player')
+    expect(await refusal(fakeWorld().session.nameSquire(TOKEN, 'BBB'))).toBe('no-world')
+  })
+
+  it('refuses a world that is over, and a player who is out', async () => {
+    const over = await madeWorld()
+    await handedIn(over, await attacked(over, 'BBB'), ATTACKER_WINS)
+    const data = over.data()
+    if (data === null) throw new Error('no world')
+    over.setData({ ...data, world: { ...data.world, endedAt: 1 } })
+    expect(await refusal(over.session.nameSquire(TOKEN, 'BBB'))).toBe('world-over')
+
+    const out = await squireWorld()
+    const played = out.data()
+    if (played === null) throw new Error('no world')
+    out.setData({
+      ...played,
+      world: {
+        ...played.world,
+        players: played.world.players.map((player) => ({ ...player, lives: 0 })),
+      },
+    })
+    expect(await refusal(out.session.nameSquire(TOKEN, 'AAA'))).toBe('out')
+  })
+
+  it('keeps the name of a squire when its leader loses a battle', async () => {
+    const world = await squireWorld()
+    const attack = await attackedWith(world, 'CCC')
+    await world.session.handIn(TOKEN, attack.id, movesOf(attack.shapes, BOT_WINS))
+    const lost = await world.session.view(TOKEN)
+    if (!lost.ok) throw new Error(lost.error)
+    // A battle lost costs a life and nothing else: the name stays with the country.
+    expect(lost.world.squires).toEqual(['BBB'])
+    expect(lost.world.players[0]?.lives).toBe(2)
+  })
+
+  it('reads a world stored before squires as one without, and keeps it so', async () => {
+    const world = await madeWorld()
+    expect(world.data()?.world).not.toHaveProperty('squires')
+    const seen = await world.session.view(TOKEN)
+    if (!seen.ok) throw new Error(seen.error)
+    expect(seen.world.squires).toEqual([])
+    expect(world.summaries.at(-1)?.summary).not.toHaveProperty('squires')
+    await attacked(world, 'BBB')
+    expect(world.data()?.world).not.toHaveProperty('squires')
+  })
+})
+
+describe('an attack with a helper', () => {
+  it('has no helpers without a helper field, also against a country that has squires', async () => {
+    const world = await squireWorld()
+    const attack = await attackedWith(world, 'CCC')
+    expect(attack).not.toHaveProperty('helpers')
+    expect(world.data()?.world.fights).toMatchObject([{ country: 'CCC' }])
+    expect(world.data()?.world.fights[0]).not.toHaveProperty('helpers')
+    expect(await attackedWith(world, 'DDD')).not.toHaveProperty('helpers')
+    expect(world.data()?.world.fights[0]).not.toHaveProperty('helpers')
+  })
+
+  it('has the defender’s helper, and none of its own, for helper null', async () => {
+    const world = await squireWorld()
+    const attack = await attackedWith(world, 'CCC', null)
+    expect(attack.helpers).toEqual({
+      attacker: null,
+      defender: { country: 'DDD', level: 'easy', character: 'wild' },
+    })
+    expect(world.data()?.world.fights[0]?.helpers).toEqual({ attacker: null, defender: 'DDD' })
+  })
+
+  it('has both helpers for a squire of the player’s own', async () => {
+    const world = await squireWorld()
+    const attack = await attackedWith(world, 'CCC', 'BBB')
+    expect(attack.helpers).toEqual({
+      attacker: { country: 'BBB', level: 'medium', character: 'defender' },
+      defender: { country: 'DDD', level: 'easy', character: 'wild' },
+    })
+    expect(attack.shapes).toEqual(['cross', 'circle'])
+  })
+
+  it('is helped by the attacked squire itself, for its holder, when it is one', async () => {
+    const world = await squireWorld()
+    const attack = await attackedWith(world, 'DDD', null)
+    expect(attack.defender).toEqual({ country: 'CCC', level: 'hard', character: 'wild' })
+    expect(attack.helpers).toEqual({
+      attacker: null,
+      defender: { country: 'DDD', level: 'easy', character: 'wild' },
+    })
+  })
+
+  it('answers no helpers for a country that has no squires, even for helper null', async () => {
+    const world = await madeWorld()
+    expect(await attackedWith(world, 'BBB', null)).not.toHaveProperty('helpers')
+  })
+
+  it('refuses a helper that is not the player’s squire, with helper', async () => {
+    const world = await squireWorld()
+    // The country they began in, a bot country's squire, a bot country and one that is not on the map.
+    for (const helper of ['AAA', 'DDD', 'CCC', 'ZZZ']) {
+      expect(await refusal(world.session.attack(TOKEN, 'CCC', helper))).toBe('helper')
+    }
+    expect(world.data()?.world.fights).toEqual([])
+  })
+
+  it('keeps the helpers for the hand-in, though the squire is taken meanwhile', async () => {
+    const world = await squireWorld()
+    const attack = await attackedWith(world, 'CCC', 'BBB')
+    const data = world.data()
+    if (data === null) throw new Error('no world')
+    // Somebody else takes the squire, and the name goes with it.
+    world.setData({
+      ...data,
+      world: {
+        ...data.world,
+        owners: { ...data.world.owners, BBB: { kind: 'bot', country: 'CCC' } },
+        squires: [],
+      },
+    })
+    const answer = await world.session.handIn(
+      TOKEN,
+      attack.id,
+      teamMoves(attack.shapes, ATTACKER_WINS, [0, 1]),
+    )
+    if (!answer.ok) throw new Error(answer.error)
+    expect(battleAnswerSchema.parse(answer.answer).world.battles).toMatchObject([
+      { country: 'CCC', result: 'attacker', helpers: { attacker: 'BBB', defender: 'DDD' } },
+    ])
+  })
+})
+
+describe('a team battle handed in', () => {
+  it('replays the moves with the helpers of the attack and finishes the battle', async () => {
+    const world = await squireWorld()
+    const attack = await attackedWith(world, 'CCC', 'BBB')
+    const answer = await world.session.handIn(
+      TOKEN,
+      attack.id,
+      teamMoves(attack.shapes, ATTACKER_WINS, [0, 1]),
+    )
+    if (!answer.ok) throw new Error(answer.error)
+    const { world: after, gameId } = battleAnswerSchema.parse(answer.answer)
+    expect(after.owners.CCC).toEqual({ kind: 'player', id: '1' })
+    expect(after.fights).toEqual([])
+    expect(after.battles).toMatchObject([
+      { country: 'CCC', result: 'attacker', gameId, helpers: { attacker: 'BBB', defender: 'DDD' } },
+    ])
+    expect(world.data()?.attacks).toEqual([])
+  })
+
+  it('refuses the same moves with a wrong flag, and a game that is fine without flags, with bad-game', async () => {
+    const world = await squireWorld()
+    const attack = await attackedWith(world, 'CCC', 'BBB')
+    const moves = (flags: readonly (0 | 1)[]) => teamMoves(attack.shapes, ATTACKER_WINS, flags)
+    // Only the attacker has a helper here: none, or one on the wrong marks, is not the game played.
+    expect(await refusal(world.session.handIn(TOKEN, attack.id, moves([])))).toBe('bad-game')
+    expect(await refusal(world.session.handIn(TOKEN, attack.id, moves([1])))).toBe('bad-game')
+    const flagged = moves([0, 1]).map((move, index) =>
+      index === 2 ? { player: move.player, x: move.x, y: move.y } : move,
+    )
+    expect(await refusal(world.session.handIn(TOKEN, attack.id, flagged))).toBe('bad-game')
+    // None of it changed the world: the right moves still finish the battle.
+    const right = await world.session.handIn(TOKEN, attack.id, moves([0, 1]))
+    expect(right.ok).toBe(true)
+  })
+
+  it('refuses a flag on a side without a helper', async () => {
+    const world = await madeWorld()
+    const attack = await attackedWith(world, 'BBB', null)
+    const flagged = teamMoves(attack.shapes, ATTACKER_WINS, [0])
+    expect(await refusal(world.session.handIn(TOKEN, attack.id, flagged))).toBe('bad-game')
+  })
+
+  it('lets the defender win with its helper’s marks, and keeps the helpers in the stored game', async () => {
+    const world = await squireWorld()
+    const attack = await attackedWith(world, 'CCC', null)
+    const answer = await world.session.handIn(
+      TOKEN,
+      attack.id,
+      teamMoves(attack.shapes, BOT_WINS, [1]),
+    )
+    if (!answer.ok) throw new Error(answer.error)
+    const after = battleAnswerSchema.parse(answer.answer).world
+    expect(after.battles).toMatchObject([
+      { result: 'defender', helpers: { attacker: null, defender: 'DDD' } },
+    ])
+    expect(after.players[0]?.lives).toBe(2)
+  })
+
+  it('keeps each side’s helper and its bot with the stored game', async () => {
+    const world = await squireWorld()
+    const attack = await attackedWith(world, 'CCC', 'BBB')
+    const answer = await world.session.handIn(
+      TOKEN,
+      attack.id,
+      teamMoves(attack.shapes, ATTACKER_WINS, [0, 1]),
+    )
+    if (!answer.ok) throw new Error(answer.error)
+    const { id, game } = world.archived[0] ?? { id: '', game: null }
+    expect(game).toMatchObject({
+      config: { ...FIELD, players: ['cross', 'circle'], helpers: ['cross', 'circle'] },
+      players: [
+        { id: 'cross', helper: { country: 'BBB', ai: { level: 'medium', character: 'defender' } } },
+        {
+          id: 'circle',
+          ai: { level: 'hard', character: 'wild' },
+          country: 'CCC',
+          helper: { country: 'DDD', ai: { level: 'easy', character: 'wild' } },
+        },
+      ],
+      result: { kind: 'won', winner: 'cross' },
+    })
+    expect(storedGameSchema.safeParse({ ...game, id, finishedAt: 1 }).success).toBe(true)
+  })
+
+  it('keeps a battle without helpers as before: no helpers in its config or its players', async () => {
+    const world = await madeWorld()
+    await handedIn(world, await attacked(world, 'BBB'), ATTACKER_WINS)
+    const game = world.archived[0]?.game
+    expect(game?.config).not.toHaveProperty('helpers')
+    expect(game?.players[0]).not.toHaveProperty('helper')
+    expect(game?.players[1]).not.toHaveProperty('helper')
+  })
+
+  it('takes in an attack kept before squires, which has no helpers', async () => {
+    const world = await madeWorld()
+    const attack = await attacked(world, 'BBB')
+    expect(world.data()?.attacks[0]).not.toHaveProperty('helpers')
+    const answer = await handedIn(world, attack, ATTACKER_WINS)
+    expect(answer.world.battles[0]).not.toHaveProperty('helpers')
+  })
+})

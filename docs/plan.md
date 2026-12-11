@@ -815,6 +815,21 @@ Issue #196: the rules of a world (`shared/world/rules.ts`). What they do is in [
   Why: a battle without helpers is stored exactly as before, so older battles and every test of them read as they did.
   Alternative: always keeping `helpers` with two nulls.
 
+Issue #197: the server (`server/world-session.ts`). What it does is in [server.md](architecture/server.md), Worlds.
+
+- **An attack without a `helper` field is the old attack: no helpers on either side** (2026-12-11, #197).
+  Why: an app that was left open, or one that is not updated yet, cannot play a helped battle, and with this it never meets one; the new app always sends the field.
+  Alternatives: refusing such an attack; the server giving helpers to every attack.
+- **The helpers of a battle are fixed when it begins** (2026-12-11, #197).
+  Why: in a shared world a squire may change hands while a battle goes, and the moves handed in must be read with the helpers they were played with.
+  Alternative: reading the world as it is at the hand-in.
+- **The server checks a team game as it checks any: legal moves with the right flags, a finished game, the winner's side** (2026-12-11, #197).
+  Why: the battles against bots are played in the browser and the server never knew that a bot made them (World).
+  Alternative: bots on the server.
+- **A kept battle names the helper of each side on its stored player, and the world's list of battles says who helped** (2026-12-11, #197).
+  Why: the replay and the page of a game need to say who played, and a game without helpers reads exactly as before.
+  Alternative: naming the helpers only in the config, so the stored players say nothing about them.
+
 ## The rules of a world
 
 Issue #153, part of #151. How they work is in [architecture/world.md](architecture/world.md), Rules.

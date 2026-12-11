@@ -13,6 +13,7 @@ import type { HouseGames } from '../shared/house-protocol.ts'
 import {
   attackIdSchema,
   attackRequestSchema,
+  squireRequestSchema,
   battleRequestSchema,
   newWorldSchema,
   worldIdSchema,
@@ -66,8 +67,10 @@ const STATS_MAX_AGE = 30
  *   GET  /api/worlds/:id     the world, for anyone with the id; with a token also which player
  *                            that browser is
  *   GET  /api/worlds/:id/ws  the WebSocket of the world: who is there, and the challenges
- *   POST /api/worlds/:id/attacks          begin an attack on { country }, answers the attack,
- *                            or the challenge sent to the player who owns it
+ *   POST /api/worlds/:id/squires          name { country } of the player a squire, answers the world
+ *   POST /api/worlds/:id/attacks          begin an attack on { country } with { helper } (a squire,
+ *                            null for alone, none for an app from before squires), answers the
+ *                            attack, or the challenge sent to the player who owns it
  *   POST /api/worlds/:id/attacks/:attack  hand in the { moves } of its battle, answers the world
  *                            and the game's id
  */
@@ -177,6 +180,9 @@ const WORLD_STATUS: Readonly<Record<WorldErrorCode, number>> = {
   busy: 409,
   locked: 409,
   helper: 409,
+  'not-yours': 409,
+  start: 409,
+  already: 409,
 }
 
 function worldError(error: WorldErrorCode): Response {
@@ -231,6 +237,14 @@ async function worlds(parts: string[], request: Request, env: Env): Promise<Resp
   }
 
   if (parts.length === 4 && parts[3] === 'ws') return refusedSocket(request) ?? world.fetch(request)
+  if (parts[3] === 'squires' && parts.length === 4) {
+    if (request.method !== 'POST') return methodNotAllowed('POST')
+    if (token === null) return worldError('no-token')
+    const named = squireRequestSchema.safeParse(await jsonOf(request))
+    if (!named.success) return worldError('bad-request')
+    const done = await world.nameSquire(token, named.data.country)
+    return done.ok ? privately(done.world) : worldError(done.error)
+  }
   if (parts[3] !== 'attacks' || parts.length > 5) return notFound()
   if (request.method !== 'POST') return methodNotAllowed('POST')
   if (token === null) return worldError('no-token')
@@ -238,7 +252,7 @@ async function worlds(parts: string[], request: Request, env: Env): Promise<Resp
   if (parts.length === 4) {
     const asked = attackRequestSchema.safeParse(await jsonOf(request))
     if (!asked.success) return worldError('bad-request')
-    const begun = await world.attack(token, asked.data.country)
+    const begun = await world.attack(token, asked.data.country, asked.data.helper)
     return begun.ok ? privately(begun.answer, 201) : worldError(begun.error)
   }
 

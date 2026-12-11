@@ -426,6 +426,59 @@ describe('the archive store', () => {
       expect(computeOwnStats(store.ownGames('hash-anna'))).toMatchObject({ games: 1, won: 1 })
     })
 
+    describe('with helpers', () => {
+      const TEAM: NewGame = {
+        ...BATTLE,
+        id: 'team-team-team-t',
+        config: { ...BATTLE.config, helpers: ['cross', 'circle'] },
+        players: [
+          {
+            id: 'cross',
+            helper: { country: 'NLD', ai: { level: 'medium', character: 'defender' } },
+          },
+          {
+            id: 'circle',
+            ai: { level: 'easy', character: 'balanced' },
+            country: 'BEL',
+            helper: { country: 'LUX', ai: { level: 'easy', character: 'wild' } },
+          },
+        ],
+        moves: BATTLE.moves.map((move, index) =>
+          Math.floor(index / 2) % 2 === 1 ? { ...move, helper: true as const } : move,
+        ),
+      }
+
+      it('keeps the helper of each side and its bot, and reads them back', () => {
+        store.save(TEAM, 1)
+        const kept = store.get(TEAM.id)
+        expect(kept?.players).toEqual(TEAM.players)
+        expect(kept?.config.helpers).toEqual(['cross', 'circle'])
+        expect(kept?.moves.filter((move) => move.helper === true)).not.toHaveLength(0)
+        expect(storedGameSchema.safeParse(kept).success).toBe(true)
+        expect(store.all()[0]?.players).toEqual(TEAM.players)
+      })
+
+      it('leaves a battle with helpers out of the games of a browser, as any battle of a world', () => {
+        store.save(TEAM, 1)
+        expect(store.list('hash-anna', 10).games).toEqual([])
+      })
+
+      it('counts a team battle in the statistics like any battle with a bot', () => {
+        store.save(TEAM, 1)
+        store.save({ ...BATTLE, id: 'alone-alone-alon' }, 2)
+        const stats = computeStats(store.all(), 3)
+        expect(stats).toMatchObject({ games: 2, won: 2, drawn: 0 })
+        expect(computeOwnStats(store.ownGames('hash-anna'))).toMatchObject({ games: 2, won: 2 })
+      })
+
+      it('reads a game kept before helpers as it was: no helper anywhere', () => {
+        store.save(BATTLE, 1)
+        const kept = store.get(BATTLE.id)
+        expect(kept?.config).not.toHaveProperty('helpers')
+        expect(kept?.players.some((player) => 'helper' in player)).toBe(false)
+      })
+    })
+
     it('takes over an archive from before worlds, and opens again', () => {
       const old = new DatabaseSync(':memory:')
       old.exec(

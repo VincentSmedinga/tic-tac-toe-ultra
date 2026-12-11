@@ -69,8 +69,18 @@ export const sharedWorldSchema = z.object({
 })
 export type SharedWorld = z.infer<typeof sharedWorldSchema>
 
-/** What `POST /api/worlds/:id/attacks` asks for: the country to attack. */
-export const attackRequestSchema = z.object({ country: countryCodeSchema })
+/**
+ * What `POST /api/worlds/:id/attacks` asks for: the country to attack, and the attacker's helper:
+ * the code of one of their squires, `null` for "alone". No `helper` at all is an app from before
+ * squires, which gets a battle with no helper on either side.
+ */
+export const attackRequestSchema = z.object({
+  country: countryCodeSchema,
+  helper: countryCodeSchema.nullable().optional(),
+})
+
+/** What `POST /api/worlds/:id/squires` asks for: the country of the player to name a squire. */
+export const squireRequestSchema = z.object({ country: countryCodeSchema })
 
 /**
  * What `POST /api/worlds/:id/attacks/:attack` hands in: the moves of the battle, the attacker's
@@ -96,6 +106,12 @@ const worldPlayerSchema = z.object({
 
 const battleResultSchema = z.enum(['attacker', 'defender', 'draw'])
 
+/** Who helped each side of a battle, by country code; a side without a helper has `null`. */
+const helpersSchema = z.object({
+  attacker: countryCodeSchema.nullable(),
+  defender: countryCodeSchema.nullable(),
+})
+
 /**
  * A world as anybody with its id sees it: its map, the state of `shared/world/rules.ts` and never a
  * token. `you` is the player whose token came with the request, when it is one of them.
@@ -115,6 +131,8 @@ export const worldViewSchema = z.object({
       /** Null for a battle between players lost by being away, which keeps no game. */
       gameId: gameIdSchema.nullable(),
       at: z.number().int().nonnegative(),
+      /** Who helped, when somebody did; a battle from before squires has none. */
+      helpers: helpersSchema.optional(),
     }),
   ),
   fights: z.array(
@@ -123,8 +141,15 @@ export const worldViewSchema = z.object({
       attacker: z.string(),
       defender: ownerSchema,
       since: z.number().int().nonnegative(),
+      /** Who helps, when somebody does. */
+      helpers: helpersSchema.optional(),
     }),
   ),
+  /**
+   * The countries their players named a squire of their own country, never a bot country's: a bot
+   * country's squires are the countries it holds that aren't its own (`squireOf`). Empty without.
+   */
+  squires: z.array(countryCodeSchema).default([]),
   startedAt: z.number().int().nonnegative(),
   endedAt: z.number().int().nonnegative().nullable(),
   winner: z.string().nullable(),
@@ -163,15 +188,24 @@ export const worldListSchema = z.object({
 export type WorldList = z.infer<typeof worldListSchema>
 export type ListedWorld = WorldList['worlds'][number]
 
+/** A squire that helps a side: its country, and the level and character it plays with. */
+export const helperSchema = botSchema.extend({ country: countryCodeSchema })
+export type Helper = z.infer<typeof helperSchema>
+
 /**
  * An attack that may begin: its id, the country, the bot country that defends it, and the shapes
- * of the battle, the attacker's first (the attacker makes the first move).
+ * of the battle, the attacker's first (the attacker makes the first move). `helpers` says per side
+ * who helps, none for a side alone; it is left out when nobody helps. A helper has no shape: it
+ * plays its side's, the leader's marks and the helper's taking turns (`config.helpers`).
  */
 export const attackSchema = z.object({
   id: attackIdSchema,
   country: countryCodeSchema,
   defender: botSchema.extend({ country: countryCodeSchema }),
   shapes: z.tuple([shapeSchema, shapeSchema]),
+  helpers: z
+    .object({ attacker: helperSchema.nullable(), defender: helperSchema.nullable() })
+    .optional(),
 })
 export type Attack = z.infer<typeof attackSchema>
 
@@ -226,6 +260,10 @@ export const worldErrorSchema = z.enum([
   'locked',
   /** An attack with a helper that isn't one of the attacker's squires (`AttackError`). */
   'helper',
+  /** Naming a squire: a country that isn't the player's, their first, or a squire already (`NameError`). */
+  'not-yours',
+  'start',
+  'already',
 ])
 export type WorldErrorCode = z.infer<typeof worldErrorSchema>
 

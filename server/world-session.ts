@@ -5,10 +5,19 @@ import type { StoredPlayer } from '../shared/protocol.ts'
 import { SHAPE_IDS } from '../shared/shapes.ts'
 import type { ShapeId } from '../shared/shapes.ts'
 import { WORLD_MAPS } from '../shared/world/maps.ts'
-import { createWorld, finishBattle, startBattle, WORLD_PLAYERS } from '../shared/world/rules.ts'
+import {
+  createWorld,
+  finishBattle,
+  helperBot,
+  nameSquire,
+  startBattle,
+  WORLD_PLAYERS,
+} from '../shared/world/rules.ts'
 import type {
   BattleResult,
   CountryCode,
+  Defender,
+  Helpers,
   World as WorldState,
   WorldMap,
   WorldPlayer,
@@ -19,6 +28,7 @@ import type {
   AttackAnswer,
   BattleAnswer,
   Challenge,
+  Helper,
   NewWorld,
   SharedWorld,
   WorldErrorCode,
@@ -249,10 +259,13 @@ export class WorldSession {
    * attack, to be played in the browser; an attack of this player that was never handed in is
    * dropped and changes nothing. On a country of a player who is there it sends that player a
    * challenge and answers it. A player who is in a battle with another player can't attack (`busy`).
+   * `helper` is one of their squires, or `null` for alone, and the defender's helper comes with the
+   * rules; without it (`undefined`) the attack is an app's from before squires, and nobody helps.
    */
   async attack(
     token: string,
     country: CountryCode,
+    helper?: CountryCode | null,
   ): Promise<{ readonly ok: true; readonly answer: AttackAnswer } | Refused> {
     const hash = await this.host.hash(token)
     const data = this.host.load()
@@ -266,16 +279,22 @@ export class WorldSession {
     }
 
     const now = this.host.now()
+    const map = this.mapOf(data.map)
     const begun = startBattle(
       data.world,
-      this.mapOf(data.map),
+      map,
       player.id,
       country,
       this.present(),
       now,
+      helper ?? null,
     )
     if (!begun.ok) return begun
     const { defender } = begun
+    // An app from before squires cannot play a team battle: it never meets one, on either side.
+    const alone = helper === undefined
+    const world = alone ? withoutHelpers(begun.world, player.id) : begun.world
+    const helpers = alone ? undefined : helperBots(map, defender, begun.helpers)
     const attacks = data.attacks.filter(({ attacker }) => attacker !== player.id)
 
     if (defender.kind === 'player') {
@@ -288,7 +307,7 @@ export class WorldSession {
       }
       this.commit({
         ...data,
-        world: begun.world,
+        world,
         attacks,
         challenges: [...(data.challenges ?? []), challenge],
       })
@@ -300,13 +319,33 @@ export class WorldSession {
       country,
       defender: { country: defender.country, level: defender.level, character: defender.character },
       shapes: [player.shape, botShape(player.shape)],
+      ...(helpers === undefined ? {} : { helpers }),
     }
     this.commit({
       ...data,
-      world: begun.world,
+      world,
       attacks: [...attacks, { ...attack, attacker: player.id }],
     })
     return { ok: true, answer: attack }
+  }
+
+  /**
+   * A player names a country of theirs a squire of their own country, as the rules allow it, and
+   * every socket is sent the world with its new name. Answers the world as it is now.
+   */
+  async nameSquire(
+    token: string,
+    country: CountryCode,
+  ): Promise<{ readonly ok: true; readonly world: WorldView } | Refused> {
+    const hash = await this.host.hash(token)
+    const data = this.host.load()
+    if (data === null) return { ok: false, error: 'no-world' }
+    const player = playerOf(data, hash)
+    if (player === undefined) return { ok: false, error: 'not-player' }
+    const named = nameSquire(data.world, player.id, country)
+    if (!named.ok) return named
+    const next = this.commit({ ...data, world: named.world })
+    return { ok: true, world: viewOf(next, player.id) }
   }
 
   /**
@@ -333,7 +372,16 @@ export class WorldSession {
     )
     if (attack === undefined || fight === undefined) return { ok: false, error: 'no-battle' }
 
-    const config: GameConfig = { ...data.world.field, players: [...attack.shapes] }
+    // The helpers are the ones the attack began with, whatever the squires are now.
+    const helped = [
+      ...(attack.helpers?.attacker == null ? [] : [attack.shapes[0]]),
+      ...(attack.helpers?.defender == null ? [] : [attack.shapes[1]]),
+    ]
+    const config: GameConfig = {
+      ...data.world.field,
+      players: [...attack.shapes],
+      ...(helped.length === 0 ? {} : { helpers: helped }),
+    }
     const played = finishedGame(config, moves)
     if (played === null) return { ok: false, error: 'bad-game' }
     const { status } = played
@@ -357,16 +405,34 @@ export class WorldSession {
     })
 
     const [attacker, bot] = attack.shapes
+    const storedHelper = (helper: Helper | null | undefined) =>
+      helper === undefined || helper === null
+        ? {}
+        : {
+            helper: {
+              country: helper.country,
+              ai: { level: helper.level, character: helper.character },
+            },
+          }
     const players: StoredPlayer[] = [
-      { id: attacker, ...(player.name === '' ? {} : { name: player.name }) },
+      {
+        id: attacker,
+        ...(player.name === '' ? {} : { name: player.name }),
+        ...storedHelper(attack.helpers?.attacker),
+      },
       {
         id: bot,
         ai: { level: attack.defender.level, character: attack.defender.character },
         country: attack.defender.country,
+        ...storedHelper(attack.helpers?.defender),
       },
     ]
     await this.host.archive(gameId, {
-      config: { ...config, players: [...config.players] },
+      config: {
+        ...config,
+        players: [...config.players],
+        ...(config.helpers === undefined ? {} : { helpers: [...config.helpers] }),
+      },
       moves: [...played.moves],
       startedAt: fight.since,
       players,
@@ -755,6 +821,39 @@ export function botShape(attacker: ShapeId): ShapeId {
   return shape
 }
 
+/** The world with this attacker's fight as if nobody helped: what an app from before squires meets. */
+function withoutHelpers(world: WorldState, attacker: string): WorldState {
+  return {
+    ...world,
+    fights: world.fights.map((fight) =>
+      fight.attacker === attacker
+        ? { country: fight.country, attacker, defender: fight.defender, since: fight.since }
+        : fight,
+    ),
+  }
+}
+
+/**
+ * How the helpers of an attack play: per side none, or the squire's country with the level and
+ * character `helperBot` gives it, the leader being the bot country that defends, or nobody for a
+ * person; left out when nobody helps.
+ */
+function helperBots(
+  map: WorldMap,
+  defender: Defender,
+  helpers: Helpers,
+): { readonly attacker: Helper | null; readonly defender: Helper | null } | undefined {
+  const asBot = (country: CountryCode | null, leader: CountryCode | null): Helper | null => {
+    const bot = country === null ? null : helperBot(map, country, leader)
+    return country === null || bot === null ? null : { country, ...bot }
+  }
+  const result = {
+    attacker: asBot(helpers.attacker, null),
+    defender: asBot(helpers.defender, defender.kind === 'bot' ? defender.country : null),
+  }
+  return result.attacker === null && result.defender === null ? undefined : result
+}
+
 function playerOf(data: WorldData, hash: string): WorldPlayer | undefined {
   return data.world.players.find(({ id }) => data.tokens[id] === hash)
 }
@@ -768,6 +867,7 @@ function viewOf(data: WorldData, you: string | undefined): WorldView {
     players: [...world.players],
     battles: [...world.battles],
     fights: [...world.fights],
+    squires: [...(world.squires ?? [])],
     ...(you === undefined ? {} : { you }),
   }
 }
