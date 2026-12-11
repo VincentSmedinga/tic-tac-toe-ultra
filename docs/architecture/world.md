@@ -152,7 +152,11 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - The server decides who plays with which shape and who begins (`attack.shapes`, the attacker first); the bot is called by its country with its level and character ("Frankrijk · Moeilijk · Wildebras"), and thinks in the Web Worker with the pause of `/bot`.
 - When the game is over `onEnd` hands the moves in once; the screen says it is saving, and nothing is said to be won or lost before the world has answered (`BattleEnd`).
 - A lost connection keeps the moves in the page and says so with "Probeer opnieuw"; any other refusal is said in words with a way back to the map.
-- After a refusal of the hand-in the way back to the map loads the world again, because the first hand-in may have arrived with only its answer lost (`WorldPage.test.tsx`).
+- Whenever a hand-in was started and didn't succeed, whether it was refused or the connection was lost, the world may differ from the map, because the first hand-in may have arrived with only its answer lost.
+- `Battle` then asks the page to load the world again (`onStale`) on every way out (`Terug naar de kaart`, `onStop`, `onChooseAgain`), and again when a hand-in that was still going when the player left fails afterwards (`Battle.test.tsx`).
+- Nothing is loaded again after a hand-in that succeeded, which carries the world, or after a battle that was left before the game ended.
+- While the world is loaded again the page keeps showing the map it has, and what the world then says replaces the answer of an earlier hand-in (`WorldPage.test.tsx`).
+- Once a game is over `LocalPlay` shows no "Stop de aanval"; after a lost connection "Probeer opnieuw" is the only button.
 - What the world answered sets the result: won (the country, how many you have now, which you border now, easiest first), lost (the lives left; no country), a draw ("Nog een keer" asks for a new attack on the same country), or the end of the world.
 - A result is a polite status whose heading takes the focus; in play mode it takes the place of the buttons under the field.
 - "Kijk terug" is the replay of `/bot`.

@@ -37,7 +37,7 @@ interface BattleProps {
   onBack: () => void
   /** A new attack on the same country, after a draw. */
   onAgain: (country: string) => void
-  /** The world refused the hand-in, so the map the page holds may be out of date: load it again. */
+  /** A hand-in was started and didn't end well, so the map the page holds may be out of date: load it again. */
   onStale: () => void
   /** Gives the drawing of the world's map, for the end of a world you won. */
   load?: LoadMap
@@ -70,16 +70,31 @@ export function Battle({
   const [saved, setSaved] = useState<Saved | null>(null)
   // The game that is being handed in, kept for trying again.
   const game = useRef<GameState | null>(null)
+  // Whether the world may differ from the map: a hand-in was started and it didn't end well. Even
+  // a lost connection may have lost only the answer. A hand-in that is still going is neither.
+  const unsure = useRef(false)
+  // Whether the player has left the battle, so a hand-in that fails now has nobody to say so to.
+  const left = useRef(false)
 
   const send = async (finished: GameState) => {
     setSaved({ kind: 'saving' })
     const answer = await api.handIn(view.id, token, attack.id, finished.moves)
     if (!answer.ok) {
+      unsure.current = true
       setSaved({ kind: 'failed', error: answer.error })
+      if (left.current) onStale()
       return
     }
+    unsure.current = false
     setSaved({ kind: 'done', answer: answer.value })
     onAnswer(answer.value.world)
+  }
+
+  /** Every way out of the battle: back to the map, and to the world as it is when it may differ. */
+  const leave = () => {
+    left.current = true
+    if (unsure.current) onStale()
+    onBack()
   }
 
   const field = useMemo(() => worldOf(view).field, [view])
@@ -111,7 +126,7 @@ export function Battle({
       game.current = finished
       void send(finished)
     },
-    onStop: onBack,
+    onStop: leave,
     end: ({ replay }) => (
       <BattleEnd
         view={view}
@@ -120,12 +135,7 @@ export function Battle({
         onRetry={() => {
           if (game.current) void send(game.current)
         }}
-        onBack={() => {
-          // A refusal says the world is not as the page thinks it is (the first hand-in may have
-          // arrived with only its answer lost), so the map is asked for again.
-          if (saved?.kind === 'failed' && saved.error !== 'network') onStale()
-          onBack()
-        }}
+        onBack={leave}
         onAgain={onAgain}
         onReplay={replay}
         {...(load ? { load } : {})}
@@ -140,7 +150,7 @@ export function Battle({
       field={field}
       bots={bots}
       battle={battle}
-      onChooseAgain={onBack}
+      onChooseAgain={leave}
     />
   )
 }

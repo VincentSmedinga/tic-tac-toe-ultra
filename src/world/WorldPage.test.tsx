@@ -326,7 +326,110 @@ describe('a battle', () => {
     await waitFor(() => {
       expect(screen.getByText('2 van 47 landen')).toBeVisible()
     })
+    expect(land('BEL')).toHaveAttribute('data-holder', 'me')
     expect(fake.calls.filter((call) => call === 'getWorld')).toHaveLength(loads + 1)
+  })
+
+  it('keeps the map on the screen while the world is loaded again, and shows the world as it is then', async () => {
+    const fake = going()
+    // The first hand-in reaches the world, but its answer is lost; the second is then refused.
+    const real = fake.api.handIn
+    let lost = false
+    let release: () => void = () => undefined
+    let slow = false
+    const api: FakeWorld['api'] = {
+      ...fake.api,
+      handIn: async (...given) => {
+        const answer = await real(...given)
+        if (lost) return answer
+        lost = true
+        return { ok: false, error: 'network' }
+      },
+      getWorld: async (...given) => {
+        if (slow) await new Promise<void>((resolve) => (release = resolve))
+        return fake.api.getWorld(...given)
+      },
+    }
+    const { user } = await opened({ ...fake, api }, bot(BOT_LOSING))
+    await attack(user, 'BEL', 'België')
+    await screen.findByRole('heading', { name: 'Aanval op België' })
+    await playOut(user, WIN)
+    await user.click(await screen.findByRole('button', { name: 'Probeer opnieuw' }))
+    await screen.findByRole('button', { name: 'Terug naar de kaart' })
+
+    slow = true
+    await user.click(button('Terug naar de kaart'))
+    // The old map stays, with the country still as it was, until the answer comes.
+    expect(document.querySelector('svg.world-map')).not.toBeNull()
+    expect(screen.getByText('1 van 47 landen')).toBeVisible()
+    expect(land('BEL')).not.toHaveAttribute('data-holder', 'me')
+    await act(async () => {
+      release()
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(screen.getByText('2 van 47 landen')).toBeVisible()
+    })
+    expect(land('BEL')).toHaveAttribute('data-holder', 'me')
+  })
+
+  it('shows the world as it is after a hand-in that failed, also when an earlier battle was won', async () => {
+    const fake = going()
+    const real = fake.api.handIn
+    let hands = 0
+    const api: FakeWorld['api'] = {
+      ...fake.api,
+      // The second battle's first hand-in arrives, but its answer is lost.
+      handIn: async (...given) => {
+        const answer = await real(...given)
+        hands += 1
+        return hands === 2 ? { ok: false, error: 'network' } : answer
+      },
+    }
+    const { user } = await opened({ ...fake, api }, bot([...BOT_LOSING, ...BOT_LOSING]))
+    await attack(user, 'BEL', 'België')
+    await screen.findByRole('heading', { name: 'Aanval op België' })
+    await playOut(user, WIN)
+    await screen.findByRole('heading', { name: 'België is van jou!' })
+    await user.click(button('Terug naar de kaart'))
+
+    await attack(user, 'FRA', 'Frankrijk')
+    await screen.findByRole('heading', { name: 'Aanval op Frankrijk' })
+    await playOut(user, WIN)
+    await user.click(await screen.findByRole('button', { name: 'Probeer opnieuw' }))
+    await user.click(await screen.findByRole('button', { name: 'Terug naar de kaart' }))
+    await waitFor(() => {
+      expect(screen.getByText('3 van 47 landen')).toBeVisible()
+    })
+    expect(land('FRA')).toHaveAttribute('data-holder', 'me')
+  }, 20_000)
+
+  it('offers only Probeer opnieuw after a lost hand-in', async () => {
+    const fake = going()
+    fake.failNext('handIn', 'network')
+    const { user } = await opened(fake, bot(BOT_LOSING))
+    await attack(user, 'BEL', 'België')
+    await screen.findByRole('heading', { name: 'Aanval op België' })
+    await playOut(user, WIN)
+    await screen.findByRole('button', { name: 'Probeer opnieuw' })
+    expect(screen.queryByRole('button', { name: 'Stop de aanval' })).toBeNull()
+  })
+
+  it('loads nothing again after a battle that was handed in, or left before it ended', async () => {
+    const fake = going()
+    const { user } = await opened(fake, bot(BOT_LOSING))
+    await attack(user, 'BEL', 'België')
+    await screen.findByRole('heading', { name: 'Aanval op België' })
+    await playOut(user, WIN)
+    await screen.findByRole('heading', { name: 'België is van jou!' })
+    await user.click(button('Terug naar de kaart'))
+    expect(fake.calls.filter((call) => call === 'getWorld')).toHaveLength(1)
+    expect(screen.getByText('2 van 47 landen')).toBeVisible()
+
+    await attack(user, 'FRA', 'Frankrijk')
+    await screen.findByRole('heading', { name: 'Aanval op Frankrijk' })
+    await user.click(button('Stop de aanval'))
+    expect(fake.calls.filter((call) => call === 'getWorld')).toHaveLength(1)
   })
 
   it('hands in nothing when you stop halfway, so the world is as it was', async () => {
