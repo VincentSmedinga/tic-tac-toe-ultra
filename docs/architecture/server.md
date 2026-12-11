@@ -124,6 +124,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - A round of a room made by a house is stored with the house's id (`house_id`, the house's `archive-id`, not its code, which is used again), and `houseList` gives the newest 20 of one house (`archive-store.test.ts`).
 - `GET /api/games` leaves the battles of a world out: they are shown in their world; the statistics count them like every game with bots (`archive-store.test.ts`).
 - The bot of a world's battle is a stored player with `ai` and its `country` (the code); games from before have none and read as before.
+- The helper of a side in a team battle is `helper: { country, ai }` on that side's stored player, and the stored `config` names the sides that had one (`helpers`); a game kept before has neither, and a team battle counts in the statistics and stays out of `GET /api/games` like any battle with bots (`archive-store.test.ts`).
 - `GET /api/games/:id` says the `worldId` of a battle, read from the `world_id` column, so the page of the game can link to its world.
 - The archive also holds a summary per world (`worlds`: the newest `WorldSummary` and when it changed) and who plays in it (`world_players`: the hashed token, the world and the player's id).
 - A world hands its summary over when it is made and whenever the summary changed; it waits in the world's storage (`SummaryQueue` in `archive-queue.ts`, only the newest one) until the archive confirms it, and the world's alarm tries again.
@@ -138,6 +139,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - A world stored before worlds named their map has none and is Europe, and so is a request without one; nothing is migrated.
 - A world's id is random, 16 URL-safe characters like a game's (`newGameId`), so `/wereld/<id>` can't be guessed; knowing it lets you look.
 - It keeps the state of the rules (`World` in `shared/world/rules.ts`), the SHA-256 of each player's token and the attacks going on; a world is never deleted.
+- The squires the players named are in the rules' `World` (`squires`); a world stored before has none and reads with none, and nothing is migrated (`world-session.test.ts`).
 - The player of a world played alone has the id `1`; the players of a shared world are `1`, `2`, … in the order the room gave them.
 - The messages are zod schemas in `shared/world-protocol.ts`; every refusal is a code, and the app has the words.
 - The map is sent wherever a world is: `GET /api/worlds/:id`, a battle's answer and the socket's `state` (`worldViewSchema`), and the summary in the archive and `GET /api/worlds` (`worldSummarySchema`); a summary kept before worlds named their map reads as `europe`, so the old rows of the archive still parse (`archive-store.test.ts`).
@@ -150,14 +152,22 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - A listed world is its summary (`worldSummarySchema`: the map, the field, the players with their lives and number of countries, who holds each country, `going`, `won` or `over`, and when it began and ended), with which player you are (`you`) and when it changed; never a token.
 - `GET /api/worlds/:id/ws`: the WebSocket of the world, see Together; from this site only, as a room's.
 - `GET /api/worlds/:id`: the world (`worldViewSchema`) for anyone with the id, never a token; with a token it also says which player you are (`you`) and is then `private, no-store`.
+- The view says the names given (`squires`, empty without) and, for a battle and a fight, who helped (`helpers`); a bot country's squires are never sent: they are the countries it holds that aren't its own (`squireOf`).
 - An unknown id, or something that is no id, is `no-world` (404).
-- `POST /api/worlds/:id/attacks` with a token and `{ country }`: checks the attack with the rules and answers its id, the country, the bot country that defends it with its level and character, and the shapes of the battle (`attackSchema`); on a country of a player who is there it answers `{ challenge }` instead (`attackAnswerSchema`), see Together.
+- `POST /api/worlds/:id/squires` with a token and `{ country }`: names a country of the player a squire of their own country, as `nameSquire` allows, and answers the world as it is now (`worldViewSchema`, `private, no-store`); a shared world sends every socket its new `state`.
+- Its refusals are the rules' code (`world-over`, `out`, `not-yours`, `start`, `already`, 409), `not-player` (403), `no-token` (401) or `bad-request` (400); there is no route to take a name back.
+- `POST /api/worlds/:id/attacks` with a token and `{ country, helper? }`: checks the attack with the rules and answers its id, the country, the bot country that defends it with its level and character, the shapes of the battle and the helpers (`attackSchema`); on a country of a player who is there it answers `{ challenge }` instead (`attackAnswerSchema`), see Together.
+- `helper` is the code of one of the player's squires, `null` for alone, or left out: an app from before squires, which gets a battle with no helper on either side, also against a bot country that has squires (`world-session.test.ts`).
+- With `helper: null` or a squire, the defender's helper comes with the rules' `helpersOf`; any other `helper`, or one against a player's country, is `helper`.
+- `helpers` in the answer is per side `null` or `{ country, level, character }` as `helperBot` gives it, and is left out when nobody helps; a helper has no shape, it plays its side's.
+- The attack is kept with its helpers, and so is the fight in the world, so the hand-in uses the same ones even when the world changes meanwhile: a squire taken by somebody else still helps this battle to its end.
 - The attacker plays their own shape and moves first; the bot plays the first shape in the order of `SHAPE_IDS` that the attacker doesn't have (`botShape`).
 - A refusal is the rules' code (`world-over`, `out`, `own`, `not-neighbour`, `busy`, `locked`, and `helper` for a helper that isn't the attacker's squire, 409), or `not-player` (403) for a token that isn't in the world.
 - A new attack by the same player replaces one of theirs against a bot that was never handed in; handing that one in is `no-battle` and changes nothing.
 - An attacker whose challenge waits or whose battle against a player is on can't attack (`busy`): a battle with a player is never dropped.
 - `POST /api/worlds/:id/attacks/:attack` with a token and `{ moves }`: the world builds the config itself (its field, the attacker's shape first) and replays the moves with the engine's `applyMove`.
 - It accepts only a finished game of legal moves that ends on its last move; anything else is `bad-game` (400) and changes nothing.
+- The config has `helpers` for each side the attack gave a helper, so the engine refuses a move with the wrong `helper` flag, or a flag on a side without a helper, as any illegal move; the server checks no further who made a helper's marks, as it cannot know a bot made the bot's.
 - Then it applies the result with `finishBattle`, gives the game an id, queues it for the archive and answers the world as it is now with the game's id (`battleAnswerSchema`).
 - An attack that was replaced, handed in already, or ended with the world is `no-battle` (409).
 
@@ -167,6 +177,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - The answer to a battle waits for one try, so the game can mostly be watched again at once.
 - A world keeps no token, so it hands the archive the hash, and the archive keeps it as it is (`Archive.saveHashed`).
 - A battle's `startedAt` is when its attack began.
+- A team battle is kept with the helpers of its attack: `config.helpers` and the `helper` of each side's stored player.
 
 ### Together
 
@@ -175,6 +186,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - `world-session.ts` gets the sockets through `WorldHost` (`sockets`, `attach`, `send`, `close`), as a room's session does; the Durable Object keeps on each socket only whether it joined and which player it is.
 - A socket says `join` with the token first: with a player's token it makes that player there, with any other token it only looks and is never counted.
 - A player is there while one of their sockets is open; the countries of a player who isn't are `locked`, which the session passes to the rules as `present`.
+- A duel between two players has no helpers, and neither has the bot that stands in for a player who does not answer: an attack on a player's country with a helper is `helper`, and the stand-in plays alone (`world-together.test.ts`).
 - The world sends every socket that joined a full `state` on every change (`worldStateSchema`): the world, who is there (`there`), the challenges waiting, and for a player their own attack against a bot (`attack`) and the code of the room of their battle with a player (`room`).
 - An attack on a country of a player who is there keeps it `busy` and sends that player a challenge with `until`, a minute from now (`ANSWER_MS`).
 - The defender says `defend` with the challenge's id before `until`: the world marks it answered, makes a room for the two (`WorldHost.makeRoom`, the attacker first) and sends both its code; anything else is `no-challenge`, `not-joined` or `not-player`.
