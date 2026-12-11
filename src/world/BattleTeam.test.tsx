@@ -304,6 +304,66 @@ describe.each(LANGUAGES)('a battle with squires in %s', (language) => {
   })
 })
 
+/** The bots play the cells of a helped game that you win with your helper's mark. */
+const winning = () =>
+  seats({
+    D: [
+      [7, 1],
+      [7, 3],
+      [7, 5],
+    ],
+    'A+': [
+      [1, 2],
+      [3, 3],
+      [1, 4],
+    ],
+    'D+': [
+      [7, 2],
+      [6, 6],
+      [6, 1],
+    ],
+  })
+const MINE_WINNING = [
+  [1, 1],
+  [1, 3],
+  [1, 5],
+] as const
+
+describe('handing in a battle with squires', () => {
+  it('keeps the moves with their flags when the connection is lost, and hands in the same game again', async () => {
+    const fake = fakeWorld({ world: squired(), token: TOKEN })
+    fake.failNext('handIn', 'network')
+    const { user, answer } = await begin('en', 'BEL', winning().think, fake)
+    await play(user, MINE_WINNING)
+    await user.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'France is yours!' })).toBeVisible()
+    expect(answer).toHaveBeenCalledOnce()
+    expect(fake.world().owners.FRA).toEqual({ kind: 'player', id: '1' })
+  })
+
+  it('is refused the second time when the first reached the world and only its answer was lost, and asks for the world again', async () => {
+    const fake = fakeWorld({ world: squired(), token: TOKEN })
+    const real = fake.api.handIn
+    let lost = false
+    const api: FakeWorld['api'] = {
+      ...fake.api,
+      handIn: async (...given) => {
+        const handed = await real(...given)
+        if (lost) return handed
+        lost = true
+        return { ok: false, error: 'network' }
+      },
+    }
+    const { user, stale } = await begin('fy', 'BEL', winning().think, { ...fake, api })
+    await play(user, MINE_WINNING)
+    await user.click(await screen.findByRole('button', { name: text('fy', 'world.retry') }))
+    // The world has the game already: the second hand-in is refused, in words, with the way back.
+    await user.click(await screen.findByRole('button', { name: text('fy', 'world.result.toMap') }))
+    expect(stale).toHaveBeenCalled()
+    expect(fake.world().owners.FRA).toEqual({ kind: 'player', id: '1' })
+  })
+})
+
 describe('a battle with a helper on the defender’s side only', () => {
   it('plays attacker, defender, attacker, defender’s helper, and shows one group with a helper', async () => {
     const bots = seats({ D: [[7, 1]], 'D+': [[7, 2]] })
