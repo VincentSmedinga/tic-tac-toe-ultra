@@ -78,11 +78,13 @@ export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteF
   )
   // Somebody who was chosen and isn't free any more is left out.
   const people = chosen.filter((id) => free.some((member) => member.id === id))
-  // The shapes of the house, which no bot gets: its people's and the bots' of its running games.
+  // The shapes of the house, which no bot gets: its people's and the bots' of its games, running or
+  // between two rounds.
   // A bot whose shape somebody took meanwhile moves on.
   const held = new Set<ShapeId>([
     ...state.members.flatMap(({ shape }): ShapeId[] => (shape === undefined ? [] : [shape])),
     ...(state.games ?? []).flatMap((game) => game.bots ?? []),
+    ...(state.between ?? []).flat(),
   ])
   const bots = world ? [] : withFreeShapes(chosenBots, held)
   // The one who invites plays too. People and bots chosen before a smaller field stay chosen.
