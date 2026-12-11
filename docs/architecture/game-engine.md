@@ -20,6 +20,21 @@ The product decisions are in [docs/plan.md](../plan.md), Decisions and Architect
 - A rank is `exact` or `tactical`. Exact: two players, a field of at most 36 cells and at most 12 empty cells, solved by `Solver` (negamax with a table, turned and mirrored positions the same, a budget of positions for a game, solved from the last move back). Tactical: a missed win in one, an unblocked win in one, a double threat, and with two players a double threat handed to the opponent.
 - A move after the point where a game was drawn (a game stored before dead positions ended it) gets no rank.
 - `analysis.test.ts` has the table test of the 3 × 3 solution: for every reachable position the value of every move against an independent minimax, and the rules that follow (a move that keeps the value is never a mistake, a move that gives it up always is, a move that loses a win is never good, no first move is a mistake).
+- A side can have a helper: `GameConfig.helpers` lists the sides (ids from `players`) that have one, and without it nobody has.
+  `createGame` refuses a side that is no player and the same side twice (`RangeError`).
+- A helper is not a player: it has no id and no shape, its marks carry the side's shape.
+  Lines, wins (`won.winner` is the side), draws, `canStillWin`, `chooseMove`, the analysis and the statistics all work per side as they are; only what builds a move needs the flag (`helpers.test.ts`).
+- The sides take turns in the order of `players`, as without helpers; inside a side with a helper its own marks alternate leader, helper, leader, helper, starting with the leader.
+  So 2 against 1 is attacker, defender, attacker's helper, defender, and every side makes as many marks as it would alone.
+- A move has an optional `helper: true` for the helper's mark; no flag is the leader, so every stored move reads as before.
+  The flag is never stored as `false`.
+- `applyMove` and `applyMoveAfterDraw` refuse a move whose flag is not the one of the seat to move (`not-your-turn`): also a flag in a game without helpers, so a room, which has no team, refuses it through the engine.
+- `mover(state)` says whose seat is next, the side (`status.next`) and whether it is the helper's, which is the flag the next move needs; null when the game is over.
+  It comes from `moveCount` alone.
+  Whoever builds a move (the app, the computer's caller, the solver) sets `helper` from it.
+- `helperCells(state)` gives the cells the helpers marked, for drawing a helper's marks apart.
+- `summariseGame` counts the leader's moves only; the analysis ranks a helper's move like any move of its side.
+- `configSchema` and `moveSchema` take `helpers` and `helper` as optional, `roomSettingsSchema` refuses `helpers`, and `toldFieldSchema` leaves it out.
 - The engine works for any field size, winning length and number of players (two to twelve).
 - A config may have an `outline` (`outline.ts`): a name for the cells of the `width` × `height` box that exist, and the size must be the outline's.
 - Whether a cell exists is `hasCell`, and how many there are is `cellCount`: never `width * height`, and never a null in `cells`, which a missing cell also is.

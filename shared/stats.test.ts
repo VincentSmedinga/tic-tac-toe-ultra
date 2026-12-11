@@ -503,3 +503,19 @@ describe('the statistics of one browser', () => {
     expect(stats.favourite).toEqual({ shape: 'cross', games: 2 })
   })
 })
+
+describe('a game with a helper', () => {
+  // The same game as TOP_ROW, with a helper for the cross: its third mark is the helper's.
+  const TEAM: StoredGame = {
+    ...TOP_ROW,
+    config: { ...TOP_ROW.config, helpers: ['X'] },
+    moves: TOP_ROW.moves.map((move, index) => (index === 2 ? { ...move, helper: true } : move)),
+  }
+
+  it('is read by its sides: it changes no count', () => {
+    expect(computeStats([TEAM], NOW)).toEqual(computeStats([TOP_ROW], NOW))
+    expect(computeOwnStats([{ game: TEAM, player: 'X' }])).toEqual(
+      computeOwnStats([{ game: TOP_ROW, player: 'X' }]),
+    )
+  })
+})

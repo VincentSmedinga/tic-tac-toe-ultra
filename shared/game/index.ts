@@ -1,4 +1,4 @@
-export { applyMove, completesLine, createGame, getCell } from './game.ts'
+export { applyMove, completesLine, createGame, getCell, helperCells, mover } from './game.ts'
 export type {
   Cell,
   GameConfig,

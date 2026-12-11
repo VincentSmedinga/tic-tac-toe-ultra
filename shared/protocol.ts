@@ -80,6 +80,8 @@ export const DEFAULT_MAP = 'europe' satisfies z.infer<typeof worldMapIdSchema>
 export const roomSettingsSchema = fieldShape
   .extend({
     players: z.number().int().min(PLAYER_LIMITS.min).max(PLAYER_LIMITS.max).optional(),
+    /** A room never has a team: a request that names helpers is refused, not read without them. */
+    helpers: z.never().optional(),
     /**
      * The room is for a world its people play together (docs/architecture/server.md, A room for a
      * world): a field a world takes, and no more players than a world has.
@@ -201,15 +203,23 @@ export const configSchema = z.object({
   winLength: z.number().int().min(2),
   players: z.array(z.string()).min(2),
   outline: outlineSchema.optional(),
+  /** The sides that have a helper (docs/architecture/game-engine.md); a room never has one. */
+  helpers: z.array(z.string()).readonly().optional(),
 })
-export const moveSchema = z.object({ player: z.string(), x: z.number().int(), y: z.number().int() })
+export const moveSchema = z.object({
+  player: z.string(),
+  x: z.number().int(),
+  y: z.number().int(),
+  /** True for a move of the side's helper; a move of the leader has no flag. */
+  helper: z.literal(true).optional(),
+})
 
 /**
  * A field as the server tells it. The app takes any field a game could be played on and leaves the
  * limits to the server (`fieldSchema`), so an app that was left open while the limits changed can
  * still read the room it is in.
  */
-export const toldFieldSchema = configSchema.omit({ players: true })
+export const toldFieldSchema = configSchema.omit({ players: true, helpers: true })
 
 /** The address of a stored game: random and unguessable, so knowing it is the right to see it. */
 export const GAME_ID_LENGTH = 16

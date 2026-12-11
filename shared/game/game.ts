@@ -3,7 +3,8 @@
  * where `winLength` marks in a row win. Pure and immutable, no browser or Node APIs, so the app and
  * the server run exactly the same rules. Classic tic-tac-toe is `{ width: 3, height: 3,
  * winLength: 3, players: ['X', 'O'] }`. With an `outline` (outline.ts) only some cells of the
- * `width` × `height` box exist.
+ * `width` × `height` box exist. A side can have a helper: two controllers take turns making that
+ * side's marks, all with the side's shape (see `GameConfig.helpers`).
  */
 import { canStillWin } from './dead.ts'
 import { cellCount, hasCell, OUTLINES } from './outline.ts'
@@ -24,6 +25,13 @@ export interface GameConfig {
    * `width` and `height` are then the size of that outline.
    */
   readonly outline?: OutlineId
+  /**
+   * The sides (ids from `players`) that have a helper; without it nobody has one. A helper is not a
+   * player: it has no id and no shape, its marks are the side's own, so lines, wins and draws are
+   * the side's. The sides still take turns in the order of `players`, and inside a side with a
+   * helper its own marks alternate leader, helper, leader, helper, starting with the leader.
+   */
+  readonly helpers?: readonly PlayerId[]
 }
 
 /** A cell of the field: `x` counts columns and `y` rows, both from 0 at the top left. */
@@ -33,7 +41,13 @@ export interface Cell {
 }
 
 export interface Move extends Cell {
+  /** The side that makes the mark: the id of a player, which is its shape. */
   readonly player: PlayerId
+  /**
+   * True when the side's helper makes the mark. Without the flag it is the leader, so a game stored
+   * before helpers reads as it was played. Never stored as `false`.
+   */
+  readonly helper?: true
 }
 
 export type GameStatus =
@@ -82,7 +96,7 @@ const DIRECTIONS = [
 
 /** Starts a game on an empty field. Throws a `RangeError` when the config can't make a game. */
 export function createGame(config: GameConfig): GameState {
-  const { width, height, winLength, players, outline } = config
+  const { width, height, winLength, players, outline, helpers } = config
   if (!Number.isInteger(width) || width < 1)
     throw new RangeError('width must be a whole number of at least 1')
   if (!Number.isInteger(height) || height < 1)
@@ -99,6 +113,12 @@ export function createGame(config: GameConfig): GameState {
   }
   if (players.length < 2) throw new RangeError('a game needs at least two players')
   if (new Set(players).size !== players.length) throw new RangeError('players must be different')
+  if (helpers !== undefined) {
+    if (helpers.some((side) => !players.includes(side)))
+      throw new RangeError('a helper belongs to a player')
+    if (new Set(helpers).size !== helpers.length)
+      throw new RangeError('a player has at most one helper')
+  }
 
   const [first] = players
   if (first === undefined) throw new RangeError('a game needs at least two players')
@@ -109,6 +129,7 @@ export function createGame(config: GameConfig): GameState {
       winLength,
       players: [...players],
       ...(outline === undefined ? {} : { outline }),
+      ...(helpers === undefined ? {} : { helpers: [...helpers] }),
     },
     cells: new Array<PlayerId | null>(width * height).fill(null),
     moves: [],
@@ -130,15 +151,17 @@ export function getCell(state: GameState, { x, y }: Cell): PlayerId | null | und
 export function applyMove(state: GameState, move: Move): MoveResult {
   const { config, status } = state
   if (status.kind !== 'playing') return fail('game-over')
-  if (move.player !== status.next) return fail('not-your-turn')
+  if (
+    move.player !== status.next ||
+    (move.helper === true) !== seatAt(config, state.moveCount).helper
+  )
+    return fail('not-your-turn')
   if (!hasCell(config, move.x, move.y)) return fail('out-of-bounds')
   if (getCell(state, move) !== null) return fail('cell-taken')
 
   const cells = state.cells.with(move.y * config.width + move.x, move.player)
   const moveCount = state.moveCount + 1
-  // Keep only what the engine knows about a move, so extra properties of what a caller passes in
-  // (a message from a client, say) never end up in a stored game.
-  const moves = [...state.moves, { player: move.player, x: move.x, y: move.y }]
+  const moves = [...state.moves, stored(move)]
   const next: GameState = { config, cells, moves, moveCount, status }
 
   const lines = findLines(next, move)
@@ -163,6 +186,45 @@ export function completesLine(state: GameState, at: Cell, player: PlayerId): boo
   return findLines(state, { ...at, player }).length > 0
 }
 
+/**
+ * Who is to move after `moveCount` moves, and whether it is that side's helper. The sides take
+ * turns in the order of `players`, so the side is `players[moveCount % count]`, and a side's own
+ * marks alternate leader, helper: the helper makes the odd ones. Needs no look at the moves.
+ */
+function seatAt(config: GameConfig, moveCount: number): { side: PlayerId; helper: boolean } {
+  const { players, helpers } = config
+  const side = players[moveCount % players.length]
+  if (side === undefined) throw new Error('unreachable: a game has players')
+  const odd = Math.floor(moveCount / players.length) % 2 === 1
+  return { side, helper: odd && helpers?.includes(side) === true }
+}
+
+/**
+ * Who makes the next mark of a game in play: the side (which is `status.next`) and whether it is
+ * the side's helper, which is the `helper` flag the next move has to carry. Null when the game is
+ * over. For whoever has to draw whose turn it is, or to build a move: the app, the computer, the
+ * replay.
+ */
+export function mover(
+  state: GameState,
+): { readonly side: PlayerId; readonly helper: boolean } | null {
+  if (state.status.kind !== 'playing') return null
+  return seatAt(state.config, state.moveCount)
+}
+
+/** The cells the helpers marked, in the order they were marked: for drawing a helper's marks apart. */
+export function helperCells(state: GameState): Cell[] {
+  return state.moves.filter((move) => move.helper === true).map(({ x, y }) => ({ x, y }))
+}
+
+/**
+ * What the engine keeps of a move, so extra properties of what a caller passes in (a message from
+ * a client, say) never end up in a stored game; the helper flag only when it is set.
+ */
+function stored({ player, x, y, helper }: Move): Move {
+  return { player, x, y, ...(helper === true ? { helper } : {}) }
+}
+
 function playerAfter(config: GameConfig, player: PlayerId): PlayerId {
   const following = config.players[(config.players.indexOf(player) + 1) % config.players.length]
   if (following === undefined)
@@ -181,13 +243,17 @@ export function applyMoveAfterDraw(state: GameState, move: Move): MoveResult {
   const last = moves[moves.length - 1]
   if (status.kind !== 'draw' || last === undefined || state.moveCount >= cellCount(config))
     return fail('game-over')
-  if (move.player !== playerAfter(config, last.player)) return fail('not-your-turn')
+  if (
+    move.player !== playerAfter(config, last.player) ||
+    (move.helper === true) !== seatAt(config, state.moveCount).helper
+  )
+    return fail('not-your-turn')
   if (!hasCell(config, move.x, move.y)) return fail('out-of-bounds')
   if (getCell(state, move) !== null) return fail('cell-taken')
   return succeed({
     ...state,
     cells: state.cells.with(move.y * config.width + move.x, move.player),
-    moves: [...moves, { player: move.player, x: move.x, y: move.y }],
+    moves: [...moves, stored(move)],
     moveCount: state.moveCount + 1,
   })
 }
