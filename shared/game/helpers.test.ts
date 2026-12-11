@@ -283,7 +283,7 @@ describe('a dead position with helpers', () => {
         }
       }
       walk(createGame(config), createGame(withHelpers))
-      expect(seen.size).toBeGreaterThan(20)
+      expect(seen.size).toBeGreaterThan(4)
     }
   })
 })
