@@ -404,7 +404,7 @@ describe('a battle', () => {
     expect(land('FRA')).toHaveAttribute('data-holder', 'me')
   }, 20_000)
 
-  it('offers no way out of a finished battle whose hand-in was lost but trying again', async () => {
+  it('offers only Probeer opnieuw after a lost hand-in', async () => {
     const fake = going()
     fake.failNext('handIn', 'network')
     const { user } = await opened(fake, bot(BOT_LOSING))

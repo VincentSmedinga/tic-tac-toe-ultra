@@ -81,19 +81,18 @@ beforeEach(() => {
 
 describe('the ways out of a battle', () => {
   // A lost connection is no better than a refusal: the hand-in may have arrived, with only its answer lost.
-  it.each([
+  describe.each([
     ['refused', 'no-battle'],
     ['lost', 'network'],
-  ] as const)('ask the page to load the world again when the hand-in was %s', async (_, error) => {
-    for (const way of WAYS_OUT) {
+  ] as const)('after a hand-in that was %s', (_, error) => {
+    it.each(WAYS_OUT)('asks the page to load the world again (%s)', async (way) => {
       const { user, stale, back } = fight(() => Promise.resolve(failed(error)))
       await user.click(press('end the game'))
       await screen.findByRole('alert')
       await user.click(press(way))
       expect(stale).toHaveBeenCalledOnce()
       expect(back).toHaveBeenCalledOnce()
-      document.body.replaceChildren()
-    }
+    })
   })
 
   it('ask the page to load the world again from the way back on the refusal itself', async () => {
