@@ -361,6 +361,12 @@ export const ShapeTaken: Story = {
   render: () => <HouseView state={family} send={nothing} problem="shape-taken" />,
 }
 
+/** The bots of a game between two rounds keep their shapes: the picker shows them as taken. */
+export const BotsBetweenRounds: Story = {
+  name: 'Vormen van bots tussen twee rondes',
+  render: () => <HouseView state={{ ...family, between: [['cross', 'circle']] }} send={nothing} />,
+}
+
 /** The connection is gone for a moment: the house stays, with the banner above it. */
 export const ConnectionLost: Story = {
   name: 'Verbinding weg',

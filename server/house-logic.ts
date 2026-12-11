@@ -119,6 +119,14 @@ function isRunning(game: HouseGame, now: number): boolean {
   return game.over === undefined && game.worldId === undefined && isAlive(game, now)
 }
 
+/**
+ * Whether a game is still the house's: its room may still be there and it isn't a world (a world is
+ * played elsewhere once it has been made). Between two rounds it is, until a day without a word.
+ */
+function isLive(game: HouseGame, now: number): boolean {
+  return game.worldId === undefined && isAlive(game, now)
+}
+
 /** Whether the room may still be there: the house has heard from it within a day. */
 function isAlive(game: HouseGame, now: number): boolean {
   return now - game.heard < EXPIRES_AFTER_MS
@@ -156,16 +164,17 @@ function occupants(
 }
 
 /**
- * The shapes of the bots of the games being played in the house: nobody in it takes one while that
- * game runs, since shapes are unique in a house. A bot of an invitation has no shape held yet.
+ * The shapes of the bots of the games the house still knows of, running or between two rounds:
+ * nobody in it takes one for as long as the game is alive, since shapes are unique in a house and a
+ * rematch brings the same bots back. A bot of an invitation has no shape held yet.
  */
 function botShapes(data: HouseData, now: number): ShapeId[] {
-  return data.games.filter((game) => isRunning(game, now)).flatMap((game) => game.bots ?? [])
+  return data.games.filter((game) => isLive(game, now)).flatMap((game) => game.bots ?? [])
 }
 
 /**
  * The shapes somebody in the house has: those who have it open, those it keeps, and the bots of
- * the games being played.
+ * the games the house knows of.
  */
 export function heldShapes(
   present: readonly Present[],
@@ -578,6 +587,11 @@ export function stateFor(
     .toReversed()
     .slice(0, WORLDS_SHOWN)
 
+  const between = data.games
+    .filter((game) => isLive(game, now) && game.over !== undefined)
+    .toReversed()
+    .flatMap((game) => (game.bots === undefined || game.bots.length === 0 ? [] : [[...game.bots]]))
+
   return {
     type: 'state',
     code,
@@ -621,6 +635,8 @@ export function stateFor(
         guests: (game.guests ?? []).map(idOf),
         ...(game.bots === undefined ? {} : { bots: [...game.bots] }),
       })),
+    // The bots of the games between two rounds: their shapes are held, but there is nothing to watch.
+    ...(between.length === 0 ? {} : { between }),
     played: data.played ?? 0,
     ...(worlds.length === 0 ? {} : { worlds }),
   }

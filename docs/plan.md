@@ -628,6 +628,13 @@ Issue #94, milestone `6 · Huis`. A room is found with its code, and that is all
   While the game runs its bots' shapes are held like a player's: nobody chooses them or comes in with them, and the shape picker shows them as "kruis, van Bot 1".
   Why: the state names the bots of a running game (`games`), so the picker can say whose a shape is; the bots of an invitation are known only to its people, so holding them would refuse a shape with nobody to see who has it.
   Alternatives: holding the bots' shapes from the invitation on (the state would need to show them to everybody); never holding them (a person and a bot with one shape on the house's list).
+  _Later (2026-12-11, #188):_ the shapes are held for as long as the game is alive, also between two rounds, see the next decision. The rest stays.
+- **The house holds a bot's shape between two rounds, for as long as its game is alive** (2026-12-11, #188).
+  The shapes of the bots of every game the house still knows of that isn't a world are held, running or between two rounds, until the house hasn't heard from the game's room for a day (`isAlive`); at most four per game.
+  The state's `games` stays the games being played, to watch; the new `between` lists the bots' shapes of the games between two rounds, one list per game, so the picker says "kruis, van Bot 1" as for a running game.
+  Why: shapes are unique in a house and a rematch brings the same bots back, so a shape that was free between the rounds put a person and a bot on one shape; the cost, a bot's shape held for up to a day after the last round of a game nobody plays any more, is small beside 36 shapes and at most four per game.
+  Alternatives: a bot that moves on to the first free shape when the rematch starts (its drawing would change between two rounds, and the room would need a way to change a seat's shape); writing the gap into the decision.
+  The shapes of the people of a finished round are not held; a person's shape is theirs to change.
 - **An invitation says the number of bots in words**: "met één bot" up to "met vier bots", one text per number (2026-12-07, #139).
   Why: it reads as a sentence and every language says its own numbers; there are only four.
   Alternative: a plural text with a digit.

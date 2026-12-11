@@ -307,9 +307,13 @@ export function HouseView({
   for (const member of state.members) {
     if (member.id !== state.you && member.shape) taken[member.shape] = nameOf(t, member)
   }
-  // And the bots of the games being played: "Bot", or "Bot 1", "Bot 2" … in their game.
-  for (const game of state.games ?? []) {
-    const bots = game.bots ?? []
+  // And the bots of the games being played or between two rounds: "Bot", or "Bot 1", "Bot 2" … in
+  // their game.
+  const botGroups = [
+    ...(state.games ?? []).map((game) => game.bots ?? []),
+    ...(state.between ?? []),
+  ]
+  for (const bots of botGroups) {
     for (const [index, shape] of bots.entries()) taken[shape] ??= botName(t, index, bots.length)
   }
 

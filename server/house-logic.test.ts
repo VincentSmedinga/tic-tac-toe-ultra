@@ -7,6 +7,7 @@ import {
   answer,
   choose,
   gameMade,
+  heldShapes,
   invite,
   join,
   mapOf,
@@ -19,6 +20,7 @@ import {
 } from './house-logic.ts'
 import type { HouseData, Member, Present } from './house-logic.ts'
 import { INVITATION_MS } from '../shared/house.ts'
+import { EXPIRES_AFTER_MS } from './room-expiry.ts'
 
 function person(id: string, name: string, shape?: ShapeId, since = 0): Present {
   return { id, member: { token: `token-${id}`, name, ...(shape ? { shape } : {}), since } }
@@ -348,9 +350,80 @@ describe('the shapes of bots in a game of the house', () => {
     expect(again('square').ok).toBe(true)
   })
 
-  it('are free again once the round is over', () => {
+  it('are held between two rounds too: nobody chooses one, comes in with it or brings it as a guest', () => {
+    const data = playing()
+    const over = reported(data, 'BCDF', { kind: 'over', round: 0, winner: null }, 1)
+    expect(over.games[0]?.over).toBeDefined()
+    expect(choose([anna, bas, cor], cor.member, 'circle', over, 2)).toEqual({
+      ok: false,
+      error: 'shape-taken',
+    })
+    expect(choose([anna, bas, cor], cor.member, 'square', over, 2).ok).toBe(true)
+    expect(joined(join([anna, bas], 'token-d', 'Dirk', 'circle', 2, over)).shape).toBeUndefined()
+    expect(heldShapes([anna, bas, cor], over, 2).has('circle')).toBe(true)
+    // A guest who asks for it watches without it.
+    const watching = reported(
+      over,
+      'BCDF',
+      { kind: 'guests', guests: [{ token: 'token-d', name: 'Dirk', shape: 'circle' }] },
+      3,
+    )
+    expect(watching.games[0]?.guests?.[0]?.shape).toBeUndefined()
+    // Nor does a bot of another invitation.
+    const dirk = person('d', 'Dirk', 'bolt', 4)
+    const again = invite([anna, bas, cor, dirk], over, cor, ['d'], field, 2, undefined, [
+      { level: 'easy', character: 'wild', shape: 'circle' },
+    ])
+    expect(again).toEqual({ ok: false, error: 'shape-taken' })
+  })
+
+  it('never lets a person and a bot share a shape: a round ends, a rematch starts', () => {
     const over = reported(playing(), 'BCDF', { kind: 'over', round: 0, winner: null }, 1)
-    expect(choose([anna, bas, cor], cor.member, 'circle', over, 1).ok).toBe(true)
+    // Cor, who is free, asks for the bot's shape between the rounds and is refused.
+    const refused = choose([anna, bas, cor], cor.member, 'circle', over, 2)
+    expect(refused).toEqual({ ok: false, error: 'shape-taken' })
+    const rematch = reported(
+      over,
+      'BCDF',
+      { kind: 'started', round: 1, playing: ['token-a', 'token-b'] },
+      3,
+      [anna, bas, cor],
+    )
+    const game = rematch.games[0] ?? fail()
+    const people = [
+      ...game.players.map(({ shape }) => shape),
+      ...[anna, bas, cor].map(({ member }) => member.shape),
+    ]
+    expect(people.filter((shape) => shape !== undefined && game.bots?.includes(shape))).toEqual([])
+    expect(game.bots).toEqual(['circle'])
+  })
+
+  it('are free again when the house has not heard from the game for a day', () => {
+    const over = reported(playing(), 'BCDF', { kind: 'over', round: 0, winner: null }, 1)
+    expect(choose([anna, bas, cor], cor.member, 'circle', over, EXPIRES_AFTER_MS).ok).toBe(false)
+    expect(choose([anna, bas, cor], cor.member, 'circle', over, 1 + EXPIRES_AFTER_MS).ok).toBe(true)
+    // Also a game that still runs, but whose room has been silent for a day.
+    expect(choose([anna, bas, cor], cor.member, 'circle', playing(), EXPIRES_AFTER_MS).ok).toBe(
+      true,
+    )
+  })
+
+  it('are listed in the state between two rounds, apart from the games to watch', () => {
+    const over = reported(playing(), 'BCDF', { kind: 'over', round: 0, winner: null }, 1)
+    const running = stateFor([anna, bas, cor], 'c', '123456', playing(), 1)
+    expect(running.between).toBeUndefined()
+    const resting = stateFor([anna, bas, cor], 'c', '123456', over, 1)
+    expect(resting.games).toEqual([])
+    expect(resting.between).toEqual([['circle']])
+    expect(
+      stateFor([anna, bas, cor], 'c', '123456', over, 1 + EXPIRES_AFTER_MS).between,
+    ).toBeUndefined()
+  })
+
+  it('are never held for a world: its lobby has no bots', () => {
+    const data = playing()
+    const world = reported(data, 'BCDF', { kind: 'world', world: 'a-world' }, 1)
+    expect(heldShapes([anna], world, 2).has('circle')).toBe(false)
   })
 })
 

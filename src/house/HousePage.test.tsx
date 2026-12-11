@@ -201,6 +201,22 @@ describe('HousePage', () => {
     expect(screen.getByRole('button', { name: 'cirkel, van Bot 2' })).toBeDisabled()
   })
 
+  it('cannot choose the shape of a bot between two rounds either', async () => {
+    const { sockets } = setup()
+    await enter()
+    const socket = await connected(sockets)
+    socket.receive({
+      ...house([
+        { id: 'a', name: 'Anna', status: 'free' },
+        { id: 'b', name: 'Bas', shape: 'star', status: 'free' },
+      ]),
+      games: [],
+      between: [['cross', 'circle']],
+    })
+    expect(screen.getByRole('button', { name: 'kruis, van Bot 1' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'cirkel, van Bot 2' })).toBeDisabled()
+  })
+
   it('chooses a shape, and the shapes of the others cannot be chosen', async () => {
     const { sockets } = setup()
     const user = await enter()
@@ -1005,6 +1021,7 @@ describe.each([
     worldBody: /To a world in Asia on/,
     worldLimit: 'A world takes at most 8 players.',
     worldWaits: /the world starts/,
+    botTaken: 'cross, taken by Bot 1',
   },
   {
     language: 'fy',
@@ -1033,6 +1050,7 @@ describe.each([
     worldBody: /Foar in wrâld yn Aazje op/,
     worldLimit: 'Yn in wrâld kinne op syn heechst 8 spilers.',
     worldWaits: /begjint de wrâld/,
+    botTaken: 'krús, fan Bot 1',
   },
 ] as const)(
   'the house in $language',
@@ -1063,6 +1081,7 @@ describe.each([
     worldBody,
     worldLimit,
     worldWaits,
+    botTaken,
   }) => {
     afterEach(() => {
       vi.useRealTimers()
@@ -1116,6 +1135,23 @@ describe.each([
       )
       const list = within(screen.getByRole('region', { name: people }))
       expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual(rows)
+      expect(dutchLeaks(language)).toEqual([])
+    })
+
+    it('shows the shapes of bots between two rounds as taken, in the language', async () => {
+      setLanguage(language)
+      setName('Anna')
+      const { sockets } = setup()
+      await userEvent.setup().click(screen.getByRole('button', { name: button }))
+      const socket = await connected(sockets)
+      socket.receive({
+        ...house([
+          { id: 'a', name: 'Anna', status: 'free' },
+          { id: 'b', name: 'Bas', shape: 'star', status: 'free' },
+        ]),
+        between: [['cross', 'circle']],
+      })
+      expect(screen.getByRole('button', { name: botTaken })).toBeDisabled()
       expect(dutchLeaks(language)).toEqual([])
     })
 
@@ -1311,6 +1347,20 @@ describe('bots in a game of the house', () => {
         { level: 'hard', character: 'balanced', shape: 'cross' },
         { level: 'hard', character: 'balanced', shape: 'circle' },
       ],
+    })
+  })
+
+  it('gives a new bot a shape that no game between two rounds holds', async () => {
+    const { user, socket, form: inForm } = await form()
+    // A game between two rounds holds the cross for its bot.
+    socket.receive({ ...family(), between: [['cross']] })
+    const bots = within(inForm.getByRole('group', { name: 'Bots' }))
+    await user.click(inForm.getByRole('button', { name: /^Groot/ }))
+    await user.click(bots.getByRole('button', { name: '+ Bot erbij' }))
+    await user.click(inForm.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(inForm.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toMatchObject({
+      bots: [{ shape: 'circle' }],
     })
   })
 
