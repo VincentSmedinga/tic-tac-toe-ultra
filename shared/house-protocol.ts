@@ -177,6 +177,11 @@ export const houseStateSchema = z.object({
     )
     .optional(),
   /**
+   * The shapes of the bots of the games that are between two rounds, one list per game, the newest
+   * first, in seat order: the house still holds them, so nobody can take one. Left out when none.
+   */
+  between: z.array(z.array(shapeSchema).min(1).max(MAX_BOTS)).optional(),
+  /**
    * The worlds people of the house started together (#160), the newest first, at most
    * `WORLDS_SHOWN`: each with its id (the link to it), its map (Europe for one started before
    * worlds named their map), its field and who plays it, as they were called in the house. How a world goes is asked of the world (`GET /api/worlds/:id`).

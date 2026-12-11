@@ -353,6 +353,22 @@ describe('bots in an invitation', () => {
     })
     expect(house.lastState(anna)?.games?.[0]?.bots).toEqual(['cross'])
   })
+
+  it('holds the bots of a game between two rounds, and tells the house', async () => {
+    const { house, anna, bas, cor } = await family()
+    await house.say(anna, { type: 'invite', people: ['2'], field: big, bots: [bot('circle')] })
+    await house.say(bas, { type: 'answer', yes: true })
+    house.session.report('BCDF', { kind: 'over', round: 0, winner: null })
+    // Nothing to watch any more, but the bot's shape is still taken.
+    expect(house.lastState(cor)?.games).toEqual([])
+    expect(house.lastState(cor)?.between).toEqual([['circle']])
+    await house.say(cor, { type: 'choose', shape: 'circle' })
+    expect(cor.sent.at(-1)).toEqual({ type: 'error', error: 'shape-taken' })
+    // The rematch brings the bot back, and the shape is still its own.
+    house.session.report('BCDF', { kind: 'started', round: 1, playing: ['token-a', 'token-b'] })
+    expect(house.lastState(cor)?.between).toBeUndefined()
+    expect(house.lastState(cor)?.games?.[0]?.bots).toEqual(['circle'])
+  })
 })
 
 describe('an invitation to a world', () => {
