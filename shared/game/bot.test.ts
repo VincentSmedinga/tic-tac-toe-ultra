@@ -4,7 +4,7 @@ import { BOT_CHARACTERS } from './bot-value.ts'
 import type { BotCharacter } from './bot-value.ts'
 import { BOT_LEVELS, chooseMove } from './bot.ts'
 import type { Bot, BotLevel, Random } from './bot.ts'
-import { applyMove, createGame } from './game.ts'
+import { applyMove, createGame, mover } from './game.ts'
 import type { Cell, GameConfig, GameState, PlayerId } from './game.ts'
 import { OUTLINES } from './outline.ts'
 
@@ -451,5 +451,59 @@ describe('the computer player', () => {
       },
       WHOLE_GAMES,
     )
+  })
+})
+
+describe('a side with a helper', () => {
+  it('is played by two computers of different levels, and every move is one the engine accepts', () => {
+    // The leader and the helper of a side each have a computer of their own; the side's marks and
+    // lines are shared, so a whole game of 2 against 2 is played through `mover`.
+    const config: GameConfig = { ...field(5, 4), helpers: ['a', 'b'] }
+    const leader: Bot = { level: 'hard', character: 'balanced' }
+    const helper: Bot = { level: 'easy', character: 'balanced' }
+    for (let seed = 0; seed < 3; seed++) {
+      const random = seeded(seed)
+      let state = createGame(config)
+      while (state.status.kind === 'playing') {
+        const seat = mover(state)
+        if (seat === null) throw new Error('the game is over')
+        const cell = chooseMove(state, seat.side, seat.helper ? helper : leader, random)
+        if (!cell) throw new Error('no move')
+        const result = applyMove(state, {
+          player: seat.side,
+          ...cell,
+          ...(seat.helper ? { helper: true as const } : {}),
+        })
+        if (!result.ok)
+          throw new Error(`${result.error} at ${cell.x.toString()},${cell.y.toString()}`)
+        state = result.state
+      }
+      expect(state.moves.some(({ helper }) => helper === true)).toBe(true)
+      expect(state.moves.some(({ helper }) => helper === undefined)).toBe(true)
+    }
+  })
+
+  it('plays the side’s own marks: it takes a win the side has, as the leader or the helper', () => {
+    const config: GameConfig = { ...field(3, 3), helpers: ['a'] }
+    // a leader (0, 0), b (0, 1), a helper (1, 0), b (1, 1): a wins at (2, 0), b would win at (2, 1).
+    let state = createGame(config)
+    for (const [x, y] of [
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ] as const) {
+      const seat = mover(state)
+      const result = applyMove(state, {
+        player: seat?.side ?? 'a',
+        x,
+        y,
+        ...(seat?.helper ? { helper: true as const } : {}),
+      })
+      if (!result.ok) throw new Error(result.error)
+      state = result.state
+    }
+    expect(mover(state)).toEqual({ side: 'a', helper: false })
+    expect(choose(state, { level: 'hard', character: 'balanced' })).toEqual({ x: 2, y: 0 })
   })
 })

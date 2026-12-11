@@ -8,7 +8,7 @@ import type { GameConfig, Move, PlayerId } from './game.ts'
 
 export interface PlayerSummary {
   readonly player: PlayerId
-  /** The moves this player made. */
+  /** The moves this player made; a helper's moves are not counted. */
   readonly moves: number
   /** How many of those moves have each rank. */
   readonly counts: Readonly<Record<Rank, number>>
@@ -55,7 +55,8 @@ export function summariseGame(
     const first: Partial<Record<Rank, number>> = {}
     for (const [index, move] of moves.entries()) {
       const judgement = analysis.moves[index]
-      if (move.player !== player || judgement === undefined) continue
+      // A helper's moves are the side's but not the leader's: a person's summary is theirs only.
+      if (move.player !== player || move.helper === true || judgement === undefined) continue
       made++
       const { rank } = judgement
       if (rank !== null) {

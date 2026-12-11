@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  configSchema,
   MAX_MESSAGE_LENGTH,
+  moveSchema,
   MAX_NAME_LENGTH,
   parseClientMessage,
   parseServerMessage,
@@ -8,6 +10,7 @@ import {
   roomSettingsSchema,
   roomCodeSchema,
   storedGameSchema,
+  toldFieldSchema,
 } from './protocol.ts'
 import { OUTLINE_FIELDS } from './room.ts'
 
@@ -327,7 +330,46 @@ describe('what a room is made with', () => {
     expect(roomSettingsSchema.safeParse({ ...field, width: 4, players: 3 }).success).toBe(false)
   })
 
+  it('is refused when it asks for a helper: a room never has a team', () => {
+    expect(roomSettingsSchema.safeParse({ ...field, helpers: ['cross'] }).success).toBe(false)
+    expect(roomSettingsSchema.safeParse({ ...field, helpers: [] }).success).toBe(false)
+    expect(roomSettingsSchema.safeParse(field).success).toBe(true)
+  })
+
   it('may be asked to start the game, and to nothing else with it', () => {
     expect(parseClientMessage(JSON.stringify({ type: 'start' }))).toEqual({ type: 'start' })
+  })
+})
+
+describe('the config and the move of a game', () => {
+  const base = { width: 3, height: 3, winLength: 3, players: ['cross', 'circle'] }
+
+  it('are read as they were stored before helpers, and with them', () => {
+    expect(configSchema.parse(base)).toEqual(base)
+    expect(moveSchema.parse({ player: 'cross', x: 0, y: 1 })).toEqual({
+      player: 'cross',
+      x: 0,
+      y: 1,
+    })
+    expect(configSchema.parse({ ...base, helpers: ['cross'] })).toEqual({
+      ...base,
+      helpers: ['cross'],
+    })
+    expect(moveSchema.parse({ player: 'cross', x: 0, y: 1, helper: true })).toEqual({
+      player: 'cross',
+      x: 0,
+      y: 1,
+      helper: true,
+    })
+  })
+
+  it('refuse a helper that is not a list of sides, and a flag that is not true', () => {
+    expect(configSchema.safeParse({ ...base, helpers: 'cross' }).success).toBe(false)
+    expect(configSchema.safeParse({ ...base, helpers: [1] }).success).toBe(false)
+    expect(moveSchema.safeParse({ player: 'cross', x: 0, y: 1, helper: false }).success).toBe(false)
+  })
+
+  it('are told without helpers: the field of a room is only a field', () => {
+    expect(toldFieldSchema.parse({ ...base, helpers: ['cross'] })).not.toHaveProperty('helpers')
   })
 })

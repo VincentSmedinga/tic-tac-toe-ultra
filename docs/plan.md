@@ -771,6 +771,24 @@ Issue #177, milestone `8 · Azië`, in five pull requests: #178 the map data, #1
   Alternatives: remembering the map with the room's other choices; the design's buttons for every invitation.
 - **Not now:** more maps (Africa, the Americas), which the build and the protocol can take but nobody designed; a world over two maps, or going on from Europe to Asia; a different number of lives, field or level per map; a separate line per map on the page Statistieken.
 
+### Squires, a team in a battle
+
+Issue #194, milestone `9 · Schildknapen`: a conquered country that helps its leader in a battle, so a battle becomes a team game. The engine comes first (#195); the rules of a world, the server and the screens build on it. Decided with Vincent on 2026-12-11, from the specification and a measurement of 2 against 2 on 7 × 7 with five in a row. What the engine has is in [game-engine.md](architecture/game-engine.md).
+
+- **A side is one shape with two controllers, not two players** (2026-12-11, #195).
+  A side can have a helper: it has no id and no shape of its own, its marks carry the shape of the side it helps.
+  Why: the marks of leader and helper then form lines together, a win belongs to the side, and everything that works per player (`canStillWin`, `completesLine`, the tactics, `chooseMove`, the analysis, the statistics) keeps working per side.
+  Alternatives: a shape per player with a rule that two of them are one team (a new idea of who wins and what a draw is in every one of those places, and a line of two shapes would not count).
+- **The config says which sides have a helper (`helpers`) and a move says that the helper made it (`helper: true`), both optional; no flag is the leader** (2026-12-11, #195).
+  Why: every stored config and move stays valid and reads as it was played, a stored move says who made it, and a flag that doesn't match the seat is refused (`not-your-turn`), so a room, which never has a team, refuses it too.
+  Alternatives: working out who made a move from the turn order only, so a move says nothing about its maker.
+- **The sides take turns in the order of `players`, and a side's own marks alternate leader, helper, leader, helper, so every side makes as many marks as it would without a helper** (2026-12-11, #195, to confirm by Vincent).
+  Why: a measurement of 2 against 2 on 7 × 7 with five in a row found no reliable difference between the two ways of ordering the controllers when each team has the same number of marks, while a team that moves twice in a row changed the result a lot (a defender first and attacker first gave very different wins).
+  Alternatives: the defender moves once a round in 2 against 1.
+- **The summary of a side counts the leader's moves only** (2026-12-11, #195, to confirm by Vincent).
+  Why: a person's accuracy should not depend on a bot's play.
+  Alternatives: counting both.
+
 ## The rules of a world
 
 Issue #153, part of #151. How they work is in [architecture/world.md](architecture/world.md), Rules.

@@ -15,7 +15,7 @@
  *   and (two players only) a double threat that was handed to the opponent. A move whose rank can't
  *   be told gets none. This is all there is for several players and for fields that are too big.
  */
-import { applyMove } from './game.ts'
+import { applyMove, mover } from './game.ts'
 import type { Cell, GameConfig, GameState, Move, PlayerId } from './game.ts'
 import { cellCount, hasCell } from './outline.ts'
 import { replayStates } from './replay.ts'
@@ -198,13 +198,14 @@ export class Solver {
   private scoresOf(state: GameState): Map<number, number> {
     const { width } = this.config
     const player = this.toMove(state)
+    const helper = mover(state)?.helper === true
     const empty = cellCount(this.config) - state.moveCount
     const scores = new Map<number, number>()
     for (const [index, mark] of state.cells.entries()) {
       const { x, y } = cellAt(width, index)
       if (mark !== null || !hasCell(this.config, x, y)) continue
       if (++this.nodes > this.limit) throw new OutOfNodes()
-      const result = applyMove(state, { player, x, y })
+      const result = applyMove(state, { player, x, y, ...(helper ? { helper } : {}) })
       if (!result.ok) throw new Error('unreachable: an empty cell is a legal move')
       const { status } = result.state
       scores.set(
