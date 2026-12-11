@@ -29,9 +29,16 @@ export interface WorldApi {
   getWorld: (id: string, token: string | null) => Promise<WorldResult<WorldView>>
   /**
    * Begins an attack on a country: the attack to play against a bot, or the challenge the player
-   * who holds the country is sent.
+   * who holds the country is sent. `helper` is the code of one of the player's squires, or `null`
+   * for alone: the app always says which, since no field at all is an app from before squires and
+   * gets a battle with no helper on either side.
    */
-  attack: (id: string, token: string, country: string) => Promise<WorldResult<AttackAnswer>>
+  attack: (
+    id: string,
+    token: string,
+    country: string,
+    helper: string | null,
+  ) => Promise<WorldResult<AttackAnswer>>
   /** Hands in the moves of an attack's battle; the world answers as it is now. */
   handIn: (
     id: string,
@@ -75,8 +82,8 @@ export const worldApi: WorldApi = {
   getWorld: (id, token) =>
     ask(`/api/worlds/${encodeURIComponent(id)}`, {}, token, (json) => worldViewSchema.parse(json)),
 
-  attack: (id, token, country) =>
-    ask(`/api/worlds/${encodeURIComponent(id)}/attacks`, post({ country }), token, (json) =>
+  attack: (id, token, country, helper) =>
+    ask(`/api/worlds/${encodeURIComponent(id)}/attacks`, post({ country, helper }), token, (json) =>
       attackAnswerSchema.parse(json),
     ),
 

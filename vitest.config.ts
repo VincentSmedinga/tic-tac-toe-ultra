@@ -30,7 +30,7 @@ export default defineConfig({
           include: ['src/**/*.test.{ts,tsx}'],
           setupFiles: ['src/test/setup.ts'],
           // Vitest imports CSS as an empty string; the tokens and the styles of the board and the looks are read as text, to check them.
-          css: { include: [/(tokens|Game|look-\w+)\.css/] },
+          css: { include: [/(tokens|Game|Sides|look-\w+)\.css/] },
         },
       },
     ],

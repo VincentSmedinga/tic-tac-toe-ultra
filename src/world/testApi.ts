@@ -113,13 +113,13 @@ export function fakeWorld({
       const seen = await session.view(who)
       return seen.ok ? given(seen.world) : { ok: false, error: seen.error }
     },
-    async attack(id, who, target) {
+    async attack(id, who, target, helper) {
       calls.push(`attack:${target}`)
       const error = failed('attack')
       if (error) return refused(error)
       if (id !== WORLD_ID) return refused('no-world')
       time += DAY
-      const begun = await session.attack(who, target)
+      const begun = await session.attack(who, target, helper)
       if (!begun.ok) return { ok: false, error: begun.error }
       // Only a player defends with a challenge, and a world played alone has one player.
       return 'challenge' in begun.answer ? refused('busy') : given(begun.answer)

@@ -1,12 +1,15 @@
 import { useEffect, useEffectEvent } from 'react'
+import { mover } from '../../shared/game/index.ts'
 import type { Cell, GameState } from '../../shared/game/index.ts'
 import { newSeed } from '../motion/random.ts'
+import { botAt } from './computer.ts'
 import type { Bots } from './computer.ts'
 
 /**
  * Makes a bot's move when it is its turn, one bot at a time: it is asked at once, and the move is
  * played when it has answered and its pause is over. The first bot after you waits longer than one
- * that follows another bot. A game that changes meanwhile (the next round, back to the choices)
+ * that follows another bot. A side with a helper has two bots on one shape, and the engine says
+ * which of them is next (`mover`). A game that changes meanwhile (the next round, back to the choices)
  * drops the answer.
  */
 export function useComputerMove(
@@ -15,12 +18,13 @@ export function useComputerMove(
   play: (cell: Cell) => void,
 ): void {
   const move = useEffectEvent((signal: AbortSignal) => {
-    if (!bots || game.status.kind !== 'playing') return
-    const { next } = game.status
-    const player = bots.players.find(({ shape }) => shape === next)
+    const seat = mover(game)
+    if (!bots || !seat) return
+    const player = botAt(bots, seat.side, seat.helper)
     if (!player) return
     const last = game.moves.at(-1)
-    const afterBot = bots.players.some(({ shape }) => shape === last?.player)
+    const afterBot =
+      last !== undefined && botAt(bots, last.player, last.helper === true) !== undefined
     const started = Date.now()
     const wait = bots.pause(game.config, afterBot)
     void bots.think(game, player.shape, player.bot, newSeed()).then((cell) => {

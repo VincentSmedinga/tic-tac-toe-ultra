@@ -1,0 +1,159 @@
+/* The two sides of a game with helpers: a group each, with the leader's colour on its edge. The side
+   to move is told by more than colour: a tint and a thick line under it (docs/architecture/board.md). */
+
+.sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  width: min(100%, 34rem);
+}
+
+.side {
+  --side: var(--text);
+  flex: 1 1 11rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  padding: 0.375rem 0.625rem 0.5rem;
+  border: 3px solid var(--side);
+  border-radius: var(--radius, 0.75rem);
+  background: color-mix(in srgb, var(--page) 70%, transparent);
+  /* The room for the line under the side to move, so that nothing moves when the turn changes. */
+  border-bottom-width: 3px;
+  box-shadow: inset 0 -0.25rem 0 0 transparent;
+}
+
+.side[data-turn] {
+  background: color-mix(in srgb, var(--side) 16%, var(--page));
+  box-shadow: inset 0 -0.375rem 0 0 var(--side);
+  padding-bottom: calc(0.5rem + 0.375rem);
+  font-weight: 700;
+}
+
+.side-member {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.side-member svg {
+  flex: none;
+}
+
+.side-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.side-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.side-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5ch;
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.side-label > span + span::before {
+  content: '·';
+  margin-right: 0.5ch;
+}
+
+.side-member[data-helper] .side-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* On a wide screen the groups stand left of the field, one above the other. */
+@media (min-width: 56rem) {
+  .game[data-sides]:not([data-play-mode]) {
+    display: grid;
+    grid-template-columns: minmax(12rem, 18rem) minmax(0, 36rem);
+    justify-content: center;
+    align-items: start;
+    column-gap: 1.5rem;
+  }
+
+  .game[data-sides]:not([data-play-mode]) > *,
+  .game[data-sides]:not([data-play-mode]) .game-info > * {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  /* After everything else that is above the field, so the groups and the field share a row. */
+  .game[data-sides]:not([data-play-mode]) .sides {
+    grid-column: 1;
+    order: 1;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-self: stretch;
+    width: auto;
+  }
+
+  .game[data-sides]:not([data-play-mode]) .side {
+    flex: none;
+  }
+
+  .game[data-sides]:not([data-play-mode]) .board-frame {
+    grid-column: 2;
+    order: 1;
+  }
+
+  .game[data-sides]:not([data-play-mode]) .board-frame ~ * {
+    order: 2;
+  }
+}
+
+/* In the full screen mode they are small, in the row of the players. */
+.game[data-play-mode] .sides {
+  flex: 1 0 100%;
+  order: 3;
+  gap: 0.25rem;
+  width: auto;
+}
+
+.game[data-play-mode] .side {
+  flex: 1 1 8rem;
+  padding: 0.125rem 0.5rem 0.25rem;
+}
+
+.game[data-play-mode] .side[data-turn] {
+  padding-bottom: calc(0.25rem + 0.25rem);
+  box-shadow: inset 0 -0.25rem 0 0 var(--side);
+}
+
+.game[data-play-mode] .side-name {
+  font-size: 0.9375rem;
+}
+
+.game[data-play-mode] .side-label {
+  display: none;
+}
+
+@media (orientation: landscape) {
+  .game[data-play-mode] .sides {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .game[data-play-mode] .side {
+    flex: none;
+  }
+}

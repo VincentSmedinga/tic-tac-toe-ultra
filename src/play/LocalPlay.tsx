@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useReducer, useState } from 'react'
 import type { ReactNode } from 'react'
-import { applyMove, createGame } from '../../shared/game/index.ts'
+import { applyMove, createGame, mover } from '../../shared/game/index.ts'
 import type { Cell, GameState } from '../../shared/game/index.ts'
 import { roomConfig } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
@@ -13,10 +13,14 @@ import type { ShapeId } from '../shapes/shapes.ts'
 import { navigate } from '../online/route.ts'
 import { useScrollToTop } from '../online/scroll.ts'
 import { Board } from './Board.tsx'
+import type { Squire } from './Board.tsx'
+import { botAt } from './computer.ts'
 import type { Bots } from './computer.ts'
 import { fieldLabel } from './field.ts'
 import { usePlayMode } from './playMode.ts'
 import { PlayModeButton } from './PlayModeButton.tsx'
+import { Sides } from './Sides.tsx'
+import type { SideOf } from './Sides.tsx'
 import { usePlayerNames, shapeOf } from './players.ts'
 import type { PlayerNames } from './players.ts'
 import { useComputerMove } from './useComputerMove.ts'
@@ -33,19 +37,31 @@ interface State {
 }
 
 type Action =
-  { type: 'play'; cell: Cell } | { type: 'rematch'; shapes: Shapes; field: FieldSettings }
+  | { type: 'play'; cell: Cell }
+  | { type: 'rematch'; shapes: Shapes; field: FieldSettings; helpers: Shapes }
 
-/** The game of a round, in which the other player starts every round. */
-function newGame(round: number, shapes: Shapes, field: FieldSettings): State {
-  return { round, game: createGame(roomConfig(round, shapes, field)) }
+/**
+ * The game of a round, in which the other player starts every round. `helpers` are the shapes of
+ * the sides that have a helper.
+ */
+function newGame(round: number, shapes: Shapes, field: FieldSettings, helpers: Shapes): State {
+  const config = roomConfig(round, shapes, field)
+  return { round, game: createGame(helpers.length > 0 ? { ...config, helpers } : config) }
 }
 
 function reducer(state: State, action: Action): State {
-  if (action.type === 'rematch') return newGame(state.round + 1, action.shapes, action.field)
+  if (action.type === 'rematch') {
+    return newGame(state.round + 1, action.shapes, action.field, action.helpers)
+  }
 
-  const { status } = state.game
-  if (status.kind !== 'playing') return state
-  const result = applyMove(state.game, { player: status.next, ...action.cell })
+  // The engine says whose seat is next, a side's leader or its helper, and the move carries it.
+  const seat = mover(state.game)
+  if (!seat) return state
+  const result = applyMove(state.game, {
+    player: seat.side,
+    ...(seat.helper ? { helper: true as const } : {}),
+    ...action.cell,
+  })
   return result.ok ? { ...state, game: result.state } : state
 }
 
@@ -73,40 +89,69 @@ function describe(
 /**
  * What the status line says in a game against bots: you are "you", a bot is called by its name
  * ("Bot 2 denkt na…"), and after a bot's move it says where it played, for who can't see the board.
+ * A side's helper is a bot of its own on the side's shape, so whose seat it is comes from the engine.
  */
 function describeAgainst(
   t: Text,
   bots: Bots,
   game: GameState,
-): { player: string | null; text: string; moved: string | null } {
+): { player: string | null; helper: boolean; text: string; moved: string | null } {
   const { status } = game
-  const nameOf = (player: string) => bots.players.find(({ shape }) => shape === player)?.name
+  const leaderName = (side: string) => botAt(bots, side, false)?.name
   const last = game.moves.at(-1)
-  const mover = last && nameOf(last.player)
+  const lastBy = last && botAt(bots, last.player, last.helper === true)?.name
   const moved =
-    last && mover !== undefined
-      ? t('computer.moved', { name: mover, row: last.y + 1, column: last.x + 1 })
+    last && lastBy !== undefined
+      ? t('computer.moved', { name: lastBy, row: last.y + 1, column: last.x + 1 })
       : null
   switch (status.kind) {
     case 'won': {
-      const winner = nameOf(status.winner)
+      const winner = leaderName(status.winner)
       return {
         player: status.winner,
+        helper: false,
         text: winner === undefined ? t('status.youWon') : t('computer.won', { name: winner }),
         moved,
       }
     }
     case 'draw':
-      return { player: null, text: t('status.draw'), moved }
+      return { player: null, helper: false, text: t('status.draw'), moved }
     case 'playing': {
-      const thinking = nameOf(status.next)
+      const seat = mover(game)
+      const helper = seat?.helper === true
+      const thinking = botAt(bots, status.next, helper)?.name
       const text =
         thinking === undefined
           ? t(game.moveCount === 0 ? 'status.youStart' : 'status.yourTurn')
           : t('computer.thinking', { name: thinking })
-      return { player: status.next, text, moved }
+      return { player: status.next, helper, text, moved }
     }
   }
+}
+
+/** The sides of a game with helpers, for the groups above the field; none when nobody has a helper. */
+function sidesOf(t: Text, bots: Bots | undefined, shapes: Shapes, lives: ReactNode): SideOf[] {
+  if (!bots?.players.some(({ helper }) => helper === true)) return []
+  return shapes.map((shape, index) => {
+    const leader = botAt(bots, shape, false)
+    const helper = botAt(bots, shape, true)
+    return {
+      shape,
+      // The first shape is the attacker's: the person at the screen, whose lives these are.
+      leader: leader
+        ? { name: leader.name, label: leader.detail ?? leader.label }
+        : { name: t('computer.you'), extra: index === 0 ? lives : undefined },
+      helper: helper ? { name: helper.name, label: helper.detail ?? helper.label } : undefined,
+    }
+  })
+}
+
+/** The helper of a side, for the words of its marks on the board. */
+function squireOf(bots: Bots | undefined, side: string): Squire | undefined {
+  const helper = botAt(bots, side, true)
+  if (!helper) return undefined
+  const leader = botAt(bots, side, false)
+  return { name: helper.name, leader: leader ? leader.name : null }
 }
 
 /**
@@ -143,19 +188,24 @@ interface LocalPlayProps {
  * screen, or against bots. The engine runs here; nothing is sent or kept anywhere.
  */
 export function LocalPlay({ shapes, field, bots, battle, onChooseAgain }: LocalPlayProps) {
-  const [{ game }, dispatch] = useReducer(reducer, undefined, () => newGame(0, shapes, field))
+  // The sides that have a helper: the shapes of the helpers among the bots.
+  const helpers = shapes.filter((shape) => botAt(bots, shape, true) !== undefined)
+  const [{ game }, dispatch] = useReducer(reducer, undefined, () =>
+    newGame(0, shapes, field, helpers),
+  )
   // The replay, from its start or from its summary ("Bekijk samenvatting").
   const [replaying, setReplaying] = useState<false | 'replay' | 'summary'>(false)
   // The board and its replay are two views of the screen, each starting at the top.
   useScrollToTop(replaying ? 'replay' : 'board')
   const t = useText()
   const names = usePlayerNames()
-  const { player, text, moved } = bots
+  const { player, helper, text, moved } = bots
     ? describeAgainst(t, bots, game)
-    : { ...describe(t, names, game), moved: null }
+    : { ...describe(t, names, game), helper: false, moved: null }
   const { status } = game
-  const botTurn =
-    status.kind === 'playing' && bots?.players.some(({ shape }) => shape === status.next) === true
+  const seat = mover(game)
+  const botTurn = seat !== null && botAt(bots, seat.side, seat.helper) !== undefined
+  const sides = sidesOf(t, bots, shapes, battle?.lives)
   useComputerMove(game, bots, (cell) => {
     dispatch({ type: 'play', cell })
   })
@@ -205,11 +255,13 @@ export function LocalPlay({ shapes, field, bots, battle, onChooseAgain }: LocalP
       aria-label={battle?.title ?? t('app.title')}
       data-play-mode={modeOn || undefined}
       data-battle={battle ? '' : undefined}
+      data-sides={sides.length > 0 || undefined}
     >
       {modeOn && <Wallpaper />}
       <div className="game-info">
         {battle && <h2 className="battle-title">{battle.title}</h2>}
-        {modeOn && (
+        {sides.length > 0 && <Sides sides={sides} turn={player} />}
+        {modeOn && sides.length === 0 && (
           <div className="players players-row">
             {shapes.map((shape) => (
               <div key={shape} className="player" data-turn={shape === player || undefined}>
@@ -221,19 +273,22 @@ export function LocalPlay({ shapes, field, bots, battle, onChooseAgain }: LocalP
           </div>
         )}
         <p className="game-status" role="status">
-          {player !== null && <ShapeIcon shape={shapeOf(player)} size={32} decorative />}
+          {player !== null && (
+            <ShapeIcon shape={shapeOf(player)} size={32} decorative helper={helper} />
+          )}
           <span>
             {moved !== null && <span className="sr-only">{moved} </span>}
             {text}
           </span>
         </p>
         <p className="field-label">{fieldLabel(t, field)}</p>
-        {bots?.players.map(({ shape, label }) => (
-          <p key={shape} className="field-label">
-            {label}
-          </p>
-        ))}
-        {battle && (
+        {sides.length === 0 &&
+          bots?.players.map(({ shape, label }) => (
+            <p key={shape} className="field-label">
+              {label}
+            </p>
+          ))}
+        {battle && sides.length === 0 && (
           <p className="field-label battle-you">
             <span>{t('computer.you')}</span>
             {battle.lives}
@@ -253,6 +308,7 @@ export function LocalPlay({ shapes, field, bots, battle, onChooseAgain }: LocalP
       <Board
         game={game}
         interactive={!botTurn}
+        squire={(side) => squireOf(bots, side)}
         onPlay={(cell) => {
           dispatch({ type: 'play', cell })
         }}
@@ -269,7 +325,7 @@ export function LocalPlay({ shapes, field, bots, battle, onChooseAgain }: LocalP
             type="button"
             className="rematch"
             onClick={() => {
-              dispatch({ type: 'rematch', shapes, field })
+              dispatch({ type: 'rematch', shapes, field, helpers })
             }}
           >
             {t('play.rematch')}
