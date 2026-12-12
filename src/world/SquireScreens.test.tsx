@@ -527,7 +527,7 @@ describe('the end of a world a bot country won', () => {
       })
     }
     expect(
-      await screen.findByText('Alle je landen worden schildknapen van België.'),
+      await screen.findByText('Al je landen worden schildknapen van België.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Maak schildknaap' })).toBeNull()
   })

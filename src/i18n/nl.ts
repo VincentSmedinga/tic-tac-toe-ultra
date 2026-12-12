@@ -708,7 +708,7 @@ export const nl = {
     one: '{count} van jouw landen is je schildknaap.',
     other: '{count} van jouw landen zijn je schildknapen.',
   },
-  'world.squire.end': 'Alle je landen worden schildknapen van {country}.',
+  'world.squire.end': 'Al je landen worden schildknapen van {country}.',
   'world.result.draw': 'Gelijkspel! Er verandert niets',
   'world.result.again': 'Nog een keer',
   'world.result.toMap': 'Terug naar de kaart',
