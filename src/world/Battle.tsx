@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { Text } from '../i18n/types.ts'
 import type { GameState } from '../../shared/game/index.ts'
-import type { Attack, BattleAnswer, WorldView } from '../../shared/world-protocol.ts'
+import type { Attack, BattleAnswer, Helper, WorldView } from '../../shared/world-protocol.ts'
 import { START_LIVES } from '../../shared/world/rules.ts'
 import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
 import { CHARACTER_NAMES, LEVEL_NAMES } from '../play/computer.ts'
-import type { Bots } from '../play/computer.ts'
+import type { BotPlayer, Bots } from '../play/computer.ts'
+import { rowLabel } from '../play/field.ts'
 import { LocalPlay } from '../play/LocalPlay.tsx'
 import type { BattleOptions } from '../play/LocalPlay.tsx'
 import { worldApi } from './api.ts'
@@ -70,6 +72,8 @@ export function Battle({
   const [saved, setSaved] = useState<Saved | null>(null)
   // The game that is being handed in, kept for trying again.
   const game = useRef<GameState | null>(null)
+  // The finished game, for the result: who made the line.
+  const [finished, setFinished] = useState<GameState | null>(null)
   // Whether the world may differ from the map: a hand-in was started and it didn't end well. Even
   // a lost connection may have lost only the answer. A hand-in that is still going is neither.
   const unsure = useRef(false)
@@ -98,33 +102,46 @@ export function Battle({
   }
 
   const field = useMemo(() => worldOf(view).field, [view])
-  const level = attack.defender.level
   const bots: Bots = useMemo(() => {
-    const name = countryName(t, attack.defender.country)
+    // A country plays with its level and its character: the defender, and each side's helper, which
+    // plays on its side's shape (`helper`).
+    const country = (shape: Attack['shapes'][number], who: Helper, helper: boolean): BotPlayer => {
+      const name = countryName(t, who.country)
+      return {
+        shape,
+        bot: { level: who.level, character: who.character },
+        name,
+        label: t('world.battle.opponent', {
+          country: name,
+          level: t(LEVEL_NAMES[who.level]),
+          character: t(CHARACTER_NAMES[who.character]),
+        }),
+        detail: t('world.battle.how', {
+          level: t(LEVEL_NAMES[who.level]),
+          character: t(CHARACTER_NAMES[who.character]),
+        }),
+        ...(helper ? { helper: true as const } : {}),
+      }
+    }
+    const { attacker, defender } = attack.helpers ?? {}
     return {
       players: [
-        {
-          shape: attack.shapes[1],
-          bot: { level, character: attack.defender.character },
-          name,
-          label: t('world.battle.opponent', {
-            country: name,
-            level: t(LEVEL_NAMES[level]),
-            character: t(CHARACTER_NAMES[attack.defender.character]),
-          }),
-        },
+        country(attack.shapes[1], attack.defender, false),
+        ...(attacker ? [country(attack.shapes[0], attacker, true)] : []),
+        ...(defender ? [country(attack.shapes[1], defender, true)] : []),
       ],
       think,
       pause,
     }
-  }, [t, attack, level, think, pause])
+  }, [t, attack, think, pause])
 
   const battle: BattleOptions = {
     title: t('world.battle.title', { country: countryName(t, attack.country) }),
     lives: <Hearts left={livesOf(view)} />,
-    onEnd: (finished) => {
-      game.current = finished
-      void send(finished)
+    onEnd: (over) => {
+      game.current = over
+      setFinished(over)
+      void send(over)
     },
     onStop: leave,
     end: ({ replay }) => (
@@ -132,6 +149,7 @@ export function Battle({
         view={view}
         attack={attack}
         saved={saved}
+        finished={finished}
         onRetry={() => {
           if (game.current) void send(game.current)
         }}
@@ -159,6 +177,8 @@ export interface BattleEndProps {
   view: WorldView
   attack: Attack
   saved: Saved | null
+  /** The game that was played, to say who made the line: a helper is named when it did. */
+  finished?: GameState | null
   onRetry: () => void
   onBack: () => void
   onAgain: (country: string) => void
@@ -171,6 +191,7 @@ export function BattleEnd({
   view,
   attack,
   saved,
+  finished,
   onRetry,
   onBack,
   onAgain,
@@ -178,6 +199,7 @@ export function BattleEnd({
   load,
 }: BattleEndProps) {
   const t = useText()
+  const made = lineOf(t, attack, finished ?? null)
   if (saved === null || saved.kind === 'saving') {
     return (
       <p className="world-result-saving" role="status">
@@ -210,10 +232,12 @@ export function BattleEnd({
   }
   const result = lastBattle(world)?.result
   if (result === 'attacker') {
-    return <Won view={world} country={attack.country} onBack={onBack} onReplay={onReplay} />
+    return (
+      <Won view={world} country={attack.country} made={made} onBack={onBack} onReplay={onReplay} />
+    )
   }
   if (result === 'defender') {
-    return <Lost view={world} attack={attack} onBack={onBack} onReplay={onReplay} />
+    return <Lost view={world} attack={attack} made={made} onBack={onBack} onReplay={onReplay} />
   }
   return (
     <Result
@@ -271,6 +295,21 @@ function Result({
   )
 }
 
+/**
+ * What says that a helper made the line: "Duitsland maakte de vijf op een rij."; nothing when the
+ * line was a leader's, or there was no line.
+ */
+function lineOf(t: Text, attack: Attack, game: GameState | null): string | null {
+  if (game?.moves.at(-1)?.helper !== true || game.status.kind !== 'won') return null
+  const helper =
+    game.status.winner === attack.shapes[0] ? attack.helpers?.attacker : attack.helpers?.defender
+  if (!helper) return null
+  return t('world.result.helperLine', {
+    country: countryName(t, helper.country),
+    row: rowLabel(t, game.config.winLength),
+  })
+}
+
 interface ResultProps {
   view: WorldView
   onBack: () => void
@@ -278,7 +317,13 @@ interface ResultProps {
 }
 
 /** The country is yours: how many you have now, and which countries you border now. */
-function Won({ view, country, onBack, onReplay }: ResultProps & { country: string }) {
+function Won({
+  view,
+  country,
+  made,
+  onBack,
+  onReplay,
+}: ResultProps & { country: string; made: string | null }) {
   const t = useText()
   const format = useFormat()
   const map = WORLD_MAPS[view.map]
@@ -309,6 +354,7 @@ function Won({ view, country, onBack, onReplay }: ResultProps & { country: strin
         </>
       }
     >
+      {made !== null && <p>{made}</p>}
       <p>{t('world.result.count', { count: model.mine.length })}</p>
       {borders.length > 0 && (
         <p>
@@ -322,7 +368,13 @@ function Won({ view, country, onBack, onReplay }: ResultProps & { country: strin
 }
 
 /** The country wins: you lose a life and no country. */
-function Lost({ view, attack, onBack, onReplay }: ResultProps & { attack: Attack }) {
+function Lost({
+  view,
+  attack,
+  made,
+  onBack,
+  onReplay,
+}: ResultProps & { attack: Attack; made: string | null }) {
   const t = useText()
   const left = livesOf(view)
   return (
@@ -340,10 +392,18 @@ function Lost({ view, attack, onBack, onReplay }: ResultProps & { attack: Attack
         </>
       }
     >
+      {made !== null && <p>{made}</p>}
       <p className="world-result-lives">
         <Hearts left={left} />
         <span>{t('world.lives', { left, total: START_LIVES })}</span>
       </p>
+      {attack.helpers?.attacker && (
+        <p>
+          {t('world.result.helperKeeps', {
+            country: countryName(t, attack.helpers.attacker.country),
+          })}
+        </p>
+      )}
     </Result>
   )
 }

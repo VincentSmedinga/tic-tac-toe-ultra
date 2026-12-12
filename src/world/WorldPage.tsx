@@ -204,7 +204,8 @@ export function WorldPage({
     if (stage.kind === 'asking') return
     markSeen()
     setStage({ kind: 'asking' })
-    void api.attack(id, token, country).then((answer) => {
+    // Alone for now: choosing a squire to take along comes with the card (#200).
+    void api.attack(id, token, country, null).then((answer) => {
       if (answer.ok) {
         // A challenge: the map waits with you until the other player or their bot defends.
         if ('challenge' in answer.value) setStage({ kind: 'map' })

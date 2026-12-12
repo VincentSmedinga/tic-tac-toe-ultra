@@ -13,6 +13,22 @@ export interface BotPlayer {
   readonly name: string
   /** The line under the field that says who you play: "Bot 2: Moeilijk, Aanvaller". */
   readonly label: string
+  /** How it plays, without its name: "Moeilijk · Wildebras", for the group of its side. */
+  readonly detail?: string
+  /**
+   * True for a side's helper (a schildknaap of a world's battle): it plays that side's shape, in
+   * the turns the engine gives the helper (`mover`), so a side has at most one bot of each kind.
+   */
+  readonly helper?: true
+}
+
+/** The bot at a seat: a side's leader, or its helper. A seat without one is the person's. */
+export function botAt(
+  bots: Bots | undefined,
+  side: string,
+  helper: boolean,
+): BotPlayer | undefined {
+  return bots?.players.find((bot) => bot.shape === side && (bot.helper === true) === helper)
 }
 
 /**

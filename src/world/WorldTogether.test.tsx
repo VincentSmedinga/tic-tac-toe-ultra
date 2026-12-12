@@ -353,7 +353,7 @@ describe.each([
     const { user, socket, attack, view } = await opened()
     await user.click(land('FRA'))
     await user.click(screen.getByRole('button', { name: text.attackFrance }))
-    expect(attack).toHaveBeenCalledWith(WORLD_ID, expect.any(String), 'FRA')
+    expect(attack).toHaveBeenCalledWith(WORLD_ID, expect.any(String), 'FRA', null)
     const mine: Challenge = { ...CHALLENGE, country: 'FRA', attacker: YOU, defender: SANNE }
     socket.receive(told(view, { challenges: [mine] }))
     expect(screen.getByText(text.deciding)).toBeVisible()

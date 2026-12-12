@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { hasCell } from '../../shared/game/index.ts'
-import type { Cell, GameState } from '../../shared/game/index.ts'
+import { hasCell, helperCells } from '../../shared/game/index.ts'
+import type { Cell, GameState, PlayerId } from '../../shared/game/index.ts'
 import { useText } from '../i18n/store.ts'
 import { arrivalEnd } from '../motion/arrival.ts'
 import { GENTLE_MS } from '../motion/play.ts'
@@ -13,6 +13,15 @@ import { shapeOf } from './players.ts'
 import { surfaceShape } from './surface.ts'
 import { useArrival } from './useArrival.ts'
 
+/**
+ * Who a side's helper is, for the words of its marks: its name, and whose helper it is (`null` is
+ * the person at the screen, "you"). A side without one has none.
+ */
+export interface Squire {
+  readonly name: string
+  readonly leader: string | null
+}
+
 interface BoardProps {
   game: GameState
   onPlay: (cell: Cell) => void
@@ -24,6 +33,11 @@ interface BoardProps {
   better?: readonly Cell[]
   /** False leaves the cells out of the tab order, for a board that is only looked at (a long replay). */
   focusable?: boolean
+  /**
+   * The helper of a side, if it has one. A helper's marks (`helperCells` of the engine) are drawn
+   * smaller and dotted, and a cell says who made it in words: "…, Duitsland, schildknaap van jou".
+   */
+  squire?: (side: PlayerId) => Squire | undefined
   /** Fixes how the shapes are written (a test, a replay); without it every board has a seed of its own. */
   seed?: number
 }
@@ -46,6 +60,7 @@ export function Board({
   lastMove,
   better = [],
   focusable = true,
+  squire,
   seed,
 }: BoardProps) {
   const t = useText()
@@ -64,6 +79,8 @@ export function Board({
       ? game.status.lines.flat().map(({ x, y }) => `${x.toString()},${y.toString()}`)
       : [],
   )
+  // The cells the helpers marked, which the engine knows from the flags of the moves.
+  const helped = new Set(helperCells(game).map(({ x, y }) => y * width + x))
   const playing = game.status.kind === 'playing' && interactive
   const lines = boardLines(width, height, outline)
   const [ownSeed] = useState(newSeed)
@@ -181,13 +198,33 @@ export function Board({
           const open = playing && player === null
           const plan = arrivals.get(index)
           const content = player === null ? t('board.empty') : shapes.name(shapeOf(player))
+          const made = player !== null && helped.has(index)
+          const helper = made ? squire?.(player) : undefined
+          const label =
+            helper === undefined
+              ? t('board.cell', { row: y + 1, column: x + 1, content })
+              : helper.leader === null
+                ? t('board.cellSquireYours', {
+                    row: y + 1,
+                    column: x + 1,
+                    content,
+                    name: helper.name,
+                  })
+                : t('board.cellSquire', {
+                    row: y + 1,
+                    column: x + 1,
+                    content,
+                    name: helper.name,
+                    leader: helper.leader,
+                  })
           return (
             <button
               key={index}
               type="button"
               className="cell"
               data-index={index}
-              aria-label={t('board.cell', { row: y + 1, column: x + 1, content })}
+              aria-label={label}
+              data-helper={made || undefined}
               aria-disabled={!open}
               tabIndex={focusable && index === active ? 0 : -1}
               data-winning={winning.has(`${x.toString()},${y.toString()}`) || undefined}
@@ -212,6 +249,7 @@ export function Board({
                   shape={shapeOf(player)}
                   size="100%"
                   decorative
+                  helper={made}
                   arrival={plan && motion !== 'off' ? { plan, mode: motion } : undefined}
                 />
               )}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import type { ArrivalPlan } from '../motion/arrival.ts'
 import { playArrival } from '../motion/play.ts'
 import type { MotionMode } from '../motion/play.ts'
@@ -17,12 +17,29 @@ interface ShapeIconProps {
    * Taking the prop away, or replacing it, stops the animation at once and leaves the whole shape.
    */
   arrival?: { plan: ArrivalPlan; mode: MotionMode }
+  /**
+   * The mark of a side's helper (a schildknaap): the side's own shape, smaller and dotted, so it
+   * is told apart without a colour of its own (docs/architecture/board.md, A helper's marks).
+   */
+  helper?: boolean
 }
 
+/** How much of its room a helper's mark takes, and the dots it is drawn through (viewBox units). */
+export const HELPER_SCALE = 0.84
+const DOT_PITCH = 5.5
+const DOT_RADIUS = 2.4
+
 /** A shape in its own colour (the `--shape-*` tokens), named for screen readers. */
-export function ShapeIcon({ shape, size = 64, decorative = false, arrival }: ShapeIconProps) {
+export function ShapeIcon({
+  shape,
+  size = 64,
+  decorative = false,
+  arrival,
+  helper = false,
+}: ShapeIconProps) {
   const name = useShapeNames().name(shape)
   const svg = useRef<SVGSVGElement>(null)
+  const maskId = useId()
   const plan = arrival?.plan
   const mode = arrival?.mode
 
@@ -45,10 +62,44 @@ export function ShapeIcon({ shape, size = 64, decorative = false, arrival }: Sha
       strokeLinejoin="round"
       style={{ stroke: `var(--shape-${shape})` }}
       data-arrival={plan?.variant}
+      data-helper={helper || undefined}
     >
-      {PATHS[shape].map((d) => (
-        <path key={d} d={d} pathLength={1} />
-      ))}
+      {helper ? (
+        <>
+          {/* Dots, in the units of the picture whatever the size of the mark: the shape shows
+              through them. The strokes are still the shape's own, so they are written in as any. */}
+          <defs>
+            <pattern
+              id={`${maskId}-dots`}
+              width={DOT_PITCH}
+              height={DOT_PITCH}
+              patternUnits="userSpaceOnUse"
+            >
+              <circle
+                cx={DOT_PITCH / 2}
+                cy={DOT_PITCH / 2}
+                r={DOT_RADIUS}
+                fill="white"
+                stroke="none"
+              />
+            </pattern>
+            <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={64} height={64}>
+              <rect width={64} height={64} fill={`url(#${maskId}-dots)`} stroke="none" />
+            </mask>
+          </defs>
+          <g mask={`url(#${maskId})`}>
+            <g
+              transform={`translate(${(32 * (1 - HELPER_SCALE)).toString()} ${(32 * (1 - HELPER_SCALE)).toString()}) scale(${HELPER_SCALE.toString()})`}
+            >
+              {PATHS[shape].map((d) => (
+                <path key={d} d={d} pathLength={1} />
+              ))}
+            </g>
+          </g>
+        </>
+      ) : (
+        PATHS[shape].map((d) => <path key={d} d={d} pathLength={1} />)
+      )}
     </svg>
   )
 }

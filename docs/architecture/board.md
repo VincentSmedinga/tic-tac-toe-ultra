@@ -21,3 +21,12 @@ The decision and its reasons are in [docs/plan.md](../plan.md), Decisions, "The 
 - The page itself never scrolls sideways.
 - The winning cells fade in after the winning shape is written (`data-win-late`), see [motion.md](motion.md).
 - The full screen layout of the board is in [play-mode.md](play-mode.md).
+
+## A helper's marks
+
+- A side's helper (a schildknaap, see [game-engine.md](game-engine.md)) marks in its side's shape and colour: the board reads the cells from the engine (`helperCells(game)`) and draws them with `ShapeIcon`'s `helper`, 84 % of the size and through a mask of dots (`HELPER_SCALE`).
+- The colour is the side's own token, so the contrast `palette.test.ts` checks for the shape holds for its helper's marks in all three looks and both schemes; no colour is added.
+- The mask lives in the icon's own SVG (one `useId` per mark), so the strokes are the shape's own and are written in like any (`motion.md`).
+- The board takes `squire(side)`, the name of a side's helper and whose it is (`null` is you), only for the words: a cell made by a helper says "Rij 2, kolom 2: kruis, Duitsland, schildknaap van jou" (`board.cellSquire`, `board.cellSquireYours`), a leader's cell says what it did before, and `data-helper` is on the cell.
+- Without `squire` the helper's marks are still dotted, since the flag of the move says enough; the replay builds its board the same way (`Board.test.tsx`).
+- `.cell` still has no gap or border; the dots are part of the icon.
