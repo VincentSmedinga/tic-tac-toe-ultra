@@ -141,3 +141,109 @@ Computer against computer on 2026-11-28, each side starting half of the games; w
 - "—": the row was added after the measurement before.
 - `easy` is unchanged, and so are games of two players.
 - On a busy computer a single move once took 13.5 ms; the same games alone took at most 1.0 ms.
+
+### Teams: battles with squires (#202)
+
+`node scripts/bot-games.ts --teams` on 2026-12-12 (Node 24.16, Apple M5), 200 games a row on 7 × 7 with five in a row, with the engine's helpers (`GameConfig.helpers`, `mover`) and the way a squire plays (`helperBot` of `shared/world/rules.ts`), so the numbers are those of the real rules; it takes several minutes (`--only "medium against easy"` plays some of the rows, `--games` another number of games).
+Every number is the attacker's: games won – lost – drawn, out of 200; the margin is about ±3 to ±4 points (95 %), so a difference of fewer than 5 points is nothing.
+Nobody moved a level, a threshold or a character here, and two runs of the command gave the same numbers in every row (the time of the slowest move depends on the computer).
+
+- The attacker always makes the first move, as in a world, and is a `medium balanced` bot at the level of the row, standing in for a person (a person has no character).
+- The defender is a country of the Europe map at the row's level, and its character is the family's table (`COUNTRIES_BY_CHARACTER`); the countries of that level take turns from game to game, so every character plays.
+- A squire is a country of the map too: the attacker's plays with its own character (a person leads), the defender's with the defender's (a bot country leads); both play at the level of their own country.
+- "Medium helper" means a country of medium level, and so on.
+- The two sides take turns and inside a side the leader and the helper take turns, so every side makes as many marks as it would alone (#195).
+
+#### One against one, as computer.md has it
+
+Everyone `balanced` and each side starting half of the games, as in "What it was measured against", then the same pairs with the characters of the family's table and the attacker first.
+
+| 7 × 7, five     | Everyone balanced, starter alternating | Table characters, attacker first | computer.md (40 games) |
+| --------------- | -------------------------------------- | -------------------------------- | ---------------------- |
+| medium – medium | 7 – 7 – 186                            | 14 – 0 – 186                     | 36 draws in 40         |
+| hard – medium   | 37 – 0 – 163                           | 72 – 0 – 128                     | 7 – 0 – 33             |
+| hard – hard     | 0 – 0 – 200                            | 0 – 0 – 200                      | 40 draws in 40         |
+| medium – easy   | 192 – 0 – 8                            | 196 – 0 – 4                      | 39 – 0 – 1             |
+
+The harness gives the numbers of computer.md within the margin; the attacker wins more when it makes the first move.
+
+#### Every pair of levels, with a medium helper
+
+| Attacker – defender | Alone         | Attacker helped | Defender helped | Both helped  |
+| ------------------- | ------------- | --------------- | --------------- | ------------ |
+| easy – easy         | 112 – 55 – 33 | 175 – 9 – 16    | 16 – 138 – 46   | 69 – 33 – 98 |
+| easy – medium       | 1 – 187 – 12  | 1 – 83 – 116    | 1 – 187 – 12    | 1 – 83 – 116 |
+| easy – hard         | 0 – 196 – 4   | 0 – 131 – 69    | 0 – 187 – 13    | 0 – 134 – 66 |
+| medium – easy       | 196 – 0 – 4   | 192 – 0 – 8     | 136 – 0 – 64    | 131 – 1 – 68 |
+| medium – medium     | 14 – 0 – 186  | 8 – 1 – 191     | 14 – 0 – 186    | 8 – 1 – 191  |
+| medium – hard       | 1 – 3 – 196   | 1 – 7 – 192     | 2 – 1 – 197     | 2 – 2 – 196  |
+| hard – easy         | 200 – 0 – 0   | 200 – 0 – 0     | 178 – 0 – 22    | 136 – 1 – 63 |
+| hard – medium       | 72 – 0 – 128  | 28 – 0 – 172    | 72 – 0 – 128    | 28 – 0 – 172 |
+| hard – hard         | 0 – 0 – 200   | 1 – 1 – 198     | 45 – 0 – 155    | 11 – 1 – 188 |
+
+#### The level of the helper, on the three pairs that matter
+
+Rows say who has a helper and columns its level; "alone" is the same battle without.
+
+| Medium – medium | Alone        | Easy helper  | Medium helper | Hard helper  |
+| --------------- | ------------ | ------------ | ------------- | ------------ |
+| Attacker helped | 14 – 0 – 186 | 4 – 83 – 113 | 8 – 1 – 191   | 31 – 1 – 168 |
+| Defender helped | 14 – 0 – 186 | 148 – 2 – 50 | 14 – 0 – 186  | 2 – 5 – 193  |
+
+| Hard – medium   | Alone        | Easy helper  | Medium helper | Hard helper  |
+| --------------- | ------------ | ------------ | ------------- | ------------ |
+| Attacker helped | 72 – 0 – 128 | 5 – 62 – 133 | 28 – 0 – 172  | 76 – 0 – 124 |
+| Defender helped | 72 – 0 – 128 | 190 – 0 – 10 | 72 – 0 – 128  | 41 – 0 – 159 |
+
+| Medium – easy   | Alone       | Easy helper  | Medium helper | Hard helper  |
+| --------------- | ----------- | ------------ | ------------- | ------------ |
+| Attacker helped | 196 – 0 – 4 | 176 – 8 – 16 | 192 – 0 – 8   | 199 – 0 – 1  |
+| Defender helped | 196 – 0 – 4 | 196 – 0 – 4  | 136 – 0 – 64  | 106 – 0 – 94 |
+
+Both sides helped, the attacker's helper in the rows and the defender's in the columns (easy, medium, hard):
+
+| Medium – medium | Easy          | Medium       | Hard         |
+| --------------- | ------------- | ------------ | ------------ |
+| Easy            | 64 – 29 – 107 | 4 – 83 – 113 | 0 – 122 – 78 |
+| Medium          | 137 – 1 – 62  | 8 – 1 – 191  | 3 – 8 – 189  |
+| Hard            | 151 – 0 – 49  | 31 – 1 – 168 | 9 – 6 – 185  |
+
+| Hard – medium | Easy          | Medium       | Hard         |
+| ------------- | ------------- | ------------ | ------------ |
+| Easy          | 104 – 17 – 79 | 5 – 62 – 133 | 0 – 109 – 91 |
+| Medium        | 183 – 0 – 17  | 28 – 0 – 172 | 10 – 1 – 189 |
+| Hard          | 187 – 0 – 13  | 76 – 0 – 124 | 23 – 0 – 177 |
+
+| Medium – easy | Easy         | Medium        | Hard          |
+| ------------- | ------------ | ------------- | ------------- |
+| Easy          | 176 – 8 – 16 | 63 – 26 – 111 | 48 – 44 – 108 |
+| Medium        | 192 – 0 – 8  | 131 – 1 – 68  | 98 – 1 – 101  |
+| Hard          | 199 – 0 – 1  | 172 – 0 – 28  | 175 – 0 – 25  |
+
+#### What it says
+
+- Squires do not remove draws: `medium` against `medium` draws 186 games in 200 alone and 191 with a `medium` helper on one side or both, and `hard` against `hard` draws 200 alone and 198 with a `medium` helper for the attacker (a helper weaker than the defender's level gives the attacker 45 wins, 155 draws).
+- Draws go down only where the two sides differ in strength, and then one side wins: a `medium` country helped by a `hard` squire against a `medium` attacker holds 193 draws in 200, and an `easy` squire gives the attacker 148 wins.
+- A squire as strong as its leader changes little (medium – medium 14 → 8 wins with a medium squire, a difference of the size of the margin; hard – hard 0 → 1).
+- Choosing a squire is worth something, both ways.
+  A medium attacker wins 31 games of 200 with a hard squire and 8 with a medium one, and loses 83 with an easy one (with none: 14 and 0).
+  A hard attacker against a medium country wins 72 alone, 76 with a hard squire, 28 with a medium and 5 with an easy one (which loses 62): half the marks are the squire's, so a squire weaker than its leader pulls the side down.
+  A step in the squire's level is 10 to 40 points, so the attacker's choice matters most when the squire is weaker than the leader or the opponent.
+- A weak country with a helper draws more and loses less: `medium` against `easy` wins 196 in 200 alone, 136 when the easy country has a `medium` helper and 106 with a `hard` one (an `easy` helper changes nothing).
+  Giving a country a helper weaker than itself costs it the battle: a `medium` country with an `easy` helper loses 148 in 200 to a `medium` attacker.
+- The defender's helper is only there when a bot country has taken a player's countries, so it is the rarer case; there it makes a country with a stronger squire than itself nearly unbeatable for an equal attacker (medium – medium, hard helper: 2 wins in 200).
+- The attacker is a bot standing in for a person: how people play with a squire is not measured, and which squire they choose is theirs.
+
+The slowest move with two bots on one side, with nobody else using the computer: `hard` took 10.0 ms (hard – hard, a medium helper on the attacker's side) against 10.2 ms alone, and `easy` and `medium` at most 0.3 ms with and without helpers.
+The bots spend a fixed number of positions, so a helper only adds the moves of one more bot, never time to a move; while other work was running on the same computer a move took up to 66 ms once.
+Phones were not measured.
+
+#### Recommendation for Vincent
+
+Proposals only; none of this is changed.
+
+- Keep the levels, the thresholds and the default field of 7 × 7 with five in a row: with squires a battle between equal leaders is as drawn as before, and no level needs to move because of them.
+- Keep "the strongest squire is chosen already": an easy squire costs a medium attacker up to 80 more lost games in 200, so the default should be the best squire, and a person who picks another one picks it knowingly.
+  A proposal for the choice screen (#200): show the level of each squire next to its name, so that the 10 to 40 points the choice is worth are visible.
+- The draws are not helped by squires, so the question of #203 (a country's character varying per battle) stands as it was; this measurement says nothing against C ("wait until the family has played worlds with squires") and nothing for A or B, since a person with a squire was not measured.
+- A bot country with a hard squire is much stronger than the same country alone (a medium country against a hard attacker: 72 wins of 200 for the attacker alone, 41 helped); if that is too strong when a bot takes your countries, the defender's helper could be capped at its leader's level, which a later issue could decide.
