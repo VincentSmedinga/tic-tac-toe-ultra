@@ -421,14 +421,17 @@ describe.each([
     expect(dutchLeaks(language)).toEqual([])
   })
 
-  it('asks for the game only: nothing of the ranks comes from the server', async () => {
+  it('ranks the moves here, from the game alone: nothing about ranks is sent or stored', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch')
     const { games, rooms } = apis(TEAM_BATTLE)
     render(<GamePage id={TEAM_BATTLE.id} api={games} rooms={rooms} />)
-    await screen.findByRole('group', { name: mine })
+    // The summary has a block per side, worked out from the moves.
+    const title = textFor(language)('summary.title')
+    expect(await screen.findByRole('heading', { name: title })).toBeVisible()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
     expect(games.getGame).toHaveBeenCalledTimes(1)
     expect(games.listGames).not.toHaveBeenCalled()
-    expect(games.listWorlds).not.toHaveBeenCalled()
-    expect(rooms.createRoom).not.toHaveBeenCalled()
-    expect(JSON.stringify(TEAM_BATTLE)).not.toMatch(/rank|brilliant|blunder|mistake/)
+    expect(fetch).not.toHaveBeenCalled()
+    fetch.mockRestore()
   })
 })
