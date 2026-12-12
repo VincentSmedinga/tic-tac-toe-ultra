@@ -192,11 +192,25 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
   A helper that made the line is named under it ("Duitsland maakte de vijf op een rij."), with the field's own row (`rowLabel`), and a lost battle says "Ook Duitsland verliest niets." beside the lost life of the leader, when the attacker had a helper.
   A draw is as before.
 - `Battle` takes the finished game (`finished`) to know who made the line; `BattleEnd` is as small as it was and the screens that follow (naming a squire, choosing one, the replay) rely on `Battle`, `BattleEnd`, `Board`'s `squire` input and `Sides`, nothing else.
-- `WorldApi.attack` takes the attacker's helper: a country code, or `null` for alone; `WorldPage` sends `null` until a squire can be chosen on the card (#200).
+- `WorldApi.attack` takes the attacker's helper: a country code, or `null` for alone; `WorldPage` always sends it.
 - The end of a world (`WorldEnd`) is won (the map's name, all its countries and the days it took: "Azië is van jou! Alle 48 landen, in 23 dagen.", with the small map in your colour, which the full screen mode leaves out) or over (the bot country that won the last battle takes all your countries, and the text says they are its squires), with "Nieuwe wereld" (the Wereld choice of "Tegen een bot"), "Naar Spellen", "Kijk terug" after a battle and "Bekijk de kaart".
 - A world that has ended opens on `WorldEnd`; its map has no attack to offer.
 - To somebody who is no player (no `you`) `WorldEnd` says only that the world has ended, never who won or lost (`WorldPage.test.tsx`).
 - Tests: `WorldPage.test.tsx` plays whole battles against the real `WorldSession` (`testApi.ts`: the server's rules with storage in a variable) in Dutch, English and Frisian, `WorldSetup.test.tsx` the choice of a world, and `e2e/world.spec.ts` a world in a browser against the real Durable Object.
+
+### Choosing a squire
+
+- The card of a country you can attack has a row above its button (`SquireRow`): who helps the defender ("Luxemburg helpt Frankrijk.", from `helpersOf`), and who goes with you, with "Wissel".
+  The first is left out on the card of a bot country with one squire, which `SquireCard` names already.
+  Against a player's country the row is "Schildknapen doen niet mee."; with no squire of yours it says how to get one.
+- The strongest of your squires is chosen (`squiresByStrength`, in the order of `strongestSquire`), also for an attack from Lijst and for "Nog een keer" (`defaultHelper`, `squireChoice.ts`).
+- `useSquireChoice` keeps another choice for the card that is open only.
+- "Wissel" opens `SquireSheet`: a radio group of your squires, the strongest first, and "Niemand" last, and under it your other countries with "Maak schildknaap" (`WorldScreen`'s `onName`).
+  The checked radio follows the focus; only Enter, space or a tap chooses it.
+  The focus goes into the sheet, to a country just named, and back to "Wissel" when it closes; Escape closes the sheet before the card (`SquireAttack.test.tsx`).
+- `WorldScreen`'s `onAttack` gets the squire only when one goes along; `WorldPage` sends `null` otherwise.
+- The world refuses a choice that is no squire any more (`helper`): `WorldPage` keeps the map up, the card says so (`refusedHelp`) and the world is loaded again.
+- `e2e/world.spec.ts` names a squire, takes it along and plays the battle on a field of three in a row, where who begins wins, so the countries it needs are sure to be won.
 
 ### Together
 

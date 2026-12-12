@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import type { MapId } from '../../shared/world/maps.ts'
 import type { CountryCode, World, WorldMap } from '../../shared/world/rules.ts'
-import { DEFAULT_WORLD_FIELD, isIn } from '../../shared/world/rules.ts'
+import { DEFAULT_WORLD_FIELD, helpersOf, isIn } from '../../shared/world/rules.ts'
 import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
 import { useMotion } from '../motion/preference.ts'
@@ -18,11 +18,15 @@ import type { MapGeometry } from './geometry.ts'
 import { loadWorldMap } from './loadMap.ts'
 import { MAX_ZOOMS, ZOOM_STEP, fitBox, unionOf, wholeMap } from './mapView.ts'
 import type { Box, Size } from './mapView.ts'
+import { SquireRow } from './SquireRow.tsx'
+import type { SquireSide } from './SquireRow.tsx'
+import { SquireSheet } from './SquireSheet.tsx'
 import { useGeometry } from './useGeometry.ts'
 import { SquireCard } from './SquireCard.tsx'
 import { botSquires, canName, mySquires, squiresIn } from './squires.ts'
 import type { Naming } from './useNaming.ts'
 import { useMapView } from './useMapView.ts'
+import { useSquireChoice } from './useSquireChoice.ts'
 import { WorldCard } from './WorldCard.tsx'
 import type { CardInfo } from './WorldCard.tsx'
 import { WorldList } from './WorldList.tsx'
@@ -71,12 +75,16 @@ interface Playing extends Common {
   onDefend?: (challenge: string) => void
   /** What happened while you looked at the map, in words: "Sanne verovert België." */
   news?: readonly string[]
-  /** The player attacks a country. */
-  onAttack: (code: CountryCode) => void
+  /** The player attacks a country, with a squire or alone. */
+  onAttack: (code: CountryCode, helper?: CountryCode) => void
   /** The player names one of their countries a squire; without it there is no button for it. */
   onName?: (code: CountryCode) => void
   /** How the namings asked for go, by country. */
   naming?: ReadonlyMap<CountryCode, Naming>
+  /** The country whose attack the world refused because of the squire: its card says so. */
+  refusedHelp?: CountryCode | null
+  /** That refusal has been read: the card was put away or another country chosen. */
+  onRefusalSeen?: () => void
 }
 
 interface Choosing extends Common {
@@ -126,8 +134,18 @@ export function WorldScreen(props: WorldScreenProps) {
   const layer = useRef<HTMLElement>(null)
   const listButton = useRef<HTMLButtonElement>(null)
   const action = useRef<HTMLButtonElement>(null)
+  const change = useRef<HTMLButtonElement>(null)
+  const refusedHelp = props.mode === 'play' ? (props.refusedHelp ?? null) : null
   const [chosen, setChosen] = useState<CountryCode | null>(null)
+  // A refused squire opens the card that says so, also after an attack from Lijst or a battle.
+  const [shownRefusal, setShownRefusal] = useState<CountryCode | null>(null)
+  if (refusedHelp !== shownRefusal) {
+    setShownRefusal(refusedHelp)
+    if (refusedHelp !== null) setChosen(refusedHelp)
+  }
   const [listOpen, setListOpen] = useState(false)
+  // Whether the sheet of "Wissel" was asked for.
+  const [picking, setPicking] = useState(false)
 
   const world = mode === 'play' ? props.world : null
   const me = mode === 'play' ? props.me : ''
@@ -150,6 +168,7 @@ export function WorldScreen(props: WorldScreenProps) {
     },
     [world, me, t, shapes],
   )
+  const squire = useSquireChoice(world, map, me, chosen)
   const model = useMemo(() => {
     if (mode === 'choose') return viewChoice(map, taken)
     if (!world) return null
@@ -203,10 +222,15 @@ export function WorldScreen(props: WorldScreenProps) {
   // The layer: the page behind is inert and does not scroll, the focus is in the screen and goes
   // back to where it was, and Escape puts away the list, then the card, then the screen.
   const escape = useRef<() => void>(() => undefined)
+  const putAway = () => {
+    setChosen(null)
+    if (mode === 'play') props.onRefusalSeen?.()
+  }
   useEffect(() => {
     escape.current = () => {
-      if (listOpen) setListOpen(false)
-      else if (chosen) setChosen(null)
+      if (picking) setPicking(false)
+      else if (listOpen) setListOpen(false)
+      else if (chosen) putAway()
       else onClose()
     }
   })
@@ -237,15 +261,20 @@ export function WorldScreen(props: WorldScreenProps) {
 
   // A country chosen with the keyboard: the focus goes to its button, so that Enter attacks, or to
   // the card when it has none.
-  const select = useCallback((code: CountryCode | null, how: 'pointer' | 'keyboard') => {
-    flushSync(() => {
-      setChosen(code)
-    })
-    if (code && how === 'keyboard') {
-      const target = action.current ?? layer.current?.querySelector<HTMLElement>('.world-card')
-      target?.focus({ preventScroll: true })
-    }
-  }, [])
+  const onRefusalSeen = mode === 'play' ? props.onRefusalSeen : undefined
+  const select = useCallback(
+    (code: CountryCode | null, how: 'pointer' | 'keyboard') => {
+      flushSync(() => {
+        setChosen(code)
+      })
+      if (code !== refusedHelp) onRefusalSeen?.()
+      if (code && how === 'keyboard') {
+        const target = action.current ?? layer.current?.querySelector<HTMLElement>('.world-card')
+        target?.focus({ preventScroll: true })
+      }
+    },
+    [refusedHelp, onRefusalSeen],
+  )
 
   const card: CardInfo | null = useMemo(() => {
     if (!chosen || !model) return null
@@ -417,7 +446,9 @@ export function WorldScreen(props: WorldScreenProps) {
     if (mode !== 'play' || lost || waitingFor !== null) return
     // The map shows what comes of it: who decides, or the question to defend.
     setListOpen(false)
-    props.onAttack(code)
+    const helper = squire.helperFor(code)
+    if (helper === null) props.onAttack(code)
+    else props.onAttack(code, helper)
   }
   const start = (code: CountryCode) => {
     if (mode === 'choose') props.onChoose(code)
@@ -426,11 +457,45 @@ export function WorldScreen(props: WorldScreenProps) {
   const chosenState = chosen ? model?.states.get(chosen) : undefined
   const lives = world?.players.find(({ id }) => id === me)?.lives
   const needsRetry = failed || loaded.status === 'failed'
+
+  // Who plays in the attack of the card: your side, and the helper of the defender.
+  let side: SquireSide | null = null
+  let defence: { helper: CountryCode; leader: CountryCode } | undefined
+  if (world && chosen && card?.kind === 'attack' && chosenState) {
+    const { holder } = chosenState
+    const helper = squire.helperFor(chosen)
+    if (holder.kind === 'player') side = { kind: 'duel' }
+    else if (squire.squires.length === 0) side = { kind: 'none' }
+    else {
+      side = {
+        kind: 'choice',
+        helper: helper === null ? null : { country: helper, level: levelOf(helper) },
+      }
+    }
+    const theirs = helpersOf(world, map, chosen).defender
+    // A bot country with one squire has it named on its card already: not said twice.
+    const named = squires !== undefined && botSquires(world, squires, chosen).length === 1
+    if (holder.kind === 'bot' && theirs !== null && !named) {
+      defence = { helper: theirs, leader: holder.country }
+    }
+  }
+  const sheetOpen = picking && !challenge && side?.kind === 'choice' && !needsRetry
+  if (picking && !sheetOpen) setPicking(false)
+
   const retryNow = () => {
     if (loaded.status === 'failed') retry()
     onRetry?.()
   }
   const unavailable = needsRetry || !model || !geometry
+
+  // After the sheet of "Wissel" closes the focus goes back to it, or to the button of the card.
+  const wasPicking = useRef(false)
+  useEffect(() => {
+    if (wasPicking.current && !sheetOpen) {
+      ;(change.current ?? action.current)?.focus({ preventScroll: true })
+    }
+    wasPicking.current = sheetOpen
+  }, [sheetOpen])
 
   return (
     <section
@@ -443,7 +508,7 @@ export function WorldScreen(props: WorldScreenProps) {
       data-mode={mode}
       style={{ ['--own' as string]: `var(--shape-${shape})` }}
     >
-      <div className="world-main" inert={listOpen}>
+      <div className="world-main" inert={listOpen || sheetOpen}>
         <div className="world-surface" ref={attachSurface} onClickCapture={onClickCapture}>
           {geometry && model && opened && !needsRetry && (
             <WorldMapView
@@ -653,6 +718,19 @@ export function WorldScreen(props: WorldScreenProps) {
                   : undefined
               }
               waiting={lost || waitingFor !== null}
+              row={
+                side && (
+                  <SquireRow
+                    side={side}
+                    defence={defence}
+                    refused={refusedHelp === chosen}
+                    changeRef={change}
+                    onChange={() => {
+                      setPicking(true)
+                    }}
+                  />
+                )
+              }
               squire={
                 mode === 'play' &&
                 world &&
@@ -673,9 +751,7 @@ export function WorldScreen(props: WorldScreenProps) {
                   />
                 )
               }
-              onClose={() => {
-                setChosen(null)
-              }}
+              onClose={putAway}
               onAttack={attack}
               onStart={start}
             />
@@ -723,6 +799,24 @@ export function WorldScreen(props: WorldScreenProps) {
           }}
           onAttack={attack}
           onChoose={start}
+        />
+      )}
+      {sheetOpen && world && chosen && model && (
+        <SquireSheet
+          country={chosen}
+          squires={squire.squires}
+          current={squire.helperFor(chosen)}
+          others={mineByName.filter((code) => canName(world, me, code))}
+          levelOf={levelOf}
+          onChoose={(helper) => {
+            squire.choose(chosen, helper)
+            setPicking(false)
+          }}
+          onClose={() => {
+            setPicking(false)
+          }}
+          naming={mode === 'play' ? props.naming : undefined}
+          onName={mode === 'play' ? props.onName : undefined}
         />
       )}
     </section>

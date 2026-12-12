@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { botPause } from '../../shared/bots.ts'
 import type { Attack, WorldView } from '../../shared/world-protocol.ts'
 import { isIn } from '../../shared/world/rules.ts'
+import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import { useText } from '../i18n/store.ts'
 import type { Text } from '../i18n/types.ts'
 import { getToken, setLastWorld } from '../online/identity.ts'
@@ -21,6 +22,7 @@ import { worldApi } from './api.ts'
 import type { WorldApi, WorldFailure } from './api.ts'
 import { Battle } from './Battle.tsx'
 import { worldOf } from './model.ts'
+import { defaultHelper } from './squireChoice.ts'
 import { WorldEnd } from './WorldEnd.tsx'
 import { WorldScreen } from './WorldScreen.tsx'
 import { loadWorldMap } from './loadMap.ts'
@@ -95,6 +97,8 @@ export function WorldPage({
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{ attempt: number; loaded: Loaded } | null>(null)
   const [stage, setStage] = useState<Stage>({ kind: 'map' })
+  // The country whose attack was refused because of the squire that would go along.
+  const [refusedHelp, setRefusedHelp] = useState<string | null>(null)
   // A world that has ended opens on how it ended; the map is a click away.
   const [looking, setLooking] = useState(false)
 
@@ -210,23 +214,35 @@ export function WorldPage({
     }
   }
 
-  const attack = (country: string) => {
+  const attack = (country: string, helper?: string) => {
     // A second tap while the world is still answering asks for nothing more.
     if (stage.kind === 'asking') return
     markSeen()
+    setRefusedHelp(null)
     setStage({ kind: 'asking' })
-    // Alone for now: choosing a squire to take along comes with the card (#200).
-    void api.attack(id, token, country, null).then((answer) => {
+    // `helper` is always sent, `null` for alone: without it the world gives nobody a helper.
+    void api.attack(id, token, country, helper ?? null).then((answer) => {
       if (answer.ok) {
         // A challenge: the map waits with you until the other player or their bot defends.
         if ('challenge' in answer.value) setStage({ kind: 'map' })
         else setStage({ kind: 'battle', attack: answer.value })
         return
       }
-      setStage({ kind: 'refused', error: answer.error })
+      // A squire that may not come is said on the card, over the map as the world is now.
+      if (answer.error === 'helper') {
+        setRefusedHelp(country)
+        setStage({ kind: 'map' })
+      } else setStage({ kind: 'refused', error: answer.error })
       // What the world says now may differ from what the map showed.
       if (answer.error !== 'network') reload()
     })
+  }
+
+  /** A new attack on the same country goes as one tap on its card would. */
+  const again = (country: string) => {
+    if (!view || me === undefined) return
+    const helper = defaultHelper(worldOf(view), WORLD_MAPS[view.map], me, country)
+    attack(country, helper ?? undefined)
   }
 
   if (loaded.status === 'missing') {
@@ -267,7 +283,7 @@ export function WorldPage({
           // The world ended with this battle: the map is for looking at, after how it ended.
           if (endedAt !== null && !together) setLooking(true)
         }}
-        onAgain={attack}
+        onAgain={again}
         onStale={reload}
         load={load}
       />
@@ -357,6 +373,10 @@ export function WorldPage({
       onAttack={attack}
       naming={naming}
       onName={name}
+      refusedHelp={refusedHelp}
+      onRefusalSeen={() => {
+        setRefusedHelp(null)
+      }}
       onClose={leave}
       mapId={mapId}
       load={loadMap}

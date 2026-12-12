@@ -847,6 +847,26 @@ Issue #198: the first screen, a battle with squires. What it does is in [world.m
 - **The app always sends `helper` with an attack, `null` until a squire can be chosen** (2026-12-12, #198, then #200).
   Why: no field at all is an app from before squires and gets a battle without helpers (#197); `null` is "alone" and lets the server give the defender its helper.
   Alternative: sending the field only when a squire is chosen, so nobody would meet a defender's helper until #200.
+  Later (2026-12-12, #200): `null` is now only the choice "Niemand", or having no squire; the rest still holds.
+
+Issue #200: choosing your squire on the card of a country. What it does is in [world.md](architecture/world.md), Choosing a squire.
+
+- **The strongest squire is chosen for each attack and you may change it, or attack alone** (2026-12-11, #200).
+  Why: a measurement of 7 × 7 with five in a row found that an attacker who chooses a stronger squire than the defender's wins 10 to 30 points more, so the choice is a real one; and a squire of an easy country given to a side that would draw raises its wins (medium against easy: 3 % draws alone, 49 % with a helper on the defender's side), so "Niemand" must stay possible.
+  Alternative: always the strongest.
+- **A choice is for one card: another country, or putting the card away, goes back to the strongest, and so does "Nog een keer" after a draw** (2026-12-12, #200).
+  Why: the choice is not kept from one attack to the next, and every attack then starts the same way.
+  Alternative: "Nog een keer" with the squire of the battle before.
+- **In the sheet the arrows move through the radio group, Enter, space or a tap chooses and closes it, and Escape or "Sluiten" leaves the choice as it was** (2026-12-12, #200).
+  Why: one tap chooses, and moving through the list with the keyboard chooses nothing yet.
+  Alternative: radio buttons with a button "Kies" under them.
+- **A refused squire is said on the card, over the map as the world is now** (2026-12-12, #200).
+  Why: the card is where the choice is made again; the other refusals keep their page of their own.
+  Alternative: the page "Dit mocht niet" of the other refusals.
+- **The card of a bot country says who helps it in this attack, "Polen helpt Frankrijk.", unless it names that helper already** (2026-12-12, #200).
+  Why: with several squires, or when you attack a squire itself, the player could not tell from the list of squires who plays.
+  A bot country with one squire says "Frankrijk heeft een schildknaap: Polen." on its card (#199), so the sentence is left out there.
+  Alternative: always the sentence, which says the same thing twice.
 
 Issue #199: naming a squire and seeing who is whose. What it does is in [world.md](architecture/world.md), The world screen.
 

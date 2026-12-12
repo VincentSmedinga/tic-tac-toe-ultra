@@ -15,10 +15,10 @@ export function worldOf(view: WorldView): World {
     owners: view.owners,
     battles: view.battles,
     fights: view.fights,
+    squires: view.squires,
     startedAt: view.startedAt,
     endedAt: view.endedAt,
     winner: view.winner,
-    squires: view.squires,
   }
 }
 

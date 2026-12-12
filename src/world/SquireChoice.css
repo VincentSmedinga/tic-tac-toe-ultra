@@ -1,0 +1,102 @@
+/* Choosing a squire for an attack (issue #200): the row on the card and the sheet behind "Wissel". */
+
+/* The card keeps room on the right for its cross, which is at the top: the row uses it. */
+.world-choice {
+  margin-top: 0.5rem;
+  margin-inline-end: -2.5rem;
+}
+
+.world-choice-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.world-card .world-choice-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.world-choice-change {
+  flex: none;
+  min-width: 3rem;
+  padding-inline: 1rem;
+}
+
+.world-choice-refused {
+  font-weight: 700;
+}
+
+.world-choice-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.world-choice-option {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.world-choice-option[aria-checked='true'] {
+  border-width: 4px;
+  /* The thicker border takes no room of its own. */
+  padding: calc(0.5rem - 2px) calc(0.75rem - 2px);
+}
+
+.world-choice-option:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* A radio's circle, filled when it is checked: the choice is told apart without colour. */
+.world-choice-mark {
+  flex: none;
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.world-choice-option[aria-checked='true'] .world-choice-mark {
+  border-width: 0.4rem;
+}
+
+.world-choice-option-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.world-choice-make {
+  flex: none;
+  padding-inline: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+/* With who goes with you the card of an attack is taller: its button stays in view on a phone. */
+.world-card[data-kind='attack'] {
+  max-height: 60dvh;
+}
