@@ -11,6 +11,8 @@ import type { MapGeometry } from './geometry.ts'
 import { pixelsPerUnit, viewBoxOf } from './mapView.ts'
 import type { Size, View } from './mapView.ts'
 import { paint } from './paint.ts'
+import { SquireDots, SquireLinks } from './SquireMarks.tsx'
+import type { Squire } from './squires.ts'
 import type { CountryState } from './view.ts'
 
 /** How big the label of a country is, how wide the stripes are and how far apart, in pixels. */
@@ -27,6 +29,8 @@ interface WorldMapViewProps {
   /** The shapes drawn on the map: each on the country its player began in. */
   homes: readonly Home[]
   chosen: CountryCode | null
+  /** Who is whose squire; none when choosing where to begin. */
+  squires?: ReadonlyMap<CountryCode, Squire> | undefined
   /** The countries that can be reached with the keyboard, in the order of the tab key. */
   targets: readonly CountryCode[]
   /** What the map is called for a screen reader. */
@@ -55,6 +59,7 @@ export function WorldMapView({
   states,
   homes,
   chosen,
+  squires,
   targets,
   name,
   onSelect,
@@ -169,6 +174,10 @@ export function WorldMapView({
           />
         ))}
 
+        {squires && (
+          <SquireDots id={id} geometry={geometry} unit={unit} states={states} squires={squires} />
+        )}
+
         <path className="world-border-sea" d={geometry.seaBorders} />
         <path className="world-border-land" d={geometry.landBorders} />
 
@@ -243,6 +252,10 @@ export function WorldMapView({
             )
           })}
         </g>
+
+        {squires && (
+          <SquireLinks geometry={geometry} unit={unit} squires={squires} chosen={chosen} />
+        )}
       </svg>
     </div>
   )

@@ -18,13 +18,28 @@ interface WorldListProps {
   rows: readonly ListRow[]
   /** Your countries, by name. */
   mine: readonly CountryCode[]
+  /**
+   * What a row says about squires: "schildknaap van Frankrijk", "heeft schildknaap Polen", and for
+   * one of yours "Je schildknaap". Not given in a world without any, so that the key has no entry.
+   */
+  squireNote?: ((code: CountryCode) => string | null) | undefined
   onClose: () => void
   onAttack: (code: CountryCode) => void
   onChoose: (code: CountryCode) => void
 }
 
 /** A small square in the colour of a kind of country: the key of the map. */
-function Swatch({ holder, level, stripes }: { holder?: 'me'; level?: string; stripes?: boolean }) {
+function Swatch({
+  holder,
+  level,
+  stripes,
+  dots,
+}: {
+  holder?: 'me'
+  level?: string
+  stripes?: boolean
+  dots?: boolean
+}) {
   return (
     <span
       className="world-swatch"
@@ -32,6 +47,7 @@ function Swatch({ holder, level, stripes }: { holder?: 'me'; level?: string; str
       data-holder={holder ?? 'bot'}
       data-level={level}
       data-stripes={stripes ? '' : undefined}
+      data-dots={dots ? '' : undefined}
     />
   )
 }
@@ -42,7 +58,15 @@ function Swatch({ holder, level, stripes }: { holder?: 'me'; level?: string; str
  * screen reader, and countries too small to tap. The sheet takes the focus when it opens;
  * the screen gives it back to the button that opened it.
  */
-export function WorldList({ mode, rows, mine, onClose, onAttack, onChoose }: WorldListProps) {
+export function WorldList({
+  mode,
+  rows,
+  mine,
+  squireNote,
+  onClose,
+  onAttack,
+  onChoose,
+}: WorldListProps) {
   const t = useText()
   const sheet = useRef<HTMLDivElement>(null)
 
@@ -83,6 +107,12 @@ export function WorldList({ mode, rows, mine, onClose, onAttack, onChoose }: Wor
             {t('world.key.own')}
           </li>
         )}
+        {squireNote && (
+          <li>
+            <Swatch holder="me" dots />
+            {t('world.squire.key')}
+          </li>
+        )}
         {!choosing && (
           <li>
             <Swatch stripes />
@@ -106,6 +136,7 @@ export function WorldList({ mode, rows, mine, onClose, onAttack, onChoose }: Wor
       <ul className="world-rows">
         {rows.map(({ code, state, takenBy }) => {
           const name = countryName(t, code)
+          const note = squireNote?.(code)
           return (
             <li key={code} className="world-row" data-level={state.level}>
               <span className="world-row-text">
@@ -118,6 +149,7 @@ export function WorldList({ mode, rows, mine, onClose, onAttack, onChoose }: Wor
                         character: t(CHARACTER_NAMES[state.character]),
                       })}
                 </span>
+                {note && <span className="world-row-level">{note}</span>}
               </span>
               <button
                 type="button"
@@ -144,9 +176,15 @@ export function WorldList({ mode, rows, mine, onClose, onAttack, onChoose }: Wor
         <>
           <h3 className="world-sheet-sub">{t('world.list.mine')}</h3>
           <ul className="world-mine">
-            {mine.map((code) => (
-              <li key={code}>{countryName(t, code)}</li>
-            ))}
+            {mine.map((code) => {
+              const note = squireNote?.(code)
+              return (
+                <li key={code}>
+                  {countryName(t, code)}
+                  {note && <span className="world-row-level"> · {note}</span>}
+                </li>
+              )
+            })}
           </ul>
         </>
       )}

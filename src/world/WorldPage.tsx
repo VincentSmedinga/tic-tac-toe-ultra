@@ -13,6 +13,7 @@ import { useShapeNames } from '../shapes/names.ts'
 import { countryName } from './countryNames.ts'
 import { Duel } from './Duel.tsx'
 import type { DuelInfo } from './Duel.tsx'
+import { useNaming } from './useNaming.ts'
 import { useWorldSocket } from './useWorldSocket.ts'
 import type { CreateWorldSocket } from './useWorldSocket.ts'
 import { worldApi } from './api.ts'
@@ -178,6 +179,14 @@ export function WorldPage({
     setHanded(world)
   }
 
+  const [naming, name] = useNaming(async (country) => {
+    const answer = await api.nameSquire(id, token, country)
+    if (answer.ok) answered(answer.value)
+    // A refusal means the world isn't what the map showed: it is loaded again.
+    else if (answer.error !== 'network') reload()
+    return answer.ok
+  }, battles ?? 0)
+
   // What the world asks of you now: a battle against a bot (also one for a challenge that went
   // unanswered), or the room of a battle against a player.
   // It is taken up while the map is on: a state set while rendering, so the map never shows first.
@@ -335,6 +344,8 @@ export function WorldPage({
       failed={loaded.status === 'failed'}
       onRetry={reload}
       onAttack={attack}
+      naming={naming}
+      onName={name}
       onClose={leave}
       mapId={mapId}
       load={loadMap}
