@@ -97,7 +97,11 @@ export function GamePage({ id, api = gamesApi, rooms = roomApi }: GamePageProps)
           {loaded.game.config.outline !== undefined && (
             <p className="field-label">{fieldLabel(t, loaded.game.config)}</p>
           )}
-          {loaded.game.players.some(({ ai }) => ai !== undefined) && <Players game={loaded.game} />}
+          {/* The sides of a game with helpers, in the replay, say who played and how. */}
+          {!loaded.game.config.helpers?.length &&
+            loaded.game.players.some(({ ai }) => ai !== undefined) && (
+              <Players game={loaded.game} />
+            )}
           <Replay
             config={loaded.game.config}
             moves={loaded.game.moves}

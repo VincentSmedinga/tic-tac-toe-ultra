@@ -418,6 +418,8 @@ export const fy: Dictionary = {
   'replay.label': 'Spultsje werom sjen',
   'replay.invalid': 'Dit spultsje kin net werom sjoen wurde.',
   'replay.moves': '{name} sette',
+  'replay.moveBy': 'Set {step}: {name}, {shape}, rige {row}, kolom {column}.',
+  'replay.moveShape': 'Set {step}: {shape}, rige {row}, kolom {column}.',
   'replay.begins': 'It spultsje begjint: {name} is de earste',
   'replay.beginsPlain': 'It spultsje begjint',
   'replay.position': 'Set {step} fan {total}',
@@ -443,6 +445,7 @@ export const fy: Dictionary = {
   'replay.ranks': 'Beoardiele sets',
   'replay.rankJump': 'Set {step}: {name}, {rank}',
   'summary.title': 'Gearfetting',
+  'summary.helperLeftOut': '{name} telt hjir net mei.',
   'summary.show': 'Besjoch de gearfetting',
   'summary.player': {
     one: '{name} · {count} set',

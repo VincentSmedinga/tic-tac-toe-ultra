@@ -178,6 +178,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A result is a polite status whose heading takes the focus; in play mode it takes the place of the buttons under the field.
 - After a won battle, against a bot country or in a duel, the result asks once "Maak {land} je schildknaap?" (`SquireQuestion.tsx`), when `nameSquire` would allow it; "Nu niet" is remembered while the battle is on the screen, a failed call offers "Probeer opnieuw", and the focus goes to "Terug naar de kaart" when it is answered.
 - "Kijk terug" is the replay of `/bot`.
+  After a battle with squires it gets the two sides too, see [replay-and-games.md](replay-and-games.md), Battles with squires.
 - A battle with squires (#198) has up to four bots on two shapes: the defender (the bot country that holds the country), and a helper on each side that has one (`attack.helpers`, each a country with its level and character).
   The helper is a `BotPlayer` with `helper: true` on its side's shape, so a side has at most one bot of each kind (`botAt` of `computer.ts`).
 - `LocalPlay` asks the engine whose seat is next (`mover`) and never works it out: the reducer builds a move with the helper flag from it, `useComputerMove` picks the bot of that seat, and your own cells are blocked while a bot's seat is next.

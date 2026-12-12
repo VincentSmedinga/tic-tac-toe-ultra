@@ -882,6 +882,21 @@ Issue #199: naming a squire and seeing who is whose. What it does is in [world.m
   Why: the line goes from a squire to the country its leader began in or, for a bot, is named after, and that country shows somebody else then; the card of the squire and Lijst still say whose it is, and that country's card lists no squires for its old bot.
   Alternative: a line to another country of the leader, chosen by some rule nobody would know.
 
+Issue #201: reading a battle with squires again. What it does is in [replay-and-games.md](architecture/replay-and-games.md), Battles with squires.
+
+- **The replay says each move in words, "Zet 6: Duitsland, kruis, rij 2, kolom 4", also the last one above the result** (2026-12-12, #201).
+  Why: a dotted, smaller mark is less visible, and a replay has no one who saw it happen.
+  Alternative: the words only in the names of the cells.
+- **Only the replay straight after your own battle says "Jij"; the page of a played game calls you by the name you typed, or your shape** (2026-12-12, #201).
+  Why: the page has a link that anyone can open, and a stored game doesn't say who is looking.
+  Alternative: "Jij" everywhere, which is wrong for everybody else; asking the world who the browser is, for this word alone.
+- **On the page of a battle with squires the two groups take the place of the list of players** (2026-12-12, #201).
+  Why: the groups say the same and more, who helped and how each country plays.
+  Alternative: both, which says every country twice.
+- **The summary says of a side whose helper moved that the helper is not counted, "Duitsland telt hier niet mee."** (2026-12-12, #201).
+  Why: the counts are the leader's alone (#195), and without a line they look like the side's.
+  Alternatives: no line, so the counts look like the side's; counting both, which #195 decided against.
+
 ## The rules of a world
 
 Issue #153, part of #151. How they work is in [architecture/world.md](architecture/world.md), Rules.

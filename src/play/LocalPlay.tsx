@@ -8,6 +8,7 @@ import { Wallpaper } from '../appearance/Wallpaper.tsx'
 import { useText } from '../i18n/store.ts'
 import type { Text } from '../i18n/types.ts'
 import { Replay } from '../replay/Replay.tsx'
+import type { Team } from '../replay/team.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import type { ShapeId } from '../shapes/shapes.ts'
 import { navigate } from '../online/route.ts'
@@ -146,6 +147,17 @@ function sidesOf(t: Text, bots: Bots | undefined, shapes: Shapes, lives: ReactNo
   })
 }
 
+/** The sides for the replay of a battle with helpers: as in the battle, without the lives. */
+function teamOf(t: Text, bots: Bots | undefined, shapes: Shapes): Team {
+  const sides = sidesOf(t, bots, shapes, undefined)
+  return {
+    sides,
+    // The first shape is the attacker's: the person at the screen, when no bot leads that side.
+    you: botAt(bots, shapes[0] ?? '', false) ? undefined : shapes[0],
+    leaderNames: new Map(sides.map(({ shape, leader }) => [shape, leader.name])),
+  }
+}
+
 /** The helper of a side, for the words of its marks on the board. */
 function squireOf(bots: Bots | undefined, side: string): Squire | undefined {
   const helper = botAt(bots, side, true)
@@ -240,6 +252,7 @@ export function LocalPlay({ shapes, field, bots, battle, onChooseAgain }: LocalP
       <Replay
         config={game.config}
         moves={game.moves}
+        {...(sides.length > 0 ? { team: teamOf(t, bots, shapes) } : {})}
         startAtSummary={replaying === 'summary'}
         onClose={() => {
           setReplaying(false)

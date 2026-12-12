@@ -431,6 +431,8 @@ export const ro: Dictionary = {
   'replay.label': 'Vezi din nou un joc',
   'replay.invalid': 'Acest joc nu mai poate fi văzut din nou.',
   'replay.moves': '{name} mută',
+  'replay.moveBy': 'Mutarea {step}: {name}, {shape}, rândul {row}, coloana {column}.',
+  'replay.moveShape': 'Mutarea {step}: {shape}, rândul {row}, coloana {column}.',
   'replay.begins': 'Jocul începe: {name} mută primul',
   'replay.beginsPlain': 'Jocul începe',
   'replay.position': 'Mutarea {step} din {total}',
@@ -456,6 +458,7 @@ export const ro: Dictionary = {
   'replay.ranks': 'Mutările judecate',
   'replay.rankJump': 'Mutarea {step}: {name}, {rank}',
   'summary.title': 'Rezumat',
+  'summary.helperLeftOut': '{name} nu este numărat aici.',
   'summary.show': 'Vezi rezumatul',
   'summary.player': {
     one: '{name} · {count} mutare',

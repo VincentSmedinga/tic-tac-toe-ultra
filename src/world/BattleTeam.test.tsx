@@ -451,3 +451,50 @@ describe('a battle without helpers', () => {
     expect(document.querySelector('[data-helper]')).toBeNull()
   })
 })
+
+/** Looking back at a helped battle straight after it, where one side is yours. */
+describe.each(LANGUAGES)('"Kijk terug" after a battle with squires in %s', (language) => {
+  it('replays it with both sides, and says who made each move', async () => {
+    const bots = winning()
+    const { user } = await begin(language, 'BEL', bots.think)
+    await play(user, MINE_WINNING)
+    await user.click(
+      await screen.findByRole('button', { name: text(language, 'world.result.replay') }),
+    )
+    const you = text(language, 'computer.you')
+    const side = (leader: string, helper: string) =>
+      screen.getByRole('group', {
+        name: text(language, 'world.battle.side', { leader, helper }),
+      })
+    expect(side(you, country(language, 'BEL'))).toBeVisible()
+    expect(side(country(language, 'FRA'), country(language, 'LUX'))).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: text(language, 'replay.last') }))
+    const status = () => screen.getByRole('status')
+    expect(status()).toHaveTextContent(text(language, 'status.youWon'))
+    const said = (step: string, name: string, row: string, column: string) =>
+      text(language, 'replay.moveBy', {
+        step,
+        name,
+        shape: text(language, 'shape.cross'),
+        row,
+        column,
+      })
+    // Belgium placed the fifth mark, the eleventh move of the game.
+    expect(status()).toHaveTextContent(said('11', country(language, 'BEL'), '1', '4'))
+    expect(cell(1, 4)).toHaveAccessibleName(
+      text(language, 'board.cellSquireYours', {
+        row: '1',
+        column: '4',
+        content: text(language, 'shape.cross'),
+        name: country(language, 'BEL'),
+      }),
+    )
+    expect(cell(1, 4)).toHaveAttribute('data-helper')
+    await user.click(screen.getByRole('button', { name: text(language, 'replay.back') }))
+    await user.click(screen.getByRole('button', { name: text(language, 'replay.back') }))
+    expect(status()).toHaveTextContent(said('9', you, '1', '5'))
+    expect(cell(1, 5)).not.toHaveAttribute('data-helper')
+    expect(dutchLeaks(language)).toEqual([])
+  })
+})

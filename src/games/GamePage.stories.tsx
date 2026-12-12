@@ -66,6 +66,29 @@ const BATTLE: StoredGame = {
   worldId: 'world-world-worl',
 }
 
+/** The same field with schildknapen: Germany plays beside the cross, Poland beside France. */
+const TEAM_BATTLE: StoredGame = {
+  ...BATTLE,
+  id: 'team-team-team-t',
+  config: { ...BATTLE.config, helpers: ['cross', 'circle'] },
+  moves: [0, 1, 2, 3, 4].flatMap((x): Move[] => {
+    const helper = x % 2 === 1 ? { helper: true as const } : {}
+    return [
+      { ...at('cross', x + 1, 0), ...helper },
+      ...(x < 4 ? [{ ...at('circle', x + 1, 3 + (x % 2)), ...helper }] : []),
+    ]
+  }),
+  players: [
+    { id: 'cross', helper: { country: 'DEU', ai: { level: 'medium', character: 'defender' } } },
+    {
+      id: 'circle',
+      ai: { level: 'hard', character: 'wild' },
+      country: 'FRA',
+      helper: { country: 'POL', ai: { level: 'easy', character: 'balanced' } },
+    },
+  ],
+}
+
 const api: GamesApi = {
   listGames: () => Promise.resolve({ games: [] }),
   getGame: () => Promise.resolve(WITH_BOTS),
@@ -102,4 +125,22 @@ export const WithBots: Story = { name: 'Met twee bots' }
 export const WorldBattle: Story = {
   name: 'Potje van een wereld',
   args: { id: BATTLE.id, api: { ...api, getGame: () => Promise.resolve(BATTLE) } },
+}
+
+/** A battle with schildknapen: the two sides say who played and how, in place of the list. */
+export const TeamBattle: Story = {
+  name: 'Potje met schildknapen',
+  args: { id: TEAM_BATTLE.id, api: { ...api, getGame: () => Promise.resolve(TEAM_BATTLE) } },
+}
+
+export const TeamBattlePhone: Story = {
+  ...TeamBattle,
+  name: 'Potje met schildknapen, telefoon',
+  globals: { viewport: { value: 'phone', isRotated: false } },
+}
+
+export const TeamBattleDark: Story = {
+  ...TeamBattle,
+  name: 'Potje met schildknapen, donker',
+  globals: { scheme: 'dark' },
 }

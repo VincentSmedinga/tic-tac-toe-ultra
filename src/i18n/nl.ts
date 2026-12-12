@@ -422,6 +422,8 @@ export const nl = {
   'replay.label': 'Spel terugkijken',
   'replay.invalid': 'Dit spel kan niet worden teruggekeken.',
   'replay.moves': '{name} zet',
+  'replay.moveBy': 'Zet {step}: {name}, {shape}, rij {row}, kolom {column}.',
+  'replay.moveShape': 'Zet {step}: {shape}, rij {row}, kolom {column}.',
   'replay.begins': 'Het spel begint: {name} is de eerste',
   'replay.beginsPlain': 'Het spel begint',
   'replay.position': 'Zet {step} van {total}',
@@ -447,6 +449,7 @@ export const nl = {
   'replay.ranks': 'Beoordeelde zetten',
   'replay.rankJump': 'Zet {step}: {name}, {rank}',
   'summary.title': 'Samenvatting',
+  'summary.helperLeftOut': '{name} telt hier niet mee.',
   'summary.show': 'Bekijk samenvatting',
   'summary.player': {
     one: '{name} · {count} zet',

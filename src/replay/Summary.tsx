@@ -13,6 +13,8 @@ interface SummaryProps {
   onJump: (step: number) => void
   /** The moves of the game in order, to know who made the best move and the biggest mistake. */
   rankOf: (index: number) => Rank | null
+  /** The name of a player's helper, whose moves are not in that player's numbers. */
+  leftOut?: (player: string) => string | undefined
 }
 
 /** The badge of a rank: its symbol, and always the word next to it. */
@@ -31,7 +33,7 @@ export function RankBadge({ rank }: { rank: Rank }) {
  * judged on what is clear, it says so and gives no accuracy.
  */
 export const Summary = forwardRef<HTMLHeadingElement, SummaryProps>(function Summary(
-  { summary, who, onJump, rankOf },
+  { summary, who, onJump, rankOf, leftOut },
   heading,
 ) {
   const t = useText()
@@ -52,6 +54,7 @@ export const Summary = forwardRef<HTMLHeadingElement, SummaryProps>(function Sum
           key={player.player}
           player={player}
           name={who(player.player)}
+          helper={leftOut?.(player.player)}
           onJump={onJump}
           rankOf={rankOf}
         />
@@ -63,11 +66,13 @@ export const Summary = forwardRef<HTMLHeadingElement, SummaryProps>(function Sum
 function PlayerBlock({
   player,
   name,
+  helper,
   onJump,
   rankOf,
 }: {
   player: PlayerSummary
   name: string
+  helper: string | undefined
   onJump: (step: number) => void
   rankOf: (index: number) => Rank | null
 }) {
@@ -81,6 +86,9 @@ function PlayerBlock({
         <ShapeIcon shape={shapeOf(player.player)} size={28} decorative />
         <span>{t('summary.player', { name, count: player.moves })}</span>
       </h4>
+      {helper !== undefined && (
+        <p className="summary-note">{t('summary.helperLeftOut', { name: helper })}</p>
+      )}
       <p>
         {wrong === 0 ? t('summary.flawless', { name }) : t('summary.slips', { name, count: wrong })}
       </p>

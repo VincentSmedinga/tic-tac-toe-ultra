@@ -5,10 +5,14 @@ import { useText } from '../i18n/store.ts'
 import { Board } from '../play/Board.tsx'
 import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
 import type { KeptPlayer } from '../play/players.ts'
+import { Sides } from '../play/Sides.tsx'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
+import { useShapeNames } from '../shapes/names.ts'
 import { analyseOffThread } from './analyse.ts'
 import type { Analyser } from './analyse.ts'
 import { RankBadge, Summary } from './Summary.tsx'
+import { keptTeam, sideOf, squireOf } from './team.ts'
+import type { Team } from './team.ts'
 import { useAnalysis } from './useAnalysis.ts'
 import './Replay.css'
 
@@ -17,6 +21,11 @@ interface ReplayProps {
   moves: readonly Move[]
   /** Who sat at the game, to call them by the name they typed, or a bot "Bot 2". */
   players?: readonly KeptPlayer[]
+  /**
+   * The sides of a game with helpers, for a replay that knows them better than `players` can say
+   * (straight after a battle, where one is "Jij"); without it they come from `players`.
+   */
+  team?: Team | undefined
   /** Shows a button that leaves the replay. */
   onClose?: () => void
   /** Opens at the end of the game, on the summary: "Bekijk samenvatting" at the end of a game. */
@@ -37,12 +46,14 @@ export function Replay({
   config,
   moves,
   players = [],
+  team: given,
   onClose,
   startAtSummary = false,
   analyse = analyseOffThread,
 }: ReplayProps) {
   const t = useText()
   const { labelOf } = usePlayerNames()
+  const shapes = useShapeNames()
   const [requested, setStep] = useState(startAtSummary ? moves.length : 0)
   const [autoplay, setAutoplay] = useState(false)
   const analysis = useAnalysis(config, moves, analyse)
@@ -101,7 +112,27 @@ export function Replay({
   const game = stateAfter(replayed.state, step)
   const last = step > 0 ? moves[step - 1] : undefined
   const names = keptNames(t, players)
-  const who = (id: string) => labelOf(id, names.get(id))
+  // Only a game with helpers has sides: every other one reads by its players.
+  const team = config.helpers?.length ? (given ?? keptTeam(t, config, players, labelOf)) : undefined
+  // Without `players`, the sides know what the other one is called ("Frankrijk").
+  const who = (id: string) =>
+    labelOf(id, names.get(id) ?? (id === team?.you ? undefined : team?.leaderNames.get(id)))
+  /** Who made a move, by name: the side's leader, or its helper. */
+  const maker = ({ player, helper }: Move) => {
+    if (!team) return who(player)
+    const side = sideOf(team, player)
+    if (helper === true) return side?.helper?.name ?? who(player)
+    return player === team.you ? (side?.leader.name ?? who(player)) : who(player)
+  }
+  /** "Zet 6: Duitsland, kruis, rij 2, kolom 4": a move in words, in a game with helpers. */
+  const moveLine = ({ player, helper, x, y }: Move, number: number) => {
+    if (!team) return null
+    const name = helper === true ? sideOf(team, player)?.helper?.name : team.leaderNames.get(player)
+    const values = { step: number, shape: shapes.name(shapeOf(player)), row: y + 1, column: x + 1 }
+    return name === undefined
+      ? t('replay.moveShape', values)
+      : t('replay.moveBy', { ...values, name })
+  }
 
   const goTo = (to: number) => {
     setAutoplay(false)
@@ -122,18 +153,31 @@ export function Replay({
   }
 
   let icon: string | null = null
+  // True when the icon is that of a helper's mark, which is dotted.
+  let dotted = false
   let text: string
+  // The last move in words, in a game with helpers: who made it, also above the result.
+  let made: string | null = null
+  const line = last ? moveLine(last, step) : null
   if (step === total && game.status.kind === 'won') {
     icon = game.status.winner
-    text = t('status.won', { name: who(game.status.winner) })
+    text =
+      icon === team?.you ? t('status.youWon') : t('status.won', { name: who(game.status.winner) })
+    made = line
   } else if (step === total && game.status.kind === 'draw') {
     text = t('status.draw')
+    made = line
   } else if (last) {
     icon = last.player
-    text = t('replay.moves', { name: who(last.player) })
+    dotted = last.helper === true
+    made = line
+    text = line === null ? t('replay.moves', { name: who(last.player) }) : ''
   } else {
     icon = config.players[0] ?? null
-    text = icon === null ? t('replay.beginsPlain') : t('replay.begins', { name: who(icon) })
+    text =
+      icon === null || icon === team?.you
+        ? t('replay.beginsPlain')
+        : t('replay.begins', { name: who(icon) })
   }
   const position = t('replay.position', { step, total })
   const judged = analysis.status === 'ready' ? analysis.analysis.moves[step - 1] : undefined
@@ -145,9 +189,15 @@ export function Replay({
 
   return (
     <section className="game replay" aria-label={t('replay.label')}>
-      <p className="game-status" role="status">
-        {icon !== null && <ShapeIcon shape={shapeOf(icon)} size={32} decorative />}
-        <span>{text}</span>
+      {/* The side whose move is shown, or that won, is marked as the side to move in a battle. */}
+      {team && <Sides sides={team.sides} turn={icon === null ? null : shapeOf(icon)} />}
+
+      <p className={team ? 'game-status replay-team-status' : 'game-status'} role="status">
+        {icon !== null && <ShapeIcon shape={shapeOf(icon)} size={32} decorative helper={dotted} />}
+        <span>
+          {made !== null && <span className="replay-move">{made} </span>}
+          {text}
+        </span>
       </p>
 
       <Board
@@ -157,6 +207,7 @@ export function Replay({
         focusable={false}
         lastMove={last}
         better={better}
+        {...(team ? { squire: (side: string) => squireOf(team, side) } : {})}
       />
 
       <div className="replay-position">
@@ -185,7 +236,7 @@ export function Replay({
               <RankBadge rank={rank} />
               <span>
                 {t('replay.rank', {
-                  name: who(last.player),
+                  name: maker(last),
                   symbol: RANK_SYMBOLS[rank],
                   rank: t(`rank.${rank}`),
                 })}
@@ -260,7 +311,7 @@ export function Replay({
       </div>
 
       {analysis.status === 'ready' && (
-        <RankList moves={moves} who={who} step={step} rankOf={rankOf} onJump={jumpTo} />
+        <RankList moves={moves} maker={maker} step={step} rankOf={rankOf} onJump={jumpTo} />
       )}
 
       {analysis.status === 'ready' && (
@@ -270,6 +321,12 @@ export function Replay({
           who={who}
           onJump={jumpTo}
           rankOf={rankOf}
+          leftOut={(player) =>
+            // A side's helper that made no move has nothing that was left out.
+            moves.some((move) => move.player === player && move.helper === true) && team
+              ? sideOf(team, player)?.helper?.name
+              : undefined
+          }
         />
       )}
 
@@ -288,13 +345,13 @@ const MOST_BETTER = 3
 /** The moves that were judged, along the slider: one tap goes to the move. */
 function RankList({
   moves,
-  who,
+  maker,
   step,
   rankOf,
   onJump,
 }: {
   moves: readonly Move[]
-  who: (player: string) => string
+  maker: (move: Move) => string
   step: number
   rankOf: (index: number) => Rank | null
   onJump: (step: number) => void
@@ -315,7 +372,7 @@ function RankList({
               aria-current={step === index + 1 ? 'step' : undefined}
               aria-label={t('replay.rankJump', {
                 step: index + 1,
-                name: who(move.player),
+                name: maker(move),
                 rank: t(`rank.${rank}`),
               })}
               onClick={() => {
@@ -323,7 +380,12 @@ function RankList({
               }}
             >
               <span>{index + 1}</span>
-              <ShapeIcon shape={shapeOf(move.player)} size={18} decorative />
+              <ShapeIcon
+                shape={shapeOf(move.player)}
+                size={18}
+                decorative
+                helper={move.helper === true}
+              />
               <RankBadge rank={rank} />
             </button>
           </li>

@@ -519,3 +519,22 @@ describe('a game with a helper', () => {
     )
   })
 })
+
+describe('a team battle against a bot', () => {
+  const HARD = { level: 'hard', character: 'wild' } as const
+  const BATTLE: StoredGame = {
+    ...TOP_ROW,
+    config: { ...TOP_ROW.config, helpers: ['X', 'O'] },
+    moves: TOP_ROW.moves.map((move, index) => (index >= 2 ? { ...move, helper: true } : move)),
+    players: [
+      { id: 'X', helper: { country: 'DEU', ai: HARD } },
+      { id: 'O', ai: HARD, country: 'FRA', helper: { country: 'POL', ai: HARD } },
+    ],
+  }
+
+  it('counts once, for the shape of its leader alone', () => {
+    const stats = computeStats([BATTLE], NOW)
+    expect(stats).toMatchObject({ games: 1, won: 1 })
+    expect(stats.shapes).toEqual([expect.objectContaining({ games: 1, won: 1 })])
+  })
+})
