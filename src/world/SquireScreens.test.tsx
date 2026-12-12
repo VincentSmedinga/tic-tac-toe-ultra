@@ -277,6 +277,11 @@ describe.each([
       yours: 'Belgium is your squire.',
       make: 'Make squire',
       list: 'List',
+      squires: 'Squires',
+      squireOfFrance: 'squire of France',
+      rowYours: 'Your squire',
+      failed: 'That didn’t work.',
+      retry: 'Try again',
     },
     fy: {
       has: 'Frankryk hat 2 skyldknapen.',
@@ -284,6 +289,11 @@ describe.each([
       yours: 'België is dyn skyldknaap.',
       make: 'Meitsje skyldknaap',
       list: 'Lyst',
+      squires: 'Skyldknapen',
+      squireOfFrance: 'skyldknaap fan Frankryk',
+      rowYours: 'Dyn skyldknaap',
+      failed: 'Dat slagge net.',
+      retry: 'Besykje it opnij',
     },
   }[language]
 
@@ -313,6 +323,34 @@ describe.each([
     expect(within(card()).getByText(words.yours)).toBeInTheDocument()
     await user.click(land('DEU'))
     expect(within(card()).getByRole('button', { name: words.make })).toBeInTheDocument()
+    expect(dutchLeaks(language, container)).toEqual([])
+  })
+
+  it('names your own squires in Lijst, and says when naming failed', async () => {
+    act(() => {
+      setLanguage(language)
+    })
+    const world = withOwners(sampleWorld(['BEL', 'DEU', 'LUX']), {}, ['BEL'])
+    const { user, container } = await shown(world, {
+      onName: vi.fn(),
+      naming: new Map([['LUX', 'failed']]),
+    })
+    await user.click(screen.getByRole('button', { name: words.list }))
+    expect(screen.getByText(words.rowYours)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: words.make })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(words.failed)
+    expect(screen.getByRole('button', { name: words.retry })).toBeInTheDocument()
+    expect(dutchLeaks(language, container)).toEqual([])
+  })
+
+  it('lists the squires of a bot that has won the world', async () => {
+    act(() => {
+      setLanguage(language)
+    })
+    const { user, container } = await shown(botWon())
+    await user.click(screen.getByRole('button', { name: words.list }))
+    expect(screen.getByRole('heading', { name: words.squires })).toBeInTheDocument()
+    expect(screen.getAllByText(words.squireOfFrance)).toHaveLength(3)
     expect(dutchLeaks(language, container)).toEqual([])
   })
 

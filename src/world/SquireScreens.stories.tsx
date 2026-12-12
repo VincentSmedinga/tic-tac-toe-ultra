@@ -160,6 +160,14 @@ export const List: Story = {
   render: () => <Kaart world={europe()} choose={['.world-list-button']} />,
 }
 
+export const ListFailed: Story = {
+  name: 'Lijst: noemen mislukt',
+  globals: phone,
+  render: () => (
+    <Kaart world={europe()} choose={['.world-list-button']} naming={new Map([['DEU', 'failed']])} />
+  ),
+}
+
 export const ListOfOthers: Story = {
   name: 'Lijst: schildknapen die je niet kunt aanvallen',
   globals: phone,
