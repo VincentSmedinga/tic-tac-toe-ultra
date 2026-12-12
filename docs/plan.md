@@ -895,6 +895,7 @@ Issue #201: reading a battle with squires again. What it does is in [replay-and-
   Alternative: both, which says every country twice.
 - **The summary says of a side whose helper moved that the helper is not counted, "Duitsland telt hier niet mee."** (2026-12-12, #201).
   Why: the counts are the leader's alone (#195), and without a line they look like the side's.
+  Alternatives: no line, so the counts look like the side's; counting both, which #195 decided against.
 
 ## The rules of a world
 

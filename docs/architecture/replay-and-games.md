@@ -32,6 +32,7 @@ The reasons are in [docs/plan.md](../plan.md), Squires.
 - The summary has a block per side with the leader's moves only, and says "Duitsland telt hier niet mee." when that side's helper moved.
 - The page of a played game takes the sides from the stored players (`helper` with its country and bot), and leaves out the list of players, which the groups replace.
 - "Kijk terug" straight after a battle gives the replay the sides as the battle called them (`team`), so the person is "Jij" there; the page of the game calls them by the typed name, or the shape.
+- The summary calls the person by their shape also then ("Kruis · 3 zetten"): its sentences are in the third person, which "Jij" doesn't fit in every language.
 - Stories: "Met schildknapen" (also dark, on a phone, on the summary and after an attack) in `Replay.stories.tsx`, "Potje met schildknapen" in `GamePage.stories.tsx`.
 - Checked by `ReplayTeam.test.tsx`, `GamePage.test.tsx`, `BattleTeam.test.tsx` and `stats.test.ts`.
 
