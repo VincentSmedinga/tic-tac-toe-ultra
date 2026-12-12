@@ -70,6 +70,7 @@ async function opened(
     createWorld: () => Promise.resolve({ ok: false, error: 'network' }),
     getWorld: () => Promise.resolve({ ok: true, value: view }),
     attack,
+    nameSquire: () => Promise.resolve({ ok: false, error: 'network' }),
     handIn: () => Promise.resolve({ ok: false, error: 'network' }),
   }
   const roomDeps: RoomDeps = {
@@ -469,6 +470,7 @@ describe('the end of a world together', () => {
       createWorld: () => Promise.resolve({ ok: false, error: 'network' }),
       getWorld: () => Promise.resolve({ ok: true, value: out }),
       attack: () => Promise.resolve({ ok: false, error: 'out' }),
+      nameSquire: () => Promise.resolve({ ok: false, error: 'network' }),
       handIn: () => Promise.resolve({ ok: false, error: 'network' }),
     }
     render(
@@ -495,6 +497,7 @@ describe('the end of a world together', () => {
       createWorld: () => Promise.resolve({ ok: false, error: 'network' }),
       getWorld: () => Promise.resolve({ ok: true, value: won }),
       attack: () => Promise.resolve({ ok: false, error: 'world-over' }),
+      nameSquire: () => Promise.resolve({ ok: false, error: 'network' }),
       handIn: () => Promise.resolve({ ok: false, error: 'network' }),
     }
     render(

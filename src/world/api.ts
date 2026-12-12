@@ -39,6 +39,8 @@ export interface WorldApi {
     country: string,
     helper: string | null,
   ) => Promise<WorldResult<AttackAnswer>>
+  /** Names a country of yours a squire of your own country; the world answers as it is now. */
+  nameSquire: (id: string, token: string, country: string) => Promise<WorldResult<WorldView>>
   /** Hands in the moves of an attack's battle; the world answers as it is now. */
   handIn: (
     id: string,
@@ -85,6 +87,11 @@ export const worldApi: WorldApi = {
   attack: (id, token, country, helper) =>
     ask(`/api/worlds/${encodeURIComponent(id)}/attacks`, post({ country, helper }), token, (json) =>
       attackAnswerSchema.parse(json),
+    ),
+
+  nameSquire: (id, token, country) =>
+    ask(`/api/worlds/${encodeURIComponent(id)}/squires`, post({ country }), token, (json) =>
+      worldViewSchema.parse(json),
     ),
 
   handIn: (id, token, attack, moves) =>
