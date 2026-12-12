@@ -19,6 +19,22 @@ The decisions are in [docs/plan.md](../plan.md), Decisions (games can be watched
 - "Speel opnieuw" makes a new room, since every game is still the classic one; once the field and shapes can be chosen it should start a room with the same config.
 - A link to a game that doesn't exist, or can't be read, says so.
 
+## Battles with squires
+
+A battle of a world in which a side had a helper (a schildknaap): `config.helpers` names the sides, and the helper's moves carry `helper: true` (see [game-engine.md](game-engine.md)).
+The reasons are in [docs/plan.md](../plan.md), Squires.
+
+- Everything here is for a config with `helpers`; every other game reads as it did (`GamePage.test.tsx`, `Replay.test.tsx`).
+- The replay shows the two sides above the field with the groups of the battle (`Sides`), each with its helper and how its countries play; the side whose move is shown, or that won, is marked.
+- The status line says each move in words, "Zet 6: Duitsland, kruis, rij 2, kolom 4", with a helper's picture dotted; at the end it says the last move above the result.
+- A helper's marks are drawn and its cells named as in the battle ([board.md](board.md), A helper's marks).
+- The rank under the slider and the list of judged moves name who made the move, the helper by its own name.
+- The summary has a block per side with the leader's moves only, and says "Duitsland telt hier niet mee." when that side's helper moved.
+- The page of a played game takes the sides from the stored players (`helper` with its country and bot), and leaves out the list of players, which the groups replace.
+- "Kijk terug" straight after a battle gives the replay the sides as the battle called them (`team`), so the person is "Jij" there; the page of the game calls them by the typed name, or the shape.
+- Stories: "Met schildknapen" (also dark, on a phone, on the summary and after an attack) in `Replay.stories.tsx`, "Potje met schildknapen" in `GamePage.stories.tsx`.
+- Checked by `ReplayTeam.test.tsx`, `GamePage.test.tsx`, `BattleTeam.test.tsx` and `stats.test.ts`.
+
 ## Worlds in Spellen
 
 - `Worlds` (`src/games/Worlds.tsx`) is the part "Werelden" of Spellen, above the played games; it is there only when `GET /api/worlds` lists a world for this browser, and a failure of that call shows nothing and leaves the games as they are.
