@@ -848,6 +848,23 @@ Issue #198: the first screen, a battle with squires. What it does is in [world.m
   Why: no field at all is an app from before squires and gets a battle without helpers (#197); `null` is "alone" and lets the server give the defender its helper.
   Alternative: sending the field only when a squire is chosen, so nobody would meet a defender's helper until #200.
 
+Issue #199: naming a squire and seeing who is whose. What it does is in [world.md](architecture/world.md), The world screen.
+
+- **A squire is shown by its leader's colour with dots and a dashed line to its leader, and in words everywhere** (2026-12-11, #199).
+  Why: the map must tell squires apart without colour, and a screen reader needs the relation.
+  Alternative: a small badge on every squire.
+- **You are asked once after a win, and the card can do it later** (2026-12-11, #199).
+  Alternative: every conquered country becomes a squire by itself.
+- **With several lines from one leader only the longest has the pill "schildknaap"** (2026-12-12, #199).
+  Why: the lines of neighbours end close together, so their pills would lie on each other.
+  Alternative: a pill on every line.
+- **The question is asked after a battle against a bot country, not after a won duel** (2026-12-12, #199).
+  Why: a duel is a room's game with a screen of its own; the card of the country can name it at any time.
+  Alternative: asking there too.
+- **No line is drawn to a player whose first country is somebody else's by now** (2026-12-12, #199).
+  Why: the line goes from a squire to its leader's own country, and there is none then; the card and Lijst still say whose it is.
+  Alternative: a line to another country of the leader, chosen by some rule nobody would know.
+
 ## The rules of a world
 
 Issue #153, part of #151. How they work is in [architecture/world.md](architecture/world.md), Rules.
