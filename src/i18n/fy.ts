@@ -757,7 +757,6 @@ export const fy: Dictionary = {
   'world.squire.make': 'Meitsje skyldknaap',
   'world.squire.makeNamed': 'Meitsje skyldknaap fan {country}',
   'world.squire.failed': 'Dat is net slagge.',
-  'world.squire.retry': 'Besykje it opnij',
   'world.challenge.title': '{name} falt {country} oan!',
   'world.challenge.body': 'Dochst neat, dan ferdigenet oer in minút in bot foar dy ({level}).',
   'world.challenge.defend': 'Ferdigenje {country}',

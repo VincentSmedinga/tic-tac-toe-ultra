@@ -90,13 +90,29 @@ export const ManySquires: Story = {
 
 export const ManySquiresPhone: Story = { ...ManySquires, globals: phone }
 
+/** "Niemand" chosen: the row says you attack without a squire. */
+export const Alone: Story = {
+  args: playing(europe(['BEL', 'DEU'])),
+  decorators: pressing(
+    target('FRA'),
+    '.world-choice-change',
+    '.world-choice-options [role="radio"]:last-child',
+  ),
+}
+
 /** "Wissel": the radio group, and the other countries you can name. */
 export const Sheet: Story = {
   args: playing(europe(['BEL', 'DEU'])),
-  decorators: pressing(target('FRA'), '.world-squire-change'),
+  decorators: pressing(target('FRA'), '.world-choice-change'),
 }
 
 export const SheetPhone: Story = { ...Sheet, globals: phone }
+
+/** Naming from the sheet didn't work: said in words, with "Probeer opnieuw". */
+export const NamingFailed: Story = {
+  args: { ...playing(europe(['BEL'])), onName: () => Promise.resolve(false) },
+  decorators: pressing(target('FRA'), '.world-choice-change', '.world-choice-make'),
+}
 
 /** Long names wrap, on the card. */
 export const LongName: Story = {
@@ -111,7 +127,7 @@ export const LongNameAsia: Story = {
     ...playing({ ...worldWith(['PAK', 'ARE', 'OMN'], { mapId: 'asia' }), squires: ['ARE'] }),
     mapId: 'asia',
   },
-  decorators: pressing(target('IND'), '.world-squire-change'),
+  decorators: pressing(target('IND'), '.world-choice-change'),
   globals: phone,
 }
 

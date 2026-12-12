@@ -791,7 +791,6 @@ export const ro: Dictionary = {
   'world.squire.make': 'Fă scutier',
   'world.squire.makeNamed': 'Fă scutier din {country}',
   'world.squire.failed': 'Nu a mers.',
-  'world.squire.retry': 'Încearcă din nou',
   'world.challenge.title': '{name} atacă {country}!',
   'world.challenge.body':
     'Dacă nu faci nimic, peste un minut un bot va apăra în locul tău ({level}).',

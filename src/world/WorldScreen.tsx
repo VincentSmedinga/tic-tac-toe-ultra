@@ -131,9 +131,14 @@ export function WorldScreen(props: WorldScreenProps) {
   const listButton = useRef<HTMLButtonElement>(null)
   const action = useRef<HTMLButtonElement>(null)
   const change = useRef<HTMLButtonElement>(null)
-  // A screen that comes back after a refused squire opens on the card that says so.
   const refusedHelp = props.mode === 'play' ? (props.refusedHelp ?? null) : null
-  const [chosen, setChosen] = useState<CountryCode | null>(refusedHelp)
+  const [chosen, setChosen] = useState<CountryCode | null>(null)
+  // A refused squire opens the card that says so, also after an attack from Lijst or a battle.
+  const [shownRefusal, setShownRefusal] = useState<CountryCode | null>(null)
+  if (refusedHelp !== shownRefusal) {
+    setShownRefusal(refusedHelp)
+    if (refusedHelp !== null) setChosen(refusedHelp)
+  }
   const [listOpen, setListOpen] = useState(false)
   // Whether the sheet of "Wissel" was asked for.
   const [picking, setPicking] = useState(false)

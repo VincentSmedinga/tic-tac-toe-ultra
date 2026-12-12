@@ -752,7 +752,6 @@ export const en: Dictionary = {
   'world.squire.make': 'Make squire',
   'world.squire.makeNamed': 'Make squire of {country}',
   'world.squire.failed': 'That didn’t work.',
-  'world.squire.retry': 'Try again',
   'world.challenge.title': '{name} attacks {country}!',
   'world.challenge.body': 'If you do nothing, a bot will defend for you in a minute ({level}).',
   'world.challenge.defend': 'Defend {country}',

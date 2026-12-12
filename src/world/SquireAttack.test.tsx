@@ -28,12 +28,12 @@ function europe(squires: readonly string[] = ['BEL', 'DEU']): World {
   }
 }
 
-/** You began in Japan and have South Korea (medium), your squire. China holds Taiwan. */
-function asia(): World {
-  const world = worldWith(['JPN', 'KOR'], { mapId: 'asia' })
+/** You began in Japan and have South Korea (medium) and the Philippines. China holds Taiwan. */
+function asia(squires: readonly string[] = ['KOR']): World {
+  const world = worldWith(['JPN', 'KOR', 'PHL'], { mapId: 'asia' })
   return {
     ...world,
-    squires: ['KOR'],
+    squires,
     owners: { ...world.owners, TWN: { kind: 'bot', country: 'CHN' } },
   }
 }
@@ -230,30 +230,40 @@ describe.each([
   {
     language: 'en' as const,
     with: 'You attack with your squire',
+    alone: 'You attack without a squire',
     change: 'Change',
     duel: 'Squires don’t play.',
     none: 'You have no squire yet. Make one of a country you have conquered.',
+    refused: 'That didn’t work: that squire can’t come along any more.',
+    title: 'Who comes along?',
     nobody: /^Nobody/,
-    europe: {
-      attack: 'Germany · Hard',
-      help: 'Luxembourg helps France.',
-      title: 'Who comes along?',
+    others: 'Your other countries',
+    make: /^Make squire of /,
+    failed: 'That didn’t work.',
+    retry: 'Try again',
+    maps: {
+      europe: { attack: 'Germany · Hard', help: 'Luxembourg helps France.' },
+      asia: { attack: 'South Korea · Medium', help: 'Taiwan helps China.' },
     },
-    asia: { attack: 'South Korea · Medium', help: 'Taiwan helps China.' },
   },
   {
     language: 'fy' as const,
     with: 'Do falst oan mei dyn skyldknaap',
+    alone: 'Do falst oan sûnder skyldknaap',
     change: 'Wikselje',
     duel: 'Skyldknapen dogge net mei.',
     none: 'Do hast noch gjin skyldknaap. Meitsje ien fan in lân datst ferovere hast.',
+    refused: 'Dat slagge net: dy skyldknaap kin net mear mei.',
+    title: 'Wa giet der mei?',
     nobody: /^Nimmen/,
-    europe: {
-      attack: 'Dútslân · Dreech',
-      help: 'Luxemburch helpt Frankryk.',
-      title: 'Wa giet der mei?',
+    others: 'Dyn oare lannen',
+    make: /^Meitsje skyldknaap fan /,
+    failed: 'Dat is net slagge.',
+    retry: 'Besykje it opnij',
+    maps: {
+      europe: { attack: 'Dútslân · Dreech', help: 'Luxemburch helpt Frankryk.' },
+      asia: { attack: 'Súd-Korea · Gemiddeld', help: 'Taiwan helpt Sina.' },
     },
-    asia: { attack: 'Súd-Korea · Gemiddeld', help: 'Taiwan helpt Sina.' },
   },
 ])('the squires in $language', (texts) => {
   beforeEach(() => {
@@ -263,45 +273,67 @@ describe.each([
     setLanguage('nl')
   })
 
-  it('are chosen on the card and in the sheet, on the map of Europe', async () => {
-    const { user } = await shown(playing())
-    await user.click(land('FRA'))
-    expect(card().getByText(texts.with)).toBeVisible()
-    expect(card().getByText(texts.europe.attack)).toBeVisible()
-    expect(card().getByText(texts.europe.help)).toBeVisible()
-    await user.click(card().getByRole('button', { name: texts.change }))
-    expect(screen.getByRole('dialog', { name: texts.europe.title })).toBeVisible()
-    expect(sheet().getByRole('radio', { name: texts.nobody })).toBeVisible()
-    expect(dutchLeaks(texts.language)).toEqual([])
-  })
+  describe.each([
+    {
+      mapId: 'europe' as const,
+      squired: europe(),
+      bare: europe([]),
+      // The bot country attacked, and a neighbour a second player has.
+      target: 'FRA',
+      players: 'DNK',
+    },
+    {
+      mapId: 'asia' as const,
+      squired: asia(),
+      bare: asia([]),
+      target: 'CHN',
+      players: 'TWN',
+    },
+  ])('on the map of $mapId', ({ mapId, squired, bare, target, players }) => {
+    const on = (extra: Parameters<typeof playing>[0]) => playing({ mapId, ...extra })
 
-  it('are chosen on the map of Asia', async () => {
-    const { user } = await shown(playing({ world: asia(), mapId: 'asia' }))
-    await user.click(land('CHN'))
-    expect(card().getByText(texts.asia.attack)).toBeVisible()
-    expect(card().getByText(texts.asia.help)).toBeVisible()
-    expect(dutchLeaks(texts.language)).toEqual([])
-  })
+    it('are on the card and in the sheet, also when naming fails', async () => {
+      const { user } = await shown(on({ world: squired, onName: () => Promise.resolve(false) }))
+      await user.click(land(target))
+      expect(card().getByText(texts.with)).toBeVisible()
+      expect(card().getByText(texts.maps[mapId].attack)).toBeVisible()
+      expect(card().getByText(texts.maps[mapId].help)).toBeVisible()
+      await user.click(card().getByRole('button', { name: texts.change }))
+      expect(screen.getByRole('dialog', { name: texts.title })).toBeVisible()
+      expect(sheet().getByRole('heading', { name: texts.others })).toBeVisible()
+      await user.click(sheet().getByRole('button', { name: texts.make }))
+      expect(await sheet().findByRole('alert')).toHaveTextContent(texts.failed)
+      expect(sheet().getByRole('button', { name: texts.retry })).toBeVisible()
+      expect(dutchLeaks(texts.language)).toEqual([])
+      await user.click(sheet().getByRole('radio', { name: texts.nobody }))
+      expect(card().getByText(texts.alone)).toBeVisible()
+      expect(dutchLeaks(texts.language)).toEqual([])
+    })
 
-  it('say that there are none, and that they do not play against a player', async () => {
-    const world = europe([])
-    const { user } = await shown(
-      playing({
-        world: {
-          ...world,
-          players: [
-            ...world.players,
-            { id: '2', shape: 'circle', name: 'Sanne', country: 'DNK', lives: 3 },
-          ],
-          owners: { ...world.owners, DNK: { kind: 'player', id: '2' } },
-        },
-      }),
-    )
-    await user.click(land('FRA'))
-    expect(card().getByText(texts.none)).toBeVisible()
-    await user.click(land('DNK'))
-    expect(card().getByText(texts.duel)).toBeVisible()
-    expect(dutchLeaks(texts.language)).toEqual([])
+    it('say that there are none, and that a squire was refused', async () => {
+      await shown(on({ world: bare, refusedHelp: target }))
+      expect(card().getByText(texts.none)).toBeVisible()
+      expect(card().getByRole('alert')).toHaveTextContent(texts.refused)
+      expect(dutchLeaks(texts.language)).toEqual([])
+    })
+
+    it('do not play against a player', async () => {
+      const { user } = await shown(
+        on({
+          world: {
+            ...squired,
+            players: [
+              ...squired.players,
+              { id: '2', shape: 'circle', name: 'Sanne', country: players, lives: 3 },
+            ],
+            owners: { ...squired.owners, [players]: { kind: 'player', id: '2' } },
+          },
+        }),
+      )
+      await user.click(land(players))
+      expect(card().getByText(texts.duel)).toBeVisible()
+      expect(dutchLeaks(texts.language)).toEqual([])
+    })
   })
 })
 
@@ -397,5 +429,93 @@ describe('the attack the page asks for', () => {
     await user.click(card().getByRole('button', { name: 'Sluit het kaartje' }))
     await user.click(land('FRA'))
     expect(card().queryByRole('alert')).toBeNull()
+  })
+
+  it('says a refused squire on the card after an attack from Lijst too', async () => {
+    const fake = going()
+    const user = await page(fake)
+    fake.failNext('attack', 'helper')
+    await user.click(screen.getByRole('button', { name: 'Lijst' }))
+    await user.click(screen.getByRole('button', { name: 'Val Frankrijk aan' }))
+    expect(await card().findByRole('alert')).toHaveTextContent('Dat ging niet')
+    expect(card().getByRole('heading', { name: 'Frankrijk' })).toBeVisible()
+  })
+})
+
+/**
+ * On seven in a row every cell can be filled without a line, in the pattern of the pairs of
+ * columns: these cells are yours, the others the bot's.
+ */
+const DRAW = (() => {
+  const mine: [number, number][] = []
+  const theirs: [number, number][] = []
+  for (let y = 0; y < 7; y += 1) {
+    for (let x = 0; x < 7; x += 1) {
+      ;((Math.floor(x / 2) + y) % 2 === 0 ? mine : theirs).push([y, x])
+    }
+  }
+  return { mine, theirs }
+})()
+
+describe('"Nog een keer" after a draw', () => {
+  /** Attacks France alone, though you have a squire, and plays the game to a draw. */
+  async function drawn() {
+    // A field on which nobody wins, and a France that no squire helps.
+    const world = worldWith(['NLD', 'BEL'], { field: { width: 7, height: 7, winLength: 7 } })
+    const fake = going({ ...world, squires: ['BEL'] })
+    const spy = vi.spyOn(fake.api, 'attack')
+    const left = [...DRAW.theirs]
+    const user = userEvent.setup()
+    render(
+      <WorldPage
+        id={WORLD_ID}
+        api={fake.api}
+        think={() => {
+          const next = left.shift()
+          return Promise.resolve(next ? { y: next[0], x: next[1] } : null)
+        }}
+        pause={() => 0}
+        load={load}
+      />,
+    )
+    await waitFor(() => {
+      expect(theMap()).not.toBeNull()
+    })
+    await user.click(land('FRA'))
+    await user.click(card().getByRole('button', { name: 'Wissel' }))
+    await user.click(sheet().getByRole('radio', { name: /^Niemand/ }))
+    await user.click(card().getByRole('button', { name: 'Val Frankrijk aan' }))
+    await screen.findByRole('heading', { name: 'Aanval op Frankrijk' })
+    for (const [y, x] of DRAW.mine) {
+      if (screen.queryByRole('button', { name: 'Nog een keer' })) break
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(`^Rij ${String(y + 1)}, kolom ${String(x + 1)}:`),
+        }),
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+      })
+    }
+    const again = await screen.findByRole('button', { name: 'Nog een keer' })
+    return { fake, spy, user, again }
+  }
+
+  it('takes your strongest squire again, whatever you chose before', async () => {
+    const { spy, user, again } = await drawn()
+    expect(spy).toHaveBeenLastCalledWith(WORLD_ID, getToken(), 'FRA', null)
+    await user.click(again)
+    expect(spy).toHaveBeenLastCalledWith(WORLD_ID, getToken(), 'FRA', 'BEL')
+  })
+
+  it('opens the card that says the squire was refused', async () => {
+    const { fake, user, again } = await drawn()
+    fake.failNext('attack', 'helper')
+    await user.click(again)
+    await waitFor(() => {
+      expect(theMap()).not.toBeNull()
+    })
+    expect(await card().findByRole('alert')).toHaveTextContent('Dat ging niet')
+    expect(card().getByRole('heading', { name: 'Frankrijk' })).toBeVisible()
   })
 })

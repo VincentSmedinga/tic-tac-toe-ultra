@@ -37,9 +37,9 @@ export function SquireRow({ side, defence, refused = false, onChange, changeRef 
   const t = useText()
   const text = useId()
   return (
-    <div className="world-squire">
+    <div className="world-choice">
       {refused && (
-        <p className="world-squire-refused" role="alert">
+        <p className="world-choice-refused" role="alert">
           {t('world.squire.refused')}
         </p>
       )}
@@ -54,8 +54,8 @@ export function SquireRow({ side, defence, refused = false, onChange, changeRef 
       {side.kind === 'duel' && <p>{t('world.squire.duel')}</p>}
       {side.kind === 'none' && <p>{t('world.squire.none')}</p>}
       {side.kind === 'choice' && (
-        <div className="world-squire-row">
-          <p id={text} className="world-squire-text">
+        <div className="world-choice-row">
+          <p id={text} className="world-choice-text">
             <span>{t(side.helper ? 'world.squire.with' : 'world.squire.alone')}</span>
             {side.helper && (
               <strong>
@@ -69,7 +69,7 @@ export function SquireRow({ side, defence, refused = false, onChange, changeRef 
           <button
             type="button"
             ref={changeRef}
-            className="button world-squire-change"
+            className="button world-choice-change"
             aria-haspopup="dialog"
             aria-describedby={text}
             onClick={onChange}

@@ -1,12 +1,12 @@
 /* Choosing a squire for an attack (issue #200): the row on the card and the sheet behind "Wissel". */
 
 /* The card keeps room on the right for its cross, which is at the top: the row uses it. */
-.world-squire {
+.world-choice {
   margin-top: 0.5rem;
   margin-inline-end: -2.5rem;
 }
 
-.world-squire-row {
+.world-choice-row {
   display: flex;
   gap: 0.75rem;
   align-items: center;
@@ -16,7 +16,7 @@
   border-top: 1px solid var(--line);
 }
 
-.world-card .world-squire-text {
+.world-card .world-choice-text {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -25,23 +25,23 @@
   overflow-wrap: anywhere;
 }
 
-.world-squire-change {
+.world-choice-change {
   flex: none;
   min-width: 3rem;
   padding-inline: 1rem;
 }
 
-.world-squire-refused {
+.world-choice-refused {
   font-weight: 700;
 }
 
-.world-squire-options {
+.world-choice-options {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
 
-.world-squire-option {
+.world-choice-option {
   display: flex;
   gap: 0.75rem;
   align-items: center;
@@ -58,19 +58,19 @@
   cursor: pointer;
 }
 
-.world-squire-option[aria-checked='true'] {
+.world-choice-option[aria-checked='true'] {
   border-width: 4px;
   /* The thicker border takes no room of its own. */
   padding: calc(0.5rem - 2px) calc(0.75rem - 2px);
 }
 
-.world-squire-option:focus-visible {
+.world-choice-option:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
 /* A radio's circle, filled when it is checked: the choice is told apart without colour. */
-.world-squire-mark {
+.world-choice-mark {
   flex: none;
   box-sizing: border-box;
   width: 1.25rem;
@@ -79,18 +79,18 @@
   border-radius: 50%;
 }
 
-.world-squire-option[aria-checked='true'] .world-squire-mark {
+.world-choice-option[aria-checked='true'] .world-choice-mark {
   border-width: 0.4rem;
 }
 
-.world-squire-option-text {
+.world-choice-option-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.world-squire-make {
+.world-choice-make {
   flex: none;
   padding-inline: 0.75rem;
   font-size: 0.9375rem;

@@ -763,7 +763,6 @@ export const nl = {
   'world.squire.make': 'Maak schildknaap',
   'world.squire.makeNamed': 'Maak schildknaap van {country}',
   'world.squire.failed': 'Dat is niet gelukt.',
-  'world.squire.retry': 'Probeer opnieuw',
   'world.challenge.title': '{name} valt {country} aan!',
   'world.challenge.body': 'Doe je niets, dan verdedigt over een minuut een bot voor je ({level}).',
   'world.challenge.defend': 'Verdedig {country}',

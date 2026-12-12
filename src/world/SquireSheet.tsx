@@ -83,13 +83,13 @@ export function SquireSheet({
 
   return (
     <div
-      className="world-sheet world-squire-sheet"
+      className="world-sheet world-choice-sheet"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="world-squire-title"
+      aria-labelledby="world-choice-title"
     >
       <div className="world-sheet-head">
-        <h2 id="world-squire-title">{t('world.squire.sheet.title')}</h2>
+        <h2 id="world-choice-title">{t('world.squire.sheet.title')}</h2>
         <button type="button" className="button world-sheet-close" onClick={onClose}>
           {t('world.squire.sheet.close')}
         </button>
@@ -98,7 +98,7 @@ export function SquireSheet({
         {t('world.squire.sheet.intro', { country: countryName(t, country) })}
       </p>
 
-      <div className="world-squire-options" role="radiogroup" aria-labelledby="world-squire-title">
+      <div className="world-choice-options" role="radiogroup" aria-labelledby="world-choice-title">
         {options.map((code, index) => (
           <button
             key={code ?? 'nobody'}
@@ -106,7 +106,7 @@ export function SquireSheet({
             role="radio"
             aria-checked={checked === code}
             tabIndex={checked === code ? 0 : -1}
-            className="world-squire-option"
+            className="world-choice-option"
             ref={(element) => {
               if (!element) return
               radios.current.set(code, element)
@@ -128,8 +128,8 @@ export function SquireSheet({
               onChoose(code)
             }}
           >
-            <span className="world-squire-mark" aria-hidden="true" />
-            <span className="world-squire-option-text">
+            <span className="world-choice-mark" aria-hidden="true" />
+            <span className="world-choice-option-text">
               <span className="world-row-name">
                 {code === null ? t('world.squire.nobody') : countryName(t, code)}
               </span>
@@ -153,14 +153,14 @@ export function SquireSheet({
                     <span className="world-row-name">{countryName(t, code)}</span>
                     <span className="world-row-level">{t(LEVEL_NAMES[levelOf(code)])}</span>
                     {failed && (
-                      <span className="world-squire-refused" role="alert">
+                      <span className="world-choice-refused" role="alert">
                         {t('world.squire.failed')}
                       </span>
                     )}
                   </span>
                   <button
                     type="button"
-                    className="button world-squire-make"
+                    className="button world-choice-make"
                     aria-label={
                       failed
                         ? undefined
@@ -169,7 +169,7 @@ export function SquireSheet({
                     aria-disabled={(naming !== null && !naming.failed) || undefined}
                     onClick={() => void name(code)}
                   >
-                    {t(failed ? 'world.squire.retry' : 'world.squire.make')}
+                    {t(failed ? 'world.retry' : 'world.squire.make')}
                   </button>
                 </li>
               )

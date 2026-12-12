@@ -199,7 +199,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - `useSquireChoice` keeps another choice for the card that is open only.
 - "Wissel" opens `SquireSheet`: a radio group of your squires, the strongest first, and "Niemand" last, and under it your other countries with "Maak schildknaap" (`WorldScreen`'s `onName`).
   The checked radio follows the focus; only Enter, space or a tap chooses it.
-  The focus goes into the sheet, to a country just named, and back to "Wissel" when it closes; Escape closes the sheet before the card (`Squires.test.tsx`).
+  The focus goes into the sheet, to a country just named, and back to "Wissel" when it closes; Escape closes the sheet before the card (`SquireAttack.test.tsx`).
 - `WorldScreen`'s `onAttack` gets the squire only when one goes along; `WorldPage` sends `null` otherwise.
 - The world refuses a choice that is no squire any more (`helper`): `WorldPage` keeps the map up, the card says so (`refusedHelp`) and the world is loaded again.
 - `e2e/world.spec.ts` names a squire, takes it along and plays the battle on a field of three in a row, where who begins wins, so the countries it needs are sure to be won.
