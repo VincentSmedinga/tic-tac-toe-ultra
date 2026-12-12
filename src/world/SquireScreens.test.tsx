@@ -109,6 +109,25 @@ describe('squires on the map', () => {
     expect(links()).toEqual([])
   })
 
+  it('keeps the pill off both ends of a line between small neighbours', async () => {
+    const { user } = await shown(named())
+    await user.click(land('BEL'))
+    const number = (element: Element, name: string) => Number(element.getAttribute(name))
+    const pill = document.querySelector('.world-squire-pill rect')
+    const ends = [...document.querySelectorAll('.world-squire-end')]
+    expect(ends).toHaveLength(2)
+    for (const end of ends) {
+      if (!pill) throw new Error('no pill')
+      const [x, y] = [number(end, 'cx'), number(end, 'cy')]
+      const covered =
+        x >= number(pill, 'x') &&
+        x <= number(pill, 'x') + number(pill, 'width') &&
+        y >= number(pill, 'y') &&
+        y <= number(pill, 'y') + number(pill, 'height')
+      expect(covered).toBe(false)
+    }
+  })
+
   it('joins every squire of a bot country to it', async () => {
     const { user } = await shown(taken())
     expect(squireDots()).toEqual(expect.arrayContaining(['POL', 'CZE']))

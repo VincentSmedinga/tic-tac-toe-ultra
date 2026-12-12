@@ -13,6 +13,8 @@ const DOT_RADIUS_PX = 1.7
 const PILL_TEXT_PX = 13
 const PILL_HEIGHT_PX = 22
 const END_PX = 4
+/** How clear of an end of its line the pill stays, in pixels. */
+const PILL_CLEAR_PX = 8
 /**
  * How far the curve's control point stands off the straight line: a share of its length, and at
  * least so many pixels, so that the pill in the middle stands clear of two neighbours.
@@ -123,6 +125,15 @@ export function SquireLinks({ geometry, unit, squires, chosen }: LinksProps) {
           x: (from.x + 2 * bend.x + to.x) / 4,
           y: (from.y + 2 * bend.y + to.y) / 4,
         }
+        // Between small neighbours the pill would cover an end: then it goes above both.
+        const covers = [from, to].some(
+          (end) =>
+            Math.abs(end.x - middle.x) < width / 2 + PILL_CLEAR_PX * unit &&
+            Math.abs(end.y - middle.y) < (PILL_HEIGHT_PX / 2 + PILL_CLEAR_PX) * unit,
+        )
+        const pillY = covers
+          ? Math.min(from.y, to.y) - (PILL_HEIGHT_PX / 2 + PILL_CLEAR_PX) * unit
+          : middle.y
         const d = `M${from.x} ${from.y}Q${bend.x} ${bend.y} ${to.x} ${to.y}`
         return (
           <g key={code} data-code={code}>
@@ -134,14 +145,14 @@ export function SquireLinks({ geometry, unit, squires, chosen }: LinksProps) {
               <g className="world-squire-pill">
                 <rect
                   x={middle.x - width / 2}
-                  y={middle.y - (PILL_HEIGHT_PX / 2) * unit}
+                  y={pillY - (PILL_HEIGHT_PX / 2) * unit}
                   width={width}
                   height={PILL_HEIGHT_PX * unit}
                   rx={(PILL_HEIGHT_PX / 2) * unit}
                 />
                 <text
                   x={middle.x}
-                  y={middle.y}
+                  y={pillY}
                   fontSize={PILL_TEXT_PX * unit}
                   textAnchor="middle"
                   dominantBaseline="central"
