@@ -44,6 +44,8 @@ export interface KeptPlayer {
   ai?: Bot | undefined
   /** The country a bot played for, in a battle of a world. */
   country?: string | undefined
+  /** The squire that helped this side of a battle of a world: its country and its bot. */
+  helper?: { country: string; ai: Bot } | undefined
 }
 
 /**

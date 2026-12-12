@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { setLanguage } from '../i18n/store.ts'
+import { setLanguage, textFor } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import type { StoredGame } from '../../shared/protocol.ts'
 import type { RoomApi } from '../online/api.ts'
@@ -370,5 +370,65 @@ describe('the page of a game on a field with an outline', () => {
     expect(await screen.findByText(name)).toBeVisible()
     expect(screen.getAllByRole('button', { name: cells })).toHaveLength(45)
     if (language !== 'nl') expect(dutchLeaks(language)).toEqual([])
+  })
+})
+
+/** A battle of a world with squires: Anna and Germany beat France and Poland along the top. */
+const TEAM_BATTLE: StoredGame = {
+  ...BATTLE,
+  id: 'teamteamteamteam',
+  config: { ...BATTLE.config, helpers: ['cross', 'circle'] },
+  moves: [0, 1, 2, 3, 4].flatMap((x) => {
+    const helper = x % 2 === 1 ? { helper: true as const } : {}
+    return [
+      { player: 'cross', x, y: 0, ...helper },
+      ...(x < 4 ? [{ player: 'circle', x, y: 6, ...helper }] : []),
+    ]
+  }),
+  players: [
+    { id: 'cross', helper: { country: 'DEU', ai: { level: 'medium', character: 'defender' } } },
+    {
+      id: 'circle',
+      ai: { level: 'hard', character: 'wild' },
+      country: 'FRA',
+      helper: { country: 'POL', ai: { level: 'easy', character: 'balanced' } },
+    },
+  ],
+}
+
+describe.each([
+  ['nl', 'Kruis + Duitsland', 'Frankrijk + Polen'],
+  ['en', 'Cross + Germany', 'France + Poland'],
+  ['fy', 'Krús + Dútslân', 'Frankryk + Poalen'],
+] as const)('the page of a battle with squires in %s', (language, mine, theirs) => {
+  beforeEach(() => {
+    setLanguage(language)
+  })
+
+  it('shows the two sides with how each country plays, in place of the list of players', async () => {
+    const { games, rooms } = apis(TEAM_BATTLE)
+    render(<GamePage id={TEAM_BATTLE.id} api={games} rooms={rooms} />)
+    const france = await screen.findByRole('group', { name: theirs })
+    expect(screen.getByRole('group', { name: mine })).toBeVisible()
+    const t = textFor(language)
+    expect(france).toHaveTextContent(
+      `${t('computer.level.hard')} · ${t('computer.character.wild')}`,
+    )
+    expect(france).toHaveTextContent(
+      `${t('computer.level.easy')} · ${t('computer.character.balanced')}`,
+    )
+    expect(screen.queryByRole('list', { name: /Spelers|Players|Spilers/ })).toBeNull()
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('asks for the game only: nothing of the ranks comes from the server', async () => {
+    const { games, rooms } = apis(TEAM_BATTLE)
+    render(<GamePage id={TEAM_BATTLE.id} api={games} rooms={rooms} />)
+    await screen.findByRole('group', { name: mine })
+    expect(games.getGame).toHaveBeenCalledTimes(1)
+    expect(games.listGames).not.toHaveBeenCalled()
+    expect(games.listWorlds).not.toHaveBeenCalled()
+    expect(rooms.createRoom).not.toHaveBeenCalled()
+    expect(JSON.stringify(TEAM_BATTLE)).not.toMatch(/rank|brilliant|blunder|mistake/)
   })
 })

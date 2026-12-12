@@ -412,6 +412,8 @@ export const en: Dictionary = {
   'replay.label': 'Watching a game again',
   'replay.invalid': 'This game cannot be watched again.',
   'replay.moves': '{name} plays',
+  'replay.moveBy': 'Move {step}: {name}, {shape}, row {row}, column {column}',
+  'replay.moveShape': 'Move {step}: {shape}, row {row}, column {column}',
   'replay.begins': 'The game begins: {name} goes first',
   'replay.beginsPlain': 'The game begins',
   'replay.position': 'Move {step} of {total}',
@@ -437,6 +439,7 @@ export const en: Dictionary = {
   'replay.ranks': 'Judged moves',
   'replay.rankJump': 'Move {step}: {name}, {rank}',
   'summary.title': 'Summary',
+  'summary.helperLeftOut': '{name} isn’t counted here.',
   'summary.show': 'See the summary',
   'summary.player': {
     one: '{name} · {count} move',
