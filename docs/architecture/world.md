@@ -123,7 +123,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A label is only drawn where the country has room for it at that zoom (`label.room` of `geometry.ts`, the longest stretch of land at the height of its middle).
 - Who is whose squire is worked out from the world with the rules' `squireOf` (`squires.ts`); a world with no squires looks and reads as one from before them (`SquireScreens.test.tsx`).
 - A squire's land has dots over it in its leader's colour (`SquireMarks.tsx`); the dots are the page's colour on a player's colour and have their own tokens on a bot country's level, at 3:1 or better (`squireDots.test.ts`).
-- With a squire or a leader chosen, a dashed line joins each such squire to its leader's own country (a bot country, or the one a player began in while it is theirs), arching upwards, and the longest has the pill "schildknaap"; it does not move and a screen reader skips it.
+- With a squire or a leader chosen, a dashed line joins each such squire to its leader's own country (the bot country, or the one a player began in, while it is still theirs), arching upwards, and the longest has the pill "schildknaap"; it does not move and a screen reader skips it.
 - The card says whose squire a country is ("Polen is schildknaap van Frankrijk.", "België is je schildknaap."), which squires a bot country has, and offers "Maak schildknaap" on your own countries as `nameSquire` allows (`SquireCard.tsx`); Lijst has a key entry and says it in its rows, and the map's name ends with how many of yours are squires.
 - Naming is `WorldApi.nameSquire`; `useNaming` keeps what each call came to (busy, failed, done) until the next battle, and a refusal loads the world again.
   A shared world shows the other players' squires as they arrive with its `state`.
@@ -176,7 +176,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - Once a game is over `LocalPlay` shows no "Stop de aanval"; after a lost connection "Probeer opnieuw" is the only button.
 - What the world answered sets the result: won (the country, how many you have now, which you border now, easiest first), lost (the lives left; no country), a draw ("Nog een keer" asks for a new attack on the same country), or the end of the world.
 - A result is a polite status whose heading takes the focus; in play mode it takes the place of the buttons under the field.
-- After a won battle against a bot country the result asks once "Maak {land} je schildknaap?" (`SquireQuestion.tsx`), when `nameSquire` would allow it; "Nu niet" is remembered while the battle is on the screen, a failed call offers "Probeer opnieuw", and the focus goes to "Terug naar de kaart" when it is answered.
+- After a won battle, against a bot country or in a duel, the result asks once "Maak {land} je schildknaap?" (`SquireQuestion.tsx`), when `nameSquire` would allow it; "Nu niet" is remembered while the battle is on the screen, a failed call offers "Probeer opnieuw", and the focus goes to "Terug naar de kaart" when it is answered.
 - "Kijk terug" is the replay of `/bot`.
 - A battle with squires (#198) has up to four bots on two shapes: the defender (the bot country that holds the country), and a helper on each side that has one (`attack.helpers`, each a country with its level and character).
   The helper is a `BotPlayer` with `helper: true` on its side's shape, so a side has at most one bot of each kind (`botAt` of `computer.ts`).

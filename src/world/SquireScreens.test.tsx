@@ -408,6 +408,16 @@ describe('the question after a win', () => {
     expect(await screen.findByText('België is je schildknaap.')).toBeInTheDocument()
   })
 
+  it('takes a squire already, after a lost answer, as done', async () => {
+    const fake = going()
+    const { user } = await page(fake)
+    await winBelgium(user)
+    fake.failNext('nameSquire', 'already')
+    await user.click(await screen.findByRole('button', { name: 'Maak schildknaap' }))
+    expect(await screen.findByText('België is je schildknaap.')).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('can be done from the card later', async () => {
     const fake = going(['NLD', 'BEL'])
     const { user } = await page(fake)

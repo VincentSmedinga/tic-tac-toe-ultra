@@ -17,6 +17,7 @@ import { countryName } from './countryNames.ts'
 import { Hearts } from './Hearts.tsx'
 import { SquireQuestion } from './SquireQuestion.tsx'
 import { canName } from './squires.ts'
+import { useFocusWhenAnswered } from './useFocusWhenAnswered.ts'
 import { useNaming } from './useNaming.ts'
 import { lastBattle, livesOf, worldOf } from './model.ts'
 import { sortCountries, viewWorld } from './view.ts'
@@ -110,7 +111,8 @@ export function Battle({
     const answer = await api.nameSquire(view.id, token, country)
     if (answer.ok) onAnswer(answer.value)
     else if (answer.error !== 'network') unsure.current = true
-    return answer.ok
+    // `already`: an earlier try got through and only its answer was lost.
+    return answer.ok || answer.error === 'already'
   }, 0)
 
   // The country that was just won and can be named, as the world answered the battle.
@@ -384,12 +386,7 @@ function Won({
   question?: BattleEndProps['question']
 }) {
   const t = useText()
-  // The question's buttons go when it has been answered: the focus moves to one that stays.
-  const back = useRef<HTMLButtonElement>(null)
-  const [answered, setAnswered] = useState(false)
-  useEffect(() => {
-    if (answered) back.current?.focus({ preventScroll: true })
-  }, [answered])
+  const [back, onAnswered] = useFocusWhenAnswered()
   const format = useFormat()
   const map = WORLD_MAPS[view.map]
   const model = useMemo(() => viewWorld(worldOf(view), map, view.you ?? ''), [view, map])
@@ -408,9 +405,7 @@ function Won({
     <Result
       heading={t('world.result.won', { country: countryName(t, country) })}
       view={view}
-      below={question?.(() => {
-        setAnswered(true)
-      })}
+      below={question?.(onAnswered)}
       actions={
         <>
           <button type="button" ref={back} className="rematch" onClick={onBack}>

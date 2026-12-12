@@ -858,11 +858,8 @@ Issue #199: naming a squire and seeing who is whose. What it does is in [world.m
 - **With several lines from one leader only the longest has the pill "schildknaap"** (2026-12-12, #199).
   Why: the lines of neighbours end close together, so their pills would lie on each other.
   Alternative: a pill on every line.
-- **The question is asked after a battle against a bot country, not after a won duel** (2026-12-12, #199).
-  Why: a duel is a room's game with a screen of its own; the card of the country can name it at any time.
-  Alternative: asking there too.
-- **No line is drawn to a player whose first country is somebody else's by now** (2026-12-12, #199).
-  Why: the line goes from a squire to its leader's own country, and there is none then; the card and Lijst still say whose it is.
+- **No line is drawn to a leader whose own country somebody else holds by now** (2026-12-12, #199).
+  Why: the line goes from a squire to the country its leader began in or, for a bot, is named after, and that country shows somebody else then; the card of the squire and Lijst still say whose it is, and that country's card lists no squires for its old bot.
   Alternative: a line to another country of the leader, chosen by some rule nobody would know.
 
 ## The rules of a world

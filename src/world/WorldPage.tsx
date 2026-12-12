@@ -13,6 +13,7 @@ import { useShapeNames } from '../shapes/names.ts'
 import { countryName } from './countryNames.ts'
 import { Duel } from './Duel.tsx'
 import type { DuelInfo } from './Duel.tsx'
+import { wonSquire } from './squires.ts'
 import { useNaming } from './useNaming.ts'
 import { useWorldSocket } from './useWorldSocket.ts'
 import type { CreateWorldSocket } from './useWorldSocket.ts'
@@ -184,7 +185,8 @@ export function WorldPage({
     if (answer.ok) answered(answer.value)
     // A refusal means the world isn't what the map showed: it is loaded again.
     else if (answer.error !== 'network') reload()
-    return answer.ok
+    // `already`: an earlier try got through and only its answer was lost.
+    return answer.ok || answer.error === 'already'
   }, battles ?? 0)
 
   // What the world asks of you now: a battle against a bot (also one for a challenge that went
@@ -273,11 +275,20 @@ export function WorldPage({
   }
 
   if (stage.kind === 'duel') {
+    const { country, attacking } = stage.duel
+    // The world hears the result from the room itself: the question comes when it has said so.
+    const won = attacking && view ? wonSquire(worldOf(view), me ?? '', country) : null
+    const shape = view?.players.find((player) => player.id === me)?.shape
     return (
       <Duel
         key={stage.duel.room}
         duel={stage.duel}
         token={token}
+        squire={
+          won === null || shape === undefined
+            ? undefined
+            : { shape, naming: won === 'named' ? 'done' : naming.get(country), onName: name }
+        }
         onBack={() => {
           finish(stage.duel.room)
           markSeen()
