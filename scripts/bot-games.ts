@@ -3,7 +3,9 @@
  * scripts/bot-games.ts` prints, for each field, number of players and levels, the share of games
  * won and drawn, the average length and who won; `--games 20` plays fewer games a row, `--only
  * 15x15` only the rows whose name has that text in it. The results are in
- * docs/architecture/computer.md, "What it was measured against".
+ * docs/architecture/computer.md, "What it was measured against". `--teams` plays the battles of a
+ * world with squires instead (bot-teams.ts, "Teams" there), 200 games a row unless `--games` says
+ * otherwise.
  *
  * The games are the same every time: every game has its own seed, and the seats and characters move
  * round one place each game, so no seat or character is favoured. The time a move takes is measured
@@ -12,19 +14,8 @@
 import { cpus } from 'node:os'
 import { parseArgs } from 'node:util'
 import { applyMove, BOT_CHARACTERS, chooseMove, createGame, Solver } from '../shared/game/index.ts'
-import type { Bot, BotLevel, GameConfig, GameState, Random } from '../shared/game/index.ts'
-
-/** The same numbers for the same seed (mulberry32, as in `bot.test.ts`). */
-function seeded(seed: number): Random {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+import type { Bot, BotLevel, GameConfig, GameState } from '../shared/game/index.ts'
+import { playTeamGame, seeded, teamRows, timedMove } from './bot-teams.ts'
 
 const PLAYERS = ['cross', 'circle', 'square', 'diamond', 'star', 'plus', 'heart', 'moon']
 
@@ -157,16 +148,10 @@ function play(row: Row, game: number): Outcome {
   while (state.status.kind === 'playing') {
     const player = state.status.next
     const seat = at(config.players.indexOf(player))
-    const start = performance.now()
-    const cell = chooseMove(state, player, seat.bot, random, { solver })
-    let took = performance.now() - start
-    // A slow move is timed twice more, and the fastest counts: a pause of the garbage collector or
-    // of the computer is not the time the move takes.
-    for (let again = 0; again < 2 && took > 1; again++) {
-      const restart = performance.now()
-      chooseMove(state, player, seat.bot, () => 0.5, { solver })
-      took = Math.min(took, performance.now() - restart)
-    }
+    const { cell, took } = timedMove(
+      (chance) => chooseMove(state, player, seat.bot, chance, { solver }),
+      random,
+    )
     slowest = Math.max(slowest, took)
     if (cell === null) throw new Error('no move')
     const result = applyMove(state, { player, ...cell })
@@ -188,39 +173,75 @@ function percent(part: number, whole: number): string {
 }
 
 const { values } = parseArgs({
-  options: { games: { type: 'string', default: '100' }, only: { type: 'string', default: '' } },
+  options: {
+    games: { type: 'string' },
+    only: { type: 'string', default: '' },
+    teams: { type: 'boolean', default: false },
+  },
 })
-const games = Number(values.games)
-// A first game, so that the times are not those of code that is still being compiled.
-const [warmUp] = rows()
-if (warmUp !== undefined) play(warmUp, 0)
-
+const games = Number(values.games ?? (values.teams ? '200' : '100'))
 console.log(
   `Node ${process.version}, ${cpus()[0]?.model ?? 'unknown machine'}, ${games.toString()} games a row`,
 )
 console.log()
-console.log('| Field | Players | Won | Drawn | Moves | Wins | Slowest move |')
-console.log('| --- | --- | --- | --- | --- | --- | --- |')
-for (const row of rows()) {
-  if (!plain(`${row.field.name} ${row.name}`).includes(plain(values.only))) continue
-  const wins = new Map<string, number>()
-  let won = 0
-  let moves = 0
-  let slowest = 0
-  for (let game = 0; game < games; game++) {
-    const outcome = play(row, game)
-    moves += outcome.moves
-    slowest = Math.max(slowest, outcome.slowest)
-    if (outcome.winner === null) continue
-    won++
-    wins.set(outcome.winner, (wins.get(outcome.winner) ?? 0) + 1)
+if (values.teams) {
+  printTeams()
+} else {
+  printRows()
+}
+
+/** The battles with squires: the attacker's wins, losses and draws, row by row. */
+function printTeams(): void {
+  const [warmUp] = teamRows()
+  if (warmUp !== undefined) playTeamGame(warmUp, 0)
+  console.log('| Battle on 7 × 7, five | Attacker won – lost – drawn | Moves | Slowest move |')
+  console.log('| --- | --- | --- | --- |')
+  for (const row of teamRows()) {
+    if (!plain(row.name).includes(plain(values.only))) continue
+    let won = 0
+    let lost = 0
+    let moves = 0
+    let slowest = 0
+    for (let game = 0; game < games; game++) {
+      const outcome = playTeamGame(row, game)
+      moves += outcome.moves
+      slowest = Math.max(slowest, outcome.slowest)
+      if (outcome.winner === 'attacker') won++
+      if (outcome.winner === 'defender') lost++
+    }
+    console.log(
+      `| ${row.name} | ${won.toString()} – ${lost.toString()} – ${(games - won - lost).toString()} | ${Math.round(moves / games).toString()} | ${slowest.toFixed(1)} ms |`,
+    )
   }
-  const names = [...new Set(row.seats.map(({ name }) => name))]
-  const byName =
-    names.length > 1
-      ? names.map((name) => `${name} ${(wins.get(name) ?? 0).toString()}`).join(', ')
-      : ''
-  console.log(
-    `| ${row.field.name} | ${row.name} | ${percent(won, games)} | ${percent(games - won, games)} | ${Math.round(moves / games).toString()} | ${byName} | ${slowest.toFixed(1)} ms |`,
-  )
+}
+
+function printRows(): void {
+  // A first game, so that the times are not those of code that is still being compiled.
+  const [warmUp] = rows()
+  if (warmUp !== undefined) play(warmUp, 0)
+  console.log('| Field | Players | Won | Drawn | Moves | Wins | Slowest move |')
+  console.log('| --- | --- | --- | --- | --- | --- | --- |')
+  for (const row of rows()) {
+    if (!plain(`${row.field.name} ${row.name}`).includes(plain(values.only))) continue
+    const wins = new Map<string, number>()
+    let won = 0
+    let moves = 0
+    let slowest = 0
+    for (let game = 0; game < games; game++) {
+      const outcome = play(row, game)
+      moves += outcome.moves
+      slowest = Math.max(slowest, outcome.slowest)
+      if (outcome.winner === null) continue
+      won++
+      wins.set(outcome.winner, (wins.get(outcome.winner) ?? 0) + 1)
+    }
+    const names = [...new Set(row.seats.map(({ name }) => name))]
+    const byName =
+      names.length > 1
+        ? names.map((name) => `${name} ${(wins.get(name) ?? 0).toString()}`).join(', ')
+        : ''
+    console.log(
+      `| ${row.field.name} | ${row.name} | ${percent(won, games)} | ${percent(games - won, games)} | ${Math.round(moves / games).toString()} | ${byName} | ${slowest.toFixed(1)} ms |`,
+    )
+  }
 }
