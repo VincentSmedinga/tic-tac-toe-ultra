@@ -145,7 +145,7 @@ Computer against computer on 2026-11-28, each side starting half of the games; w
 ### Teams: battles with squires (#202)
 
 `node scripts/bot-games.ts --teams` on 2026-12-12 (Node 24.16, Apple M5), 200 games a row on 7 × 7 with five in a row, with the engine's helpers (`GameConfig.helpers`, `mover`) and the way a squire plays (`helperBot` of `shared/world/rules.ts`), so the numbers are those of the real rules; it takes several minutes (`--only "medium against easy"` plays some of the rows, `--games` another number of games).
-Every number is the attacker's: games won – lost – drawn, out of 200; the margin is about ±3 to ±4 points (95 %), so a difference of fewer than 5 points is nothing.
+Every number is the attacker's: games won – lost – drawn, out of 200; the margin (95 %) is about ±4 points for a share near 10 % and up to ±7 in the middle rows, so a difference of fewer than 5 points is nothing.
 Nobody moved a level, a threshold or a character here, and two runs of the command gave the same numbers in every row (the time of the slowest move depends on the computer).
 
 - The attacker always makes the first move, as in a world, and is a `medium balanced` bot at the level of the row, standing in for a person (a person has no character).
