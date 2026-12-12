@@ -25,6 +25,8 @@ const config: GameConfig = { width: 3, height: 3, winLength: 3, players: ['cross
 
 const at = (player: string, x: number, y: number): Move => ({ player, x, y })
 
+const squire = { level: 'medium', character: 'defender' } as const
+
 /** A game that ends in a win: the buttons, the slider, the arrow keys and the autoplay. */
 export const Won: Story = {
   name: 'Gewonnen spel',
@@ -141,5 +143,80 @@ export const Judging: Story = {
   args: {
     ...Ranked.args,
     analyse: () => new Promise(() => undefined),
+  },
+}
+
+/**
+ * A battle of a world with schildknapen (squires): Anna and Germany against France and Poland on
+ * 7 × 7, five in a row. A helper's marks are smaller and dotted, and every move says who made it;
+ * the fifth mark, along the top, is Anna's. Step through it to see all four.
+ */
+const teamMoves: Move[] = [0, 1, 2, 3, 4].flatMap((x): Move[] => {
+  const helper = x % 2 === 1 ? { helper: true as const } : {}
+  return [
+    { ...at('cross', x, 0), ...helper },
+    ...(x < 4 ? [{ ...at('circle', x + 1, 3 + (x % 2)), ...helper }] : []),
+  ]
+})
+
+export const WithSquires: Story = {
+  name: 'Met schildknapen',
+  args: {
+    config: {
+      width: 7,
+      height: 7,
+      winLength: 5,
+      players: ['cross', 'circle'],
+      helpers: ['cross', 'circle'],
+    },
+    analyse,
+    moves: teamMoves,
+    players: [
+      { id: 'cross', name: 'Anna', helper: { country: 'DEU', ai: squire } },
+      {
+        id: 'circle',
+        ai: { level: 'hard', character: 'wild' },
+        country: 'FRA',
+        helper: { country: 'POL', ai: squire },
+      },
+    ],
+  },
+}
+
+export const WithSquiresDark: Story = {
+  name: 'Met schildknapen, donker',
+  globals: { scheme: 'dark' },
+  args: { ...WithSquires.args },
+}
+
+export const WithSquiresPhone: Story = {
+  name: 'Met schildknapen, telefoon',
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  args: { ...WithSquires.args },
+}
+
+/** A helper played, so each side says that its moves are not in the numbers. */
+export const WithSquiresSummary: Story = {
+  name: 'Met schildknapen, samenvatting',
+  args: { ...WithSquires.args, startAtSummary: true },
+}
+
+/** Straight after your own battle the replay calls you "Jij". */
+export const WithSquiresAfterAttack: Story = {
+  name: 'Met schildknapen, na je aanval',
+  args: {
+    ...WithSquires.args,
+    players: [],
+    team: {
+      you: 'cross',
+      sides: [
+        { shape: 'cross', leader: { name: 'Jij' }, helper: { name: 'Duitsland' } },
+        { shape: 'circle', leader: { name: 'Frankrijk' }, helper: { name: 'Polen' } },
+      ],
+      leaderNames: new Map([
+        ['cross', 'Jij'],
+        ['circle', 'Frankrijk'],
+      ]),
+    },
   },
 }
