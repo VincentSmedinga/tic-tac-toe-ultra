@@ -50,6 +50,8 @@ interface WorldCardProps {
   waiting?: boolean
   /** Called with the button when a country is chosen by keyboard, which gets the focus. */
   actionRef?: React.RefObject<HTMLButtonElement | null>
+  /** What stands above the button of a country you can attack: who goes with you (`SquireRow`). */
+  row?: React.ReactNode
 }
 
 /**
@@ -68,6 +70,7 @@ export function WorldCard({
   owner,
   waiting = false,
   actionRef,
+  row,
 }: WorldCardProps) {
   const t = useText()
   const format = useFormat()
@@ -118,6 +121,7 @@ export function WorldCard({
               field: fieldLabel(t, field),
             })}
           </p>
+          {row}
           <button
             type="button"
             ref={buttonRef}
