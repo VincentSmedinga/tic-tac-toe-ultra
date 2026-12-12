@@ -46,6 +46,8 @@ interface WorldCardProps {
   onStart: (code: CountryCode) => void
   /** The player who holds it, in a world played together: "België, van Sanne". */
   owner?: string | undefined
+  /** What the card says about squires (`SquireCard`), under how the country plays. */
+  squire?: React.ReactNode
   /** Attacking has to wait (no connection, or an attack of yours waits for an answer). */
   waiting?: boolean
   /** Called with the button when a country is chosen by keyboard, which gets the focus. */
@@ -66,6 +68,7 @@ export function WorldCard({
   onAttack,
   onStart,
   owner,
+  squire,
   waiting = false,
   actionRef,
 }: WorldCardProps) {
@@ -110,6 +113,7 @@ export function WorldCard({
       {!play && info.kind !== 'own' && (
         <p className="world-card-level">{t('world.list.row', { level, character })}</p>
       )}
+      {squire}
       {info.kind === 'attack' && (
         <>
           <p>

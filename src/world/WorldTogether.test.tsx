@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServerMessage, StateMessage } from '../../shared/protocol.ts'
 import { roomConfig } from '../../shared/room.ts'
 import type { Attack, Challenge, WorldState, WorldView } from '../../shared/world-protocol.ts'
-import { setLanguage } from '../i18n/store.ts'
+import { setLanguage, textFor } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import type { RoomDeps } from '../online/useRoom.ts'
 import type { WorldApi } from './api.ts'
+import { countryName } from './countryNames.ts'
 import { SANNE, TIES, togetherView, WORLD_ID, YOU } from './testApi.ts'
 import { realGeometry } from './testMap.ts'
 import { WorldPage } from './WorldPage.tsx'
@@ -66,10 +67,14 @@ async function opened(
       value: { challenge: { ...CHALLENGE, attacker: YOU, defender: SANNE, country: 'FRA' } },
     }),
   )
+  const nameSquire = vi.fn<WorldApi['nameSquire']>(() =>
+    Promise.resolve({ ok: false, error: 'network' }),
+  )
   const api: WorldApi = {
     createWorld: () => Promise.resolve({ ok: false, error: 'network' }),
     getWorld: () => Promise.resolve({ ok: true, value: view }),
     attack,
+    nameSquire,
     handIn: () => Promise.resolve({ ok: false, error: 'network' }),
   }
   const roomDeps: RoomDeps = {
@@ -104,7 +109,7 @@ async function opened(
   await waitFor(() => {
     expect(document.querySelector('svg.world-map')).not.toBeNull()
   })
-  return { user, socket, sockets, rooms, attack, view }
+  return { user, socket, sockets, rooms, attack, nameSquire, view }
 }
 
 const land = (code: string) => {
@@ -469,6 +474,7 @@ describe('the end of a world together', () => {
       createWorld: () => Promise.resolve({ ok: false, error: 'network' }),
       getWorld: () => Promise.resolve({ ok: true, value: out }),
       attack: () => Promise.resolve({ ok: false, error: 'out' }),
+      nameSquire: () => Promise.resolve({ ok: false, error: 'network' }),
       handIn: () => Promise.resolve({ ok: false, error: 'network' }),
     }
     render(
@@ -495,6 +501,7 @@ describe('the end of a world together', () => {
       createWorld: () => Promise.resolve({ ok: false, error: 'network' }),
       getWorld: () => Promise.resolve({ ok: true, value: won }),
       attack: () => Promise.resolve({ ok: false, error: 'world-over' }),
+      nameSquire: () => Promise.resolve({ ok: false, error: 'network' }),
       handIn: () => Promise.resolve({ ok: false, error: 'network' }),
     }
     render(
@@ -506,5 +513,77 @@ describe('the end of a world together', () => {
       />,
     )
     expect(await screen.findByRole('heading', { name: 'Sanne wint de wereld!' })).toBeVisible()
+  })
+})
+
+describe.each(['nl', 'en', 'fy'] as const)('the question after a duel in %s', (language) => {
+  /** You attack Sanne's France in a duel and get five in a row. */
+  async function wonDuel() {
+    setLanguage(language)
+    const page = await opened()
+    const fight = {
+      country: 'FRA',
+      attacker: YOU,
+      defender: { kind: 'player', id: SANNE },
+      since: 1,
+    } as const
+    page.socket.receive(told({ ...page.view, fights: [fight] }, { room: 'BCDF' }))
+    const room = await vi.waitFor(() => {
+      const found = page.rooms[0]
+      if (!found) throw new Error('no room yet')
+      return found
+    })
+    room.open()
+    room.receive(duelRoom([]))
+    room.receive(duelRoom(YOU_WIN))
+    // What the world says once the room has told it how the battle ended.
+    const after: WorldView = {
+      ...page.view,
+      owners: { ...page.view.owners, FRA: { kind: 'player', id: YOU } },
+      battles: [
+        {
+          country: 'FRA',
+          attacker: YOU,
+          defender: { kind: 'player', id: SANNE },
+          result: 'attacker',
+          gameId: 'game000000000001',
+          at: 1,
+        },
+      ],
+    }
+    return { ...page, after }
+  }
+
+  const t = textFor(language)
+  const country = countryName(t, 'FRA')
+  const ask = () => screen.queryByRole('heading', { name: t('world.squire.ask', { country }) })
+
+  it('asks once the world has given you the country, and names it', async () => {
+    const { user, socket, nameSquire, after } = await wonDuel()
+    expect(ask()).toBeNull()
+    socket.receive(told(after))
+    expect(ask()).toBeInTheDocument()
+    expect(dutchLeaks(language)).toEqual([])
+    const named: WorldView = { ...after, squires: ['FRA'] }
+    nameSquire.mockResolvedValueOnce({ ok: true, value: named })
+    await user.click(screen.getByRole('button', { name: t('world.squire.make') }))
+    expect(nameSquire).toHaveBeenCalledWith(WORLD_ID, expect.any(String), 'FRA')
+    socket.receive(told(named))
+    expect(await screen.findByText(t('world.squire.yours', { country }))).toHaveAttribute(
+      'role',
+      'status',
+    )
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: t('world.result.toMap') })).toHaveFocus()
+    })
+  })
+
+  it('does nothing with Nu niet', async () => {
+    const { user, socket, nameSquire, after } = await wonDuel()
+    socket.receive(told(after))
+    await user.click(screen.getByRole('button', { name: t('world.squire.notNow') }))
+    expect(ask()).toBeNull()
+    expect(nameSquire).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: t('world.result.toMap') })).toHaveFocus()
   })
 })

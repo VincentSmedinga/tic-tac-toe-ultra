@@ -19,6 +19,9 @@ import { loadWorldMap } from './loadMap.ts'
 import { MAX_ZOOMS, ZOOM_STEP, fitBox, unionOf, wholeMap } from './mapView.ts'
 import type { Box, Size } from './mapView.ts'
 import { useGeometry } from './useGeometry.ts'
+import { SquireCard } from './SquireCard.tsx'
+import { botSquires, canName, mySquires, squiresIn } from './squires.ts'
+import type { Naming } from './useNaming.ts'
 import { useMapView } from './useMapView.ts'
 import { WorldCard } from './WorldCard.tsx'
 import type { CardInfo } from './WorldCard.tsx'
@@ -70,6 +73,10 @@ interface Playing extends Common {
   news?: readonly string[]
   /** The player attacks a country. */
   onAttack: (code: CountryCode) => void
+  /** The player names one of their countries a squire; without it there is no button for it. */
+  onName?: (code: CountryCode) => void
+  /** How the namings asked for go, by country. */
+  naming?: ReadonlyMap<CountryCode, Naming>
 }
 
 interface Choosing extends Common {
@@ -148,6 +155,13 @@ export function WorldScreen(props: WorldScreenProps) {
     if (!world) return null
     return viewWorld(world, map, me, present)
   }, [mode, map, taken, world, me, present])
+
+  // Who is whose squire, and yours among them.
+  const squires = useMemo(() => (world ? squiresIn(world) : undefined), [world])
+  const own = useMemo(
+    () => (squires ? mySquires(squires, me) : new Set<CountryCode>()),
+    [squires, me],
+  )
 
   // Where the screen opens: on your countries and what you can attack; the whole map when there is none.
   const home = useMemo(() => {
@@ -347,6 +361,43 @@ export function WorldScreen(props: WorldScreenProps) {
     [model, levelOf, nameOf, format.locale],
   )
 
+  /** A leader as a sentence names it: a country, or a player. */
+  const leaderName = useCallback(
+    (code: CountryCode) => {
+      const squire = squires?.get(code)
+      if (!squire) return ''
+      return squire.leader.kind === 'bot'
+        ? nameOf(squire.leader.country)
+        : playerName(squire.leader.id)
+    },
+    [squires, nameOf, playerName],
+  )
+
+  /** What a row of Lijst says about squires. */
+  const squireNote = useCallback(
+    (code: CountryCode) => {
+      if (!world || !squires) return null
+      if (own.has(code)) return t('world.squire.rowYours')
+      const has = botSquires(world, squires, code)
+      const notes = [
+        ...(squires.has(code) ? [t('world.squire.rowOf', { leader: leaderName(code) })] : []),
+        ...(has.length > 0
+          ? [t('world.squire.rowHas', { names: format.list(has.map(nameOf)), count: has.length })]
+          : []),
+      ]
+      return notes.length > 0 ? notes.join(' · ') : null
+    },
+    [world, squires, own, leaderName, nameOf, format, t],
+  )
+
+  // Lijst's own section for the squires of others that it has no row for.
+  const otherSquires = useMemo(() => {
+    if (mode !== 'play' || !squires) return []
+    const listed = new Set(rows.map(({ code }) => code))
+    const codes = [...squires.keys()].filter((code) => !own.has(code) && !listed.has(code))
+    return sortCountries(codes, levelOf, nameOf, format.locale, false)
+  }, [mode, squires, rows, own, levelOf, nameOf, format.locale])
+
   // The map's name ("Azië") in the bar, and which map it is ("De kaart van Azië.") in its label.
   const mapTitle = known ? t(`world.map.name.${mapId}`) : t('world.title')
   const mapName = useMemo(() => {
@@ -354,10 +405,12 @@ export function WorldScreen(props: WorldScreenProps) {
     if (mode === 'choose') return t('world.map.labelChoose', { map: which })
     if (!model) return ''
     const names = (codes: readonly CountryCode[]) => format.list(codes.map(nameOf))
-    return open.length > 0
-      ? t('world.map.label', { map: which, have: names(mineByName), attack: names(open) })
-      : t('world.map.labelNone', { map: which, have: names(mineByName) })
-  }, [mapId, mode, model, open, mineByName, nameOf, format, t])
+    const label =
+      open.length > 0
+        ? t('world.map.label', { map: which, have: names(mineByName), attack: names(open) })
+        : t('world.map.labelNone', { map: which, have: names(mineByName) })
+    return own.size > 0 ? `${label} ${t('world.squire.mapLabel', { count: own.size })}` : label
+  }, [mapId, mode, model, open, mineByName, own, nameOf, format, t])
 
   const attack = (code: CountryCode) => {
     // Attacking waits while there is no connection or an attack of yours waits for an answer.
@@ -400,6 +453,7 @@ export function WorldScreen(props: WorldScreenProps) {
               states={model.states}
               homes={homes}
               chosen={chosen}
+              squires={squires}
               targets={open}
               name={mapName}
               onSelect={select}
@@ -599,6 +653,26 @@ export function WorldScreen(props: WorldScreenProps) {
                   : undefined
               }
               waiting={lost || waitingFor !== null}
+              squire={
+                mode === 'play' &&
+                world &&
+                squires && (
+                  <SquireCard
+                    code={chosen}
+                    of={
+                      own.has(chosen)
+                        ? { kind: 'mine' }
+                        : squires.has(chosen)
+                          ? { kind: 'theirs', leader: leaderName(chosen) }
+                          : undefined
+                    }
+                    has={botSquires(world, squires, chosen)}
+                    canName={canName(world, me, chosen)}
+                    naming={props.naming?.get(chosen)}
+                    onName={props.onName}
+                  />
+                )
+              }
               onClose={() => {
                 setChosen(null)
               }}
@@ -633,6 +707,17 @@ export function WorldScreen(props: WorldScreenProps) {
           mode={mode}
           rows={rows}
           mine={mineByName}
+          squireNote={squires && squires.size > 0 ? squireNote : undefined}
+          others={otherSquires}
+          squires={
+            mode === 'play' && world && props.onName
+              ? {
+                  canName: (code) => canName(world, me, code),
+                  naming: props.naming,
+                  onName: props.onName,
+                }
+              : undefined
+          }
           onClose={() => {
             setListOpen(false)
           }}

@@ -54,15 +54,17 @@ export function WorldEnd({ view, onLook, onReplay, load }: WorldEndProps) {
       (attacker === view.you && result === 'defender') ||
       (defender.kind === 'player' && defender.id === view.you && result === 'attacker'),
   )
-  const taker = nameOf(
-    lost?.attacker === view.you ? lost?.defender : { kind: 'player', id: lost?.attacker ?? '' },
-  )
+  const takenBy: Owner | undefined =
+    lost?.attacker === view.you ? lost?.defender : { kind: 'player', id: lost?.attacker ?? '' }
+  const taker = nameOf(takenBy)
   const me = view.players.find(({ id }) => id === view.you)
   const days = worldDays(worldOf(view), view.endedAt ?? 0)
   const map = WORLD_MAPS[view.map]
   const all = map.length
   const name = t(`world.map.name.${view.map}`)
   let text: string
+  // A bot country that took your last life has all your countries as its squires.
+  let squires: string | null = null
   if (view.you === undefined) {
     // Somebody who looks at a world that isn't theirs: nothing of it is theirs to say.
     text = t('world.error.over')
@@ -78,6 +80,7 @@ export function WorldEnd({ view, onLook, onReplay, load }: WorldEndProps) {
     text = t('world.end.noCountries')
   } else {
     text = t('world.end.over', { country: taker })
+    if (takenBy?.kind === 'bot') squires = t('world.squire.end', { country: taker })
   }
 
   const actions: ReactNode = (
@@ -113,6 +116,7 @@ export function WorldEnd({ view, onLook, onReplay, load }: WorldEndProps) {
         <h2 ref={heading} tabIndex={-1}>
           {text}
         </h2>
+        {squires !== null && <p>{squires}</p>}
       </div>
       {won && load && me && <WonMap view={view} load={load} shape={me.shape} />}
       <div className="game-actions">{actions}</div>
