@@ -195,7 +195,7 @@ export function Replay({
       <p className={team ? 'game-status replay-team-status' : 'game-status'} role="status">
         {icon !== null && <ShapeIcon shape={shapeOf(icon)} size={32} decorative helper={dotted} />}
         <span>
-          {made !== null && <span className="replay-move">{made}. </span>}
+          {made !== null && <span className="replay-move">{made} </span>}
           {text}
         </span>
       </p>
