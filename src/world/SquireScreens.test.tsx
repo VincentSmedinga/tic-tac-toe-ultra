@@ -1,7 +1,9 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import type { MapId } from '../../shared/world/maps.ts'
+import { finishBattle, startBattle } from '../../shared/world/rules.ts'
 import type { Owner, World } from '../../shared/world/rules.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
@@ -33,6 +35,21 @@ function withOwners(
 const named = () => withOwners(sampleWorld(['BEL', 'DEU']), {}, ['BEL'])
 /** France has taken Poland and Czechia. */
 const taken = () => withOwners(sampleWorld(['BEL', 'DEU']), { POL: bot('FRA'), CZE: bot('FRA') })
+/** France has won the world: it defended your last life, and your countries are its squires. */
+function botWon(): World {
+  const map = WORLD_MAPS.europe
+  const begun = startBattle(sampleWorld(['BEL', 'DEU'], 2), map, ME, 'FRA', new Set([ME]), 1)
+  if (!begun.ok) throw new Error(begun.error)
+  const ended = finishBattle(begun.world, {
+    country: 'FRA',
+    attacker: ME,
+    result: 'defender',
+    gameId: 'game-lost',
+    now: 2,
+  })
+  if (!ended.ok) throw new Error('the battle was not finished')
+  return ended.world
+}
 /** China has taken Mongolia, in Asia, where you begin in Japan. */
 const inAsia = () =>
   withOwners(sampleWorld([], 0, 'JPN', 'asia'), { KOR: mine, MNG: bot('CHN') }, ['KOR'])
@@ -209,6 +226,36 @@ describe('squires in Lijst', () => {
     expect(screen.getByText('België', { selector: 'li' })).toHaveTextContent(
       'België · Je schildknaap',
     )
+  })
+
+  it('lists the squires of a bot that has won the world, though none can be attacked', async () => {
+    const { user } = await shown(botWon())
+    await user.click(screen.getByRole('button', { name: 'Lijst' }))
+    expect(screen.getByRole('heading', { name: 'Schildknapen' })).toBeInTheDocument()
+    for (const name of ['Nederland', 'België', 'Duitsland']) {
+      expect(rowText(name)).toContain('schildknaap van Frankrijk')
+    }
+  })
+
+  it('names one of yours with the keyboard, and keeps the focus on the country', async () => {
+    const fake = going(['NLD', 'BEL'])
+    const { user } = await page(fake)
+    screen.getByRole('button', { name: 'Lijst' }).focus()
+    await user.keyboard('{Enter}')
+    const make = screen.getByRole('button', { name: 'Maak schildknaap', description: 'België' })
+    make.focus()
+    fake.failNext('nameSquire', 'network')
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dat lukte niet.')
+    await user.click(screen.getByRole('button', { name: 'Probeer opnieuw' }))
+    await waitFor(() => {
+      expect(rowText('België')).toContain('Je schildknaap')
+    })
+    expect(fake.world().squires).toEqual(['BEL'])
+    expect(screen.queryByRole('button', { name: 'Maak schildknaap' })).toBeNull()
+    expect(screen.getByText('België', { selector: '.world-row-name' }).closest('li')).toHaveFocus()
+    // The country you began in can't be named.
+    expect(rowText('Nederland')).toBe('Nederland')
   })
 
   it('says it in the rows of the countries to attack', async () => {

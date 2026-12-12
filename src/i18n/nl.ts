@@ -697,6 +697,7 @@ export const nl = {
     other: '{country} heeft {count} schildknapen.',
   },
   'world.squire.key': 'Schildknaap',
+  'world.squire.listTitle': 'Schildknapen',
   'world.squire.rowOf': 'schildknaap van {leader}',
   'world.squire.rowHas': {
     one: 'heeft schildknaap {names}',

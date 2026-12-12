@@ -686,6 +686,7 @@ export const en: Dictionary = {
     other: '{country} has {count} squires.',
   },
   'world.squire.key': 'Squire',
+  'world.squire.listTitle': 'Squires',
   'world.squire.rowOf': 'squire of {leader}',
   'world.squire.rowHas': {
     one: 'has squire {names}',

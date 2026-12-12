@@ -692,6 +692,7 @@ export const fy: Dictionary = {
     other: '{country} hat {count} skyldknapen.',
   },
   'world.squire.key': 'Skyldknaap',
+  'world.squire.listTitle': 'Skyldknapen',
   'world.squire.rowOf': 'skyldknaap fan {leader}',
   'world.squire.rowHas': {
     one: 'hat skyldknaap {names}',

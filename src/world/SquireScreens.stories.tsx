@@ -160,6 +160,17 @@ export const List: Story = {
   render: () => <Kaart world={europe()} choose={['.world-list-button']} />,
 }
 
+export const ListOfOthers: Story = {
+  name: 'Lijst: schildknapen die je niet kunt aanvallen',
+  globals: phone,
+  render: () => (
+    <Kaart
+      world={withOwners(sampleWorld([]), { PRT: bot('ESP'), ITA: bot('ESP') })}
+      choose={['.world-list-button']}
+    />
+  ),
+}
+
 export const LongNames: Story = {
   name: 'Lange namen, telefoon',
   globals: phone,

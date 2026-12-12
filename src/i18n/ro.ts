@@ -721,6 +721,7 @@ export const ro: Dictionary = {
     other: '{country} are {count} de scutieri.',
   },
   'world.squire.key': 'Scutier',
+  'world.squire.listTitle': 'Scutieri',
   'world.squire.rowOf': 'scutierul lui {leader}',
   'world.squire.rowHas': {
     one: 'are scutierul {names}',

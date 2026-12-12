@@ -3,6 +3,8 @@ import { useText } from '../i18n/store.ts'
 import { CHARACTER_NAMES, LEVEL_NAMES } from '../play/computer.ts'
 import type { CountryCode } from '../../shared/world/rules.ts'
 import { countryName } from './countryNames.ts'
+import { MineCountry } from './MineCountry.tsx'
+import type { Naming } from './useNaming.ts'
 import type { CountryState } from './view.ts'
 
 export interface ListRow {
@@ -23,6 +25,16 @@ interface WorldListProps {
    * one of yours "Je schildknaap". Not given in a world without any, so that the key has no entry.
    */
   squireNote?: ((code: CountryCode) => string | null) | undefined
+  /** Other leaders' squires that have no row of their own, by name. */
+  others?: readonly CountryCode[] | undefined
+  /** Naming your countries squires from here; not given where nothing can be named. */
+  squires?:
+    | {
+        readonly canName: (code: CountryCode) => boolean
+        readonly naming: ReadonlyMap<CountryCode, Naming> | undefined
+        readonly onName: (code: CountryCode) => void
+      }
+    | undefined
   onClose: () => void
   onAttack: (code: CountryCode) => void
   onChoose: (code: CountryCode) => void
@@ -63,6 +75,8 @@ export function WorldList({
   rows,
   mine,
   squireNote,
+  others = [],
+  squires,
   onClose,
   onAttack,
   onChoose,
@@ -75,6 +89,11 @@ export function WorldList({
   }, [])
 
   const choosing = mode === 'choose'
+  // With a squire to name, or one just named, your countries are rows with a button; else columns.
+  const naming =
+    squires && mine.some((code) => squires.canName(code) || squires.naming?.has(code) === true)
+      ? squires
+      : undefined
   return (
     <div
       className="world-sheet"
@@ -175,16 +194,41 @@ export function WorldList({
       {!choosing && mine.length > 0 && (
         <>
           <h3 className="world-sheet-sub">{t('world.list.mine')}</h3>
-          <ul className="world-mine">
+          <ul className={naming ? 'world-rows' : 'world-mine'}>
             {mine.map((code) => {
               const note = squireNote?.(code)
-              return (
+              return naming ? (
+                <MineCountry
+                  key={code}
+                  code={code}
+                  note={note}
+                  canName={naming.canName(code)}
+                  naming={naming.naming?.get(code)}
+                  onName={naming.onName}
+                />
+              ) : (
                 <li key={code}>
                   {countryName(t, code)}
                   {note && <span className="world-row-level"> · {note}</span>}
                 </li>
               )
             })}
+          </ul>
+        </>
+      )}
+
+      {others.length > 0 && (
+        <>
+          <h3 className="world-sheet-sub">{t('world.squire.listTitle')}</h3>
+          <ul className="world-rows">
+            {others.map((code) => (
+              <li key={code} className="world-row">
+                <span className="world-row-text">
+                  <span className="world-row-name">{countryName(t, code)}</span>
+                  <span className="world-row-level">{squireNote?.(code)}</span>
+                </span>
+              </li>
+            ))}
           </ul>
         </>
       )}

@@ -390,6 +390,14 @@ export function WorldScreen(props: WorldScreenProps) {
     [world, squires, own, leaderName, nameOf, format, t],
   )
 
+  // Lijst's own section for the squires of others that it has no row for.
+  const otherSquires = useMemo(() => {
+    if (mode !== 'play' || !squires) return []
+    const listed = new Set(rows.map(({ code }) => code))
+    const codes = [...squires.keys()].filter((code) => !own.has(code) && !listed.has(code))
+    return sortCountries(codes, levelOf, nameOf, format.locale, false)
+  }, [mode, squires, rows, own, levelOf, nameOf, format.locale])
+
   // The map's name ("Azië") in the bar, and which map it is ("De kaart van Azië.") in its label.
   const mapTitle = known ? t(`world.map.name.${mapId}`) : t('world.title')
   const mapName = useMemo(() => {
@@ -700,6 +708,16 @@ export function WorldScreen(props: WorldScreenProps) {
           rows={rows}
           mine={mineByName}
           squireNote={squires && squires.size > 0 ? squireNote : undefined}
+          others={otherSquires}
+          squires={
+            mode === 'play' && world && props.onName
+              ? {
+                  canName: (code) => canName(world, me, code),
+                  naming: props.naming,
+                  onName: props.onName,
+                }
+              : undefined
+          }
           onClose={() => {
             setListOpen(false)
           }}
