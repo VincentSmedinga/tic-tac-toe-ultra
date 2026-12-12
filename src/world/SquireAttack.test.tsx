@@ -38,6 +38,11 @@ function asia(squires: readonly string[] = ['KOR']): World {
   }
 }
 
+/** The same world with one country more that the bot of `leader` holds, so its squire too. */
+function held(world: World, country: string, leader: string): World {
+  return { ...world, owners: { ...world.owners, [country]: { kind: 'bot', country: leader } } }
+}
+
 function playing(extra: Partial<Extract<WorldScreenProps, { mode: 'play' }>> = {}) {
   return {
     mode: 'play',
@@ -46,7 +51,7 @@ function playing(extra: Partial<Extract<WorldScreenProps, { mode: 'play' }>> = {
     load: () => load(extra.mapId ?? 'europe'),
     onClose: vi.fn(),
     onAttack: vi.fn(),
-    onName: vi.fn(() => Promise.resolve(true)),
+    onName: vi.fn(),
     ...extra,
   } satisfies WorldScreenProps
 }
@@ -84,9 +89,22 @@ describe('who goes with you, on the card', () => {
     await user.click(land('FRA'))
     expect(card().getByText('Jij valt aan met je schildknaap')).toBeVisible()
     expect(card().getByText('Duitsland · Moeilijk')).toBeVisible()
-    expect(card().getByText('Luxemburg helpt Frankrijk.')).toBeVisible()
     await user.click(card().getByRole('button', { name: 'Val Frankrijk aan' }))
     expect(props.onAttack).toHaveBeenCalledExactlyOnceWith('FRA', 'DEU')
+  })
+
+  it('names the only squire of a bot country once', async () => {
+    const { user } = await shown(playing())
+    await user.click(land('FRA'))
+    expect(card().getByText('Frankrijk heeft een schildknaap: Luxemburg.')).toBeVisible()
+    expect(card().queryByText('Luxemburg helpt Frankrijk.')).toBeNull()
+  })
+
+  it('says which of the squires of a bot country helps it', async () => {
+    const { user } = await shown(playing({ world: held(europe(), 'CHE', 'FRA') }))
+    await user.click(land('FRA'))
+    // Both are easy: the lower code goes.
+    expect(card().getByText('Zwitserland helpt Frankrijk.')).toBeVisible()
   })
 
   it('says who helps when you attack the squire itself', async () => {
@@ -213,16 +231,19 @@ describe('the sheet of "Wissel"', () => {
     expect(card().getByText('Oostenrijk · Gemiddeld')).toBeVisible()
   })
 
-  it('says when naming failed, and tries again', async () => {
-    const onName = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
-    const { user } = await opened(playing({ onName }))
-    await user.click(sheet().getByRole('button', { name: 'Maak schildknaap van Oostenrijk' }))
-    expect(await sheet().findByRole('alert')).toHaveTextContent('Dat is niet gelukt.')
+  it('says when naming failed, and asks again', async () => {
+    const { user, props, rerender } = await opened()
+    const naming = (state: 'busy' | 'failed') => new Map([['AUT', state]])
+    rerender(<WorldScreen {...props} naming={naming('failed')} />)
+    expect(sheet().getByRole('alert')).toHaveTextContent('Dat lukte niet.')
     await user.click(sheet().getByRole('button', { name: 'Probeer opnieuw' }))
-    expect(onName).toHaveBeenCalledTimes(2)
-    await waitFor(() => {
-      expect(sheet().queryByRole('alert')).toBeNull()
-    })
+    expect(props.onName).toHaveBeenCalledExactlyOnceWith('AUT')
+    // While the world answers, a second tap asks for nothing.
+    rerender(<WorldScreen {...props} naming={naming('busy')} />)
+    const button = sheet().getByRole('button', { name: 'Maak schildknaap van Oostenrijk' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    await user.click(button)
+    expect(props.onName).toHaveBeenCalledOnce()
   })
 })
 
@@ -243,7 +264,7 @@ describe.each([
     retry: 'Try again',
     maps: {
       europe: { attack: 'Germany · Hard', help: 'Luxembourg helps France.' },
-      asia: { attack: 'South Korea · Medium', help: 'Taiwan helps China.' },
+      asia: { attack: 'South Korea · Medium', help: 'Bhutan helps China.' },
     },
   },
   {
@@ -258,11 +279,11 @@ describe.each([
     nobody: /^Nimmen/,
     others: 'Dyn oare lannen',
     make: /^Meitsje skyldknaap fan /,
-    failed: 'Dat is net slagge.',
+    failed: 'Dat slagge net.',
     retry: 'Besykje it opnij',
     maps: {
       europe: { attack: 'Dútslân · Dreech', help: 'Luxemburch helpt Frankryk.' },
-      asia: { attack: 'Súd-Korea · Gemiddeld', help: 'Taiwan helpt Sina.' },
+      asia: { attack: 'Súd-Korea · Gemiddeld', help: 'Bûtan helpt Sina.' },
     },
   },
 ])('the squires in $language', (texts) => {
@@ -276,24 +297,28 @@ describe.each([
   describe.each([
     {
       mapId: 'europe' as const,
-      squired: europe(),
+      squired: held(europe(), 'MDA', 'FRA'),
       bare: europe([]),
       // The bot country attacked, and a neighbour a second player has.
       target: 'FRA',
       players: 'DNK',
+      // A country of yours that can still be named.
+      other: 'AUT',
     },
     {
       mapId: 'asia' as const,
-      squired: asia(),
+      squired: held(asia(), 'BTN', 'CHN'),
       bare: asia([]),
       target: 'CHN',
       players: 'TWN',
+      other: 'PHL',
     },
-  ])('on the map of $mapId', ({ mapId, squired, bare, target, players }) => {
+  ])('on the map of $mapId', ({ mapId, squired, bare, target, players, other }) => {
     const on = (extra: Parameters<typeof playing>[0]) => playing({ mapId, ...extra })
 
     it('are on the card and in the sheet, also when naming fails', async () => {
-      const { user } = await shown(on({ world: squired, onName: () => Promise.resolve(false) }))
+      const props = on({ world: squired })
+      const { user, rerender } = await shown(props)
       await user.click(land(target))
       expect(card().getByText(texts.with)).toBeVisible()
       expect(card().getByText(texts.maps[mapId].attack)).toBeVisible()
@@ -301,8 +326,9 @@ describe.each([
       await user.click(card().getByRole('button', { name: texts.change }))
       expect(screen.getByRole('dialog', { name: texts.title })).toBeVisible()
       expect(sheet().getByRole('heading', { name: texts.others })).toBeVisible()
-      await user.click(sheet().getByRole('button', { name: texts.make }))
-      expect(await sheet().findByRole('alert')).toHaveTextContent(texts.failed)
+      expect(sheet().getByRole('button', { name: texts.make })).toBeVisible()
+      rerender(<WorldScreen {...props} naming={new Map([[other, 'failed']])} />)
+      expect(sheet().getByRole('alert')).toHaveTextContent(texts.failed)
       expect(sheet().getByRole('button', { name: texts.retry })).toBeVisible()
       expect(dutchLeaks(texts.language)).toEqual([])
       await user.click(sheet().getByRole('radio', { name: texts.nobody }))
@@ -406,6 +432,20 @@ describe('the attack the page asks for', () => {
       expect(sheet().getByRole('radio', { name: /^Duitsland/ })).toHaveFocus()
     })
     expect(fake.world().squires).toEqual(['BEL', 'DEU'])
+  })
+
+  it('says when the world cannot be reached to name a country, and asks again', async () => {
+    const fake = going(europe(['BEL']))
+    const user = await page(fake)
+    fake.failNext('nameSquire', 'network')
+    await user.click(land('FRA'))
+    await user.click(card().getByRole('button', { name: 'Wissel' }))
+    await user.click(sheet().getByRole('button', { name: 'Maak schildknaap van Duitsland' }))
+    expect(await sheet().findByRole('alert')).toHaveTextContent('Dat lukte niet.')
+    await user.click(sheet().getByRole('button', { name: 'Probeer opnieuw' }))
+    await waitFor(() => {
+      expect(sheet().getByRole('radio', { name: /^Duitsland/ })).toHaveFocus()
+    })
   })
 
   it('says a refused squire on the card and loads the choice again', async () => {

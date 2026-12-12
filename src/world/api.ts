@@ -39,7 +39,10 @@ export interface WorldApi {
     country: string,
     helper: string | null,
   ) => Promise<WorldResult<AttackAnswer>>
-  /** Names a country of yours a squire of your own country; the world answers as it is now. */
+  /**
+   * Names one of the player's countries a squire of their own country; the world answers as it is
+   * now. There is no way back.
+   */
   nameSquire: (id: string, token: string, country: string) => Promise<WorldResult<WorldView>>
   /** Hands in the moves of an attack's battle; the world answers as it is now. */
   handIn: (

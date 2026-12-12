@@ -863,8 +863,24 @@ Issue #200: choosing your squire on the card of a country. What it does is in [w
 - **A refused squire is said on the card, over the map as the world is now** (2026-12-12, #200).
   Why: the card is where the choice is made again; the other refusals keep their page of their own.
   Alternative: the page "Dit mocht niet" of the other refusals.
-- **The card of a bot country says who helps it in this attack, "Polen helpt Frankrijk."** (2026-12-12, #200).
+- **The card of a bot country says who helps it in this attack, "Polen helpt Frankrijk.", unless it names that helper already** (2026-12-12, #200).
   Why: with several squires, or when you attack a squire itself, the player could not tell from the list of squires who plays.
+  A bot country with one squire says "Frankrijk heeft een schildknaap: Polen." on its card (#199), so the sentence is left out there.
+  Alternative: always the sentence, which says the same thing twice.
+
+Issue #199: naming a squire and seeing who is whose. What it does is in [world.md](architecture/world.md), The world screen.
+
+- **A squire is shown by its leader's colour with dots and a dashed line to its leader, and in words everywhere** (2026-12-11, #199).
+  Why: the map must tell squires apart without colour, and a screen reader needs the relation.
+  Alternative: a small badge on every squire.
+- **You are asked once after a win, and the card can do it later** (2026-12-11, #199).
+  Alternative: every conquered country becomes a squire by itself.
+- **With several lines from one leader only the longest has the pill "schildknaap"** (2026-12-12, #199).
+  Why: the lines of neighbours end close together, so their pills would lie on each other.
+  Alternative: a pill on every line.
+- **No line is drawn to a leader whose own country somebody else holds by now** (2026-12-12, #199).
+  Why: the line goes from a squire to the country its leader began in or, for a bot, is named after, and that country shows somebody else then; the card of the squire and Lijst still say whose it is, and that country's card lists no squires for its old bot.
+  Alternative: a line to another country of the leader, chosen by some rule nobody would know.
 
 ## The rules of a world
 

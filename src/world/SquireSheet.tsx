@@ -4,7 +4,8 @@ import type { BotLevel } from '../../shared/game/index.ts'
 import { useText } from '../i18n/store.ts'
 import { LEVEL_NAMES } from '../play/computer.ts'
 import { countryName } from './countryNames.ts'
-import './Squire.css'
+import type { Naming } from './useNaming.ts'
+import './SquireChoice.css'
 
 interface SquireSheetProps {
   /** The country you are about to attack. */
@@ -18,8 +19,10 @@ interface SquireSheetProps {
   levelOf: (code: CountryCode) => BotLevel
   onChoose: (helper: CountryCode | null) => void
   onClose: () => void
-  /** Names a country a squire; false when the world didn't, or couldn't be reached. */
-  onName?: ((code: CountryCode) => Promise<boolean>) | undefined
+  /** Names a country a squire; without it the sheet offers none. */
+  onName?: ((code: CountryCode) => void) | undefined
+  /** How the namings asked for go, by country. */
+  naming?: ReadonlyMap<CountryCode, Naming> | undefined
 }
 
 /** How the arrow keys move through the radio group. */
@@ -44,13 +47,13 @@ export function SquireSheet({
   onChoose,
   onClose,
   onName,
+  naming,
 }: SquireSheetProps) {
   const t = useText()
   const options: readonly (CountryCode | null)[] = [...squires, null]
   // What is checked: it follows the focus, and is the choice only once it is pressed.
   const [picked, setPicked] = useState(current)
   const checked = options.includes(picked) ? picked : (options[0] ?? null)
-  const [naming, setNaming] = useState<{ code: CountryCode; failed: boolean } | null>(null)
   const radios = useRef(new Map<CountryCode | null, HTMLButtonElement>())
   // The country just named, which takes the focus once it is in the group.
   const named = useRef<CountryCode | null>(null)
@@ -67,18 +70,6 @@ export function SquireSheet({
     event.preventDefault()
     const next = options[(from + step + options.length) % options.length] ?? null
     radios.current.get(next)?.focus()
-  }
-
-  const name = async (code: CountryCode) => {
-    if (!onName || (naming && !naming.failed)) return
-    setNaming({ code, failed: false })
-    named.current = code
-    if (await onName(code)) {
-      setNaming(null)
-    } else {
-      named.current = null
-      setNaming({ code, failed: true })
-    }
   }
 
   return (
@@ -146,7 +137,10 @@ export function SquireSheet({
           <h3 className="world-sheet-sub">{t('world.squire.others')}</h3>
           <ul className="world-rows">
             {others.map((code) => {
-              const failed = naming?.code === code && naming.failed
+              const state = naming?.get(code)
+              const failed = state === 'failed'
+              // Named, and the world may not have said so yet.
+              const waiting = state === 'busy' || state === 'done'
               return (
                 <li key={code} className="world-row">
                   <span className="world-row-text">
@@ -166,8 +160,12 @@ export function SquireSheet({
                         ? undefined
                         : t('world.squire.makeNamed', { country: countryName(t, code) })
                     }
-                    aria-disabled={(naming !== null && !naming.failed) || undefined}
-                    onClick={() => void name(code)}
+                    aria-disabled={waiting || undefined}
+                    onClick={() => {
+                      if (waiting) return
+                      named.current = code
+                      onName(code)
+                    }}
                   >
                     {t(failed ? 'world.retry' : 'world.squire.make')}
                   </button>

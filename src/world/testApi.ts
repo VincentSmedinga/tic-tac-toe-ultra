@@ -16,7 +16,7 @@ const hashOf = (token: string) => `hash-of-${token}`
 
 export interface FakeWorld {
   readonly api: WorldApi
-  /** What was asked, in order: `attack:BEL`, `handIn`, … */
+  /** What was asked, in order: `attack:BEL`, `handIn`, `name:BEL`, … */
   readonly calls: string[]
   /** Makes the next call of this kind fail with this answer. */
   failNext: (
@@ -128,7 +128,7 @@ export function fakeWorld({
       return 'challenge' in begun.answer ? refused('busy') : given(begun.answer)
     },
     async nameSquire(id, who, country) {
-      calls.push(`nameSquire:${country}`)
+      calls.push(`name:${country}`)
       const error = failed('nameSquire')
       if (error) return refused(error)
       if (id !== WORLD_ID) return refused('no-world')

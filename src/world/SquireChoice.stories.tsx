@@ -67,7 +67,7 @@ const playing = (world: World) =>
     world,
     me: '1',
     onAttack: () => undefined,
-    onName: () => Promise.resolve(true),
+    onName: () => undefined,
   }) as const
 
 /** No squire of yours: how to get one, and the attack goes alone. */
@@ -76,7 +76,7 @@ export const NoSquire: Story = {
   decorators: pressing(target('FRA')),
 }
 
-/** One squire: it goes with you, and France is helped by Luxembourg. */
+/** One squire: it goes with you. France has one too, which its own line on the card names. */
 export const OneSquire: Story = {
   args: playing(europe(['BEL'])),
   decorators: pressing(target('FRA')),
@@ -89,6 +89,17 @@ export const ManySquires: Story = {
 }
 
 export const ManySquiresPhone: Story = { ...ManySquires, globals: phone }
+
+/** France has two squires: the card says which of them helps it. */
+export const TwoAgainst: Story = {
+  args: playing(
+    (() => {
+      const world = europe(['BEL'])
+      return { ...world, owners: { ...world.owners, CHE: { kind: 'bot', country: 'FRA' } } }
+    })(),
+  ),
+  decorators: pressing(target('FRA')),
+}
 
 /** "Niemand" chosen: the row says you attack without a squire. */
 export const Alone: Story = {
@@ -110,8 +121,8 @@ export const SheetPhone: Story = { ...Sheet, globals: phone }
 
 /** Naming from the sheet didn't work: said in words, with "Probeer opnieuw". */
 export const NamingFailed: Story = {
-  args: { ...playing(europe(['BEL'])), onName: () => Promise.resolve(false) },
-  decorators: pressing(target('FRA'), '.world-choice-change', '.world-choice-make'),
+  args: { ...playing(europe(['BEL'])), naming: new Map([['DEU', 'failed']]) },
+  decorators: pressing(target('FRA'), '.world-choice-change'),
 }
 
 /** Long names wrap, on the card. */

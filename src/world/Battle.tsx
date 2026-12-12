@@ -15,6 +15,10 @@ import { worldApi } from './api.ts'
 import type { WorldApi, WorldFailure } from './api.ts'
 import { countryName } from './countryNames.ts'
 import { Hearts } from './Hearts.tsx'
+import { SquireQuestion } from './SquireQuestion.tsx'
+import { canName } from './squires.ts'
+import { useFocusWhenAnswered } from './useFocusWhenAnswered.ts'
+import { useNaming } from './useNaming.ts'
 import { lastBattle, livesOf, worldOf } from './model.ts'
 import { sortCountries, viewWorld } from './view.ts'
 import type { LoadMap } from './loadMap.ts'
@@ -101,6 +105,24 @@ export function Battle({
     onBack()
   }
 
+  // The question after a win, asked once: kept here, so that looking back doesn't ask it again.
+  const [declined, setDeclined] = useState(false)
+  const [naming, name] = useNaming(async (country) => {
+    const answer = await api.nameSquire(view.id, token, country)
+    if (answer.ok) onAnswer(answer.value)
+    else if (answer.error !== 'network') unsure.current = true
+    // `already`: an earlier try got through and only its answer was lost.
+    return answer.ok || answer.error === 'already'
+  }, 0)
+
+  // The country that was just won and can be named, as the world answered the battle.
+  const won =
+    saved?.kind === 'done' && lastBattle(saved.answer.world)?.result === 'attacker'
+      ? saved.answer.world
+      : null
+  const nameable =
+    won !== null && canName(worldOf(won), won.you ?? '', attack.country) ? attack.country : null
+
   const field = useMemo(() => worldOf(view).field, [view])
   const bots: Bots = useMemo(() => {
     // A country plays with its level and its character: the defender, and each side's helper, which
@@ -157,6 +179,23 @@ export function Battle({
         onAgain={onAgain}
         onReplay={replay}
         {...(load ? { load } : {})}
+        {...(nameable === null
+          ? {}
+          : {
+              question: (onAnswered: () => void) => (
+                <SquireQuestion
+                  country={nameable}
+                  shape={attack.shapes[0]}
+                  naming={naming.get(nameable)}
+                  onName={name}
+                  declined={declined}
+                  onDecline={() => {
+                    setDeclined(true)
+                  }}
+                  onAnswered={onAnswered}
+                />
+              ),
+            })}
       />
     ),
   }
@@ -184,6 +223,11 @@ export interface BattleEndProps {
   onAgain: (country: string) => void
   onReplay: () => void
   load?: LoadMap
+  /**
+   * The question after a win, to make the country your squire. It calls back when it has been
+   * answered and its buttons are gone.
+   */
+  question?: (onAnswered: () => void) => ReactNode
 }
 
 /** What stands below the finished game: it is being saved, it couldn't be, or how it ended. */
@@ -197,6 +241,7 @@ export function BattleEnd({
   onAgain,
   onReplay,
   load,
+  question,
 }: BattleEndProps) {
   const t = useText()
   const made = lineOf(t, attack, finished ?? null)
@@ -233,7 +278,14 @@ export function BattleEnd({
   const result = lastBattle(world)?.result
   if (result === 'attacker') {
     return (
-      <Won view={world} country={attack.country} made={made} onBack={onBack} onReplay={onReplay} />
+      <Won
+        view={world}
+        country={attack.country}
+        made={made}
+        question={question}
+        onBack={onBack}
+        onReplay={onReplay}
+      />
     )
   }
   if (result === 'defender') {
@@ -271,11 +323,14 @@ function Result({
   heading,
   view,
   children,
+  below,
   actions,
 }: {
   heading: string
   view: WorldView
   children?: ReactNode
+  /** What stands under the words and isn't read with them. */
+  below?: ReactNode
   actions: ReactNode
 }) {
   const title = useRef<HTMLHeadingElement>(null)
@@ -290,6 +345,7 @@ function Result({
         </h2>
         {children}
       </div>
+      {below}
       <div className="game-actions">{actions}</div>
     </div>
   )
@@ -321,10 +377,16 @@ function Won({
   view,
   country,
   made,
+  question,
   onBack,
   onReplay,
-}: ResultProps & { country: string; made: string | null }) {
+}: ResultProps & {
+  country: string
+  made: string | null
+  question?: BattleEndProps['question']
+}) {
   const t = useText()
+  const [back, onAnswered] = useFocusWhenAnswered()
   const format = useFormat()
   const map = WORLD_MAPS[view.map]
   const model = useMemo(() => viewWorld(worldOf(view), map, view.you ?? ''), [view, map])
@@ -343,9 +405,10 @@ function Won({
     <Result
       heading={t('world.result.won', { country: countryName(t, country) })}
       view={view}
+      below={question?.(onAnswered)}
       actions={
         <>
-          <button type="button" className="rematch" onClick={onBack}>
+          <button type="button" ref={back} className="rematch" onClick={onBack}>
             {t('world.result.toMap')}
           </button>
           <button type="button" className="rematch rematch-quiet" onClick={onReplay}>

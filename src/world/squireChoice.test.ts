@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EUROPE } from '../../shared/world/europe.ts'
 import type { World } from '../../shared/world/rules.ts'
-import { defaultHelper, nameable, squiresByStrength } from './squireChoice.ts'
+import { defaultHelper, squiresByStrength } from './squireChoice.ts'
 import { worldWith } from './testApi.ts'
 
 /** You began in the Netherlands; Belgium, Germany, Luxembourg and Austria are yours too. */
@@ -31,9 +31,5 @@ describe('choosing a squire', () => {
       owners: { ...going.owners, FRA: { kind: 'player', id: '2' } },
     }
     expect(defaultHelper(theirs, EUROPE, '1', 'FRA')).toBeNull()
-  })
-
-  it('can still name your countries but the one you began in and your squires', () => {
-    expect(nameable(world(['BEL']), '1', ['NLD', 'BEL', 'DEU'])).toEqual(['DEU'])
   })
 })

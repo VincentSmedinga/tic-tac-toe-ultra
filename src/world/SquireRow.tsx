@@ -4,7 +4,7 @@ import type { BotLevel } from '../../shared/game/index.ts'
 import { useText } from '../i18n/store.ts'
 import { LEVEL_NAMES } from '../play/computer.ts'
 import { countryName } from './countryNames.ts'
-import './Squire.css'
+import './SquireChoice.css'
 
 /** What your side of an attack looks like. */
 export type SquireSide =
