@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EUROPE } from '../../shared/world/europe.ts'
 import { createWorld } from '../../shared/world/rules.ts'
 import type { Owner, World } from '../../shared/world/rules.ts'
-import { botSquires, canName, mySquires, squiresIn } from './squires.ts'
+import { botSquires, canName, mySquires, squiresIn, wonSquire } from './squires.ts'
 
 const ME = { kind: 'player', id: 'me' } as const
 const FRANCE: Owner = { kind: 'bot', country: 'FRA' }
@@ -45,6 +45,23 @@ describe('who is whose squire', () => {
   it('counts no squires for a bot country that a player holds now', () => {
     const taken = world({ FRA: ME, POL: FRANCE })
     expect(botSquires(taken, squiresIn(taken), 'FRA')).toEqual([])
+  })
+
+  it('has no line to a bot country that somebody else holds, and lists none on its card', () => {
+    for (const holder of [ME, { kind: 'bot', country: 'DEU' } as const]) {
+      const taken = world({ FRA: holder, POL: FRANCE })
+      const squires = squiresIn(taken)
+      expect(squires.get('POL')).toEqual({ code: 'POL', leader: FRANCE, home: null })
+      expect(botSquires(taken, squires, 'FRA')).toEqual([])
+    }
+  })
+
+  it('knows what there is to ask after a duel', () => {
+    const own = world({ BEL: ME, DEU: ME, FRA: { kind: 'player', id: 'sanne' } }, ['DEU'])
+    expect(wonSquire(own, 'me', 'BEL')).toBe('ask')
+    expect(wonSquire(own, 'me', 'DEU')).toBe('named')
+    expect(wonSquire(own, 'me', 'NLD')).toBeNull()
+    expect(wonSquire(own, 'me', 'FRA')).toBeNull()
   })
 
   it('can name what the rules let you name', () => {

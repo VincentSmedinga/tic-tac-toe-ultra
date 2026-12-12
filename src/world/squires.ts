@@ -11,14 +11,20 @@ export interface Squire {
   /** A player who named it, or the bot country that took it. */
   readonly leader: Owner
   /**
-   * The leader's own country: the bot country, or the one the player began in for as long as it is
+   * The leader's own country, the bot country or the one the player began in, for as long as it is
    * theirs; null when it isn't, and then nothing joins the squire to its leader on the map.
    */
   readonly home: CountryCode | null
 }
 
+/** Whether the bot of this country still holds it: somebody else may have taken it. */
+function atHome(world: World, country: CountryCode): boolean {
+  const owner = world.owners[country]
+  return owner?.kind === 'bot' && owner.country === country
+}
+
 function homeOf(world: World, leader: Owner): CountryCode | null {
-  if (leader.kind === 'bot') return leader.country
+  if (leader.kind === 'bot') return atHome(world, leader.country) ? leader.country : null
   const start = world.players.find(({ id }) => id === leader.id)?.country
   if (start === undefined) return null
   const owner = world.owners[start]
@@ -48,15 +54,15 @@ export function mySquires(
 }
 
 /**
- * The squires of the bot country `country`, when a bot holds it: the countries that bot took. A
- * country a player has conquered has no bot to lead any more, as far as its card is concerned.
+ * The squires of the bot country `country`, while its bot holds it: the countries that bot took. A
+ * country somebody else has conquered has no bot to lead any more, as far as its card is concerned.
  */
 export function botSquires(
   world: World,
   squires: ReadonlyMap<CountryCode, Squire>,
   country: CountryCode,
 ): readonly CountryCode[] {
-  if (world.owners[country]?.kind !== 'bot') return []
+  if (!atHome(world, country)) return []
   return [...squires.values()]
     .filter(({ leader }) => leader.kind === 'bot' && leader.country === country)
     .map(({ code }) => code)
@@ -65,4 +71,15 @@ export function botSquires(
 /** Whether `me` can name a country a squire now, as the rules would answer it. */
 export function canName(world: World, me: string, country: CountryCode): boolean {
   return nameSquire(world, me, country).ok
+}
+
+/**
+ * What there is to say about a country after a duel that may have won it: it is yours and can be
+ * named a squire, it is one already, or nothing (the world hasn't given it to you).
+ */
+export function wonSquire(world: World, me: string, country: CountryCode): 'ask' | 'named' | null {
+  const owner = world.owners[country]
+  if (owner?.kind !== 'player' || owner.id !== me) return null
+  if (squireOf(world, country)) return 'named'
+  return canName(world, me, country) ? 'ask' : null
 }
