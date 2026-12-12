@@ -18,6 +18,7 @@ export function worldOf(view: WorldView): World {
     startedAt: view.startedAt,
     endedAt: view.endedAt,
     winner: view.winner,
+    squires: view.squires,
   }
 }
 

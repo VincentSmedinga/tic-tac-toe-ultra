@@ -16,10 +16,13 @@ const hashOf = (token: string) => `hash-of-${token}`
 
 export interface FakeWorld {
   readonly api: WorldApi
-  /** What was asked, in order: `attack:BEL`, `handIn`, … */
+  /** What was asked, in order: `attack:BEL`, `handIn`, `name:BEL`, … */
   readonly calls: string[]
   /** Makes the next call of this kind fail with this answer. */
-  failNext: (call: 'attack' | 'handIn' | 'getWorld' | 'createWorld', error: WorldFailure) => void
+  failNext: (
+    call: 'attack' | 'handIn' | 'getWorld' | 'createWorld' | 'nameSquire',
+    error: WorldFailure,
+  ) => void
   /** The world as the server keeps it now. */
   world: () => World
 }
@@ -123,6 +126,14 @@ export function fakeWorld({
       if (!begun.ok) return { ok: false, error: begun.error }
       // Only a player defends with a challenge, and a world played alone has one player.
       return 'challenge' in begun.answer ? refused('busy') : given(begun.answer)
+    },
+    async nameSquire(id, who, country) {
+      calls.push(`name:${country}`)
+      const error = failed('nameSquire')
+      if (error) return refused(error)
+      if (id !== WORLD_ID) return refused('no-world')
+      const named = await session.nameSquire(who, country)
+      return named.ok ? given(named.world) : { ok: false, error: named.error }
     },
     async handIn(id, who, attack, moves: readonly Move[]) {
       calls.push('handIn')
