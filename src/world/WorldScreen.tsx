@@ -32,7 +32,7 @@ import type { CardInfo } from './WorldCard.tsx'
 import { WorldList } from './WorldList.tsx'
 import type { ListRow } from './WorldList.tsx'
 import { WorldMapView } from './WorldMapView.tsx'
-import { mineBordering, sortCountries, stepTowards, viewChoice, viewWorld } from './view.ts'
+import { mineBordering, sortCountries, stepTowards, viewStart, viewWorld } from './view.ts'
 import type { Taken } from './view.ts'
 import '../online/Online.css'
 import './WorldScreen.css'
@@ -170,7 +170,7 @@ export function WorldScreen(props: WorldScreenProps) {
   )
   const squire = useSquireChoice(world, map, me, chosen)
   const model = useMemo(() => {
-    if (mode === 'choose') return viewChoice(map, taken)
+    if (mode === 'choose') return viewStart(map, taken)
     if (!world) return null
     return viewWorld(world, map, me, present)
   }, [mode, map, taken, world, me, present])
@@ -290,9 +290,15 @@ export function WorldScreen(props: WorldScreenProps) {
         format.locale,
         false,
       )
+      // What the card says of the neighbours: how many there are and how many play as `easy`.
+      const start = {
+        difficulty: state.start ?? 'easy',
+        neighbours,
+        easy: neighbours.filter((code) => levelOf(code) === 'easy').length,
+      }
       return holder.kind === 'player'
-        ? { kind: 'taken', by: holder.name, neighbours }
-        : { kind: 'start', neighbours }
+        ? { kind: 'taken', by: holder.name, ...start }
+        : { kind: 'start', ...start }
     }
     if (holder.kind === 'me') return { kind: 'own' }
     if (state.open) {

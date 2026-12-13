@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { EUROPE } from '../../shared/world/europe.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import { WorldScreen } from './WorldScreen.tsx'
@@ -309,7 +310,10 @@ describe('choosing your country', () => {
     await user.click(land('NLD'))
     const chosen = within(card())
     expect(chosen.getByRole('heading', { name: 'Nederland' })).toBeInTheDocument()
-    expect(chosen.getByText('Makkelijk · Verdediger')).toBeInTheDocument()
+    expect(chosen.getByText('Gemiddelde start')).toBeInTheDocument()
+    expect(chosen.getByText('4 buurlanden, 2 daarvan makkelijk te verslaan')).toBeInTheDocument()
+    // Not how its bot plays: you play your own country yourself.
+    expect(chosen.queryByText(/Verdediger|Makkelijk ·/)).toBeNull()
     expect(
       chosen.getByText('Grenst aan België, Denemarken, Duitsland en Verenigd Koninkrijk'),
     ).toBeInTheDocument()
@@ -338,6 +342,8 @@ describe('choosing your country', () => {
     )
     await user.click(land('DEU'))
     const chosen = within(card())
+    expect(chosen.getByText('Makkelijke start')).toBeInTheDocument()
+    expect(chosen.getByText(/ buurlanden, \d+ daarvan makkelijk te verslaan$/)).toBeInTheDocument()
     expect(chosen.getByText('Gekozen door Sanne')).toBeInTheDocument()
     expect(chosen.queryByRole('button', { name: /^Begin in/ })).toBeNull()
   })
@@ -573,6 +579,127 @@ describe.each([
     await user.click(within(card()).getByRole('button', { name: texts.begin }))
     expect(props.onChoose).toHaveBeenCalledExactlyOnceWith('JPN')
     expect(dutchLeaks(texts.id)).toEqual([])
+  })
+})
+
+describe.each([
+  {
+    id: 'nl',
+    cards: [
+      ['ITA', 'Makkelijke start', '13 buurlanden, 5 daarvan makkelijk te verslaan'],
+      ['NLD', 'Gemiddelde start', '4 buurlanden, 2 daarvan makkelijk te verslaan'],
+      ['EST', 'Moeilijke start', '4 buurlanden, geen daarvan makkelijk te verslaan'],
+    ],
+    names: ['Italië, Makkelijke start', 'Nederland, Gemiddelde start', 'Estland, Moeilijke start'],
+    key: ['Makkelijke start', 'Gemiddelde start', 'Moeilijke start', 'Gekozen'],
+    list: 'Lijst',
+    all: 'Alle landen',
+    oneHard: '1 buurland, niet makkelijk te verslaan',
+    oneEasy: '1 buurland, makkelijk te verslaan',
+    strength: /Makkelijk ·|Gemiddeld ·|Moeilijk ·|Gewoon|Verdediger|Aanvaller|Wildebras/,
+  },
+  {
+    id: 'en',
+    cards: [
+      ['ITA', 'Easy start', '13 neighbours, 5 of them easy to beat'],
+      ['NLD', 'Medium start', '4 neighbours, 2 of them easy to beat'],
+      ['EST', 'Hard start', '4 neighbours, none of them easy to beat'],
+    ],
+    names: ['Italy, Easy start', 'Netherlands, Medium start', 'Estonia, Hard start'],
+    key: ['Easy start', 'Medium start', 'Hard start', 'Chosen'],
+    list: 'List',
+    all: 'All countries',
+    oneHard: '1 neighbour, not easy to beat',
+    oneEasy: '1 neighbour, easy to beat',
+    strength: /Easy ·|Medium ·|Hard ·|Even|Defender|Attacker|Daredevil/,
+  },
+  {
+    id: 'fy',
+    cards: [
+      ['ITA', 'Maklike start', '13 buorlannen, 5 dêrfan maklik te ferslaan'],
+      ['NLD', 'Gemiddelde start', '4 buorlannen, 2 dêrfan maklik te ferslaan'],
+      ['EST', 'Drege start', '4 buorlannen, gjin dêrfan maklik te ferslaan'],
+    ],
+    names: ['Itaalje, Maklike start', 'Nederlân, Gemiddelde start', 'Estlân, Drege start'],
+    key: ['Maklike start', 'Gemiddelde start', 'Drege start', 'Keazen'],
+    list: 'Lyst',
+    all: 'Alle lannen',
+    oneHard: '1 buorlân, net maklik te ferslaan',
+    oneEasy: '1 buorlân, maklik te ferslaan',
+    strength: /Maklik ·|Gemiddeld ·|Dreech ·|Gewoan|Ferdigener|Oanfaller|Wyldebras/,
+  },
+] as const)('how hard a start is, when you choose your country, in $id', (texts) => {
+  it('says it on the card, with the neighbours, and not how the bot plays', async () => {
+    setLanguage(texts.id)
+    const { user } = await shown(choosing())
+    for (const [code, start, neighbours] of texts.cards) {
+      await user.click(land(code))
+      const chosen = within(card())
+      expect(chosen.getByText(start)).toBeInTheDocument()
+      expect(chosen.getByText(neighbours)).toBeInTheDocument()
+      expect(card().textContent).not.toMatch(texts.strength)
+    }
+    if (texts.id !== 'nl') expect(dutchLeaks(texts.id)).toEqual([])
+  })
+
+  it('names the countries of the map with it, and colours them by it', async () => {
+    setLanguage(texts.id)
+    await shown(choosing())
+    for (const name of texts.names) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    // Italy's bot is hard, the Netherlands' and Estonia's are easy.
+    expect(land('ITA')).toHaveAttribute('data-level', 'easy')
+    expect(land('NLD')).toHaveAttribute('data-level', 'medium')
+    expect(land('EST')).toHaveAttribute('data-level', 'hard')
+    expect(document.querySelector('path.world-sea[data-code="EST"]')).toHaveAttribute(
+      'data-level',
+      'hard',
+    )
+  })
+
+  it('says it in the rows and the key of Lijst', async () => {
+    setLanguage(texts.id)
+    const { user } = await shown(choosing())
+    await user.click(screen.getByRole('button', { name: texts.list }))
+    const dialog = screen.getByRole('dialog', { name: texts.all })
+    const key = within(dialog).getAllByRole('list')[0]
+    if (!key) throw new Error('no key')
+    expect(
+      within(key)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(texts.key)
+    const rows = [...dialog.querySelectorAll('.world-row-level')].map((each) => each.textContent)
+    expect(rows).toHaveLength(47)
+    // By name the first row is Albania's in all three languages, an easy start.
+    expect(rows[0]).toBe(texts.cards[0][1])
+    expect(new Set(rows)).toEqual(new Set(texts.cards.map(([, start]) => start)))
+    expect(dialog.textContent).not.toMatch(texts.strength)
+    if (texts.id !== 'nl') expect(dutchLeaks(texts.id)).toEqual([])
+  })
+
+  it('says one neighbour in its own words, easy to beat or not', async () => {
+    setLanguage(texts.id)
+    const mongolia = await shown(choosing({ mapId: 'asia', load: loadAsia }))
+    await mongolia.user.click(land('MNG'))
+    expect(within(card()).getByText(texts.oneHard)).toBeInTheDocument()
+    mongolia.unmount()
+    // No country of either map has a single neighbour that is easy, so a map is made up.
+    const map = EUROPE.map((country) =>
+      country.code === 'PRT' ? { ...country, land: ['BEL'], sea: [] } : country,
+    )
+    const { user } = await shown(choosing({ map }))
+    await user.click(land('PRT'))
+    expect(within(card()).getByText(texts.oneEasy)).toBeInTheDocument()
+  })
+})
+
+describe('the colours while a world is played', () => {
+  it('are the bot’s strength, not how hard a start a country is', async () => {
+    await shown(playing())
+    // France is an easy start with a hard bot.
+    expect(land('FRA')).toHaveAttribute('data-level', 'hard')
   })
 })
 

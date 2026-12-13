@@ -5,6 +5,7 @@ import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import type { MapId } from '../../shared/world/maps.ts'
 import { DEFAULT_WORLD_FIELD, isWorldField } from '../../shared/world/rules.ts'
 import type { CountryCode } from '../../shared/world/rules.ts'
+import { startDifficulty } from '../../shared/world/start.ts'
 import { useText } from '../i18n/store.ts'
 import {
   clearLastWorld,
@@ -14,7 +15,6 @@ import {
   setLastWorld,
 } from '../online/identity.ts'
 import { navigate, worldPath } from '../online/route.ts'
-import { LEVEL_NAMES } from '../play/computer.ts'
 import { FieldPicker } from '../play/FieldPicker.tsx'
 import { ShapePicker } from '../play/ShapePicker.tsx'
 import type { ShapeId } from '../shapes/shapes.ts'
@@ -25,6 +25,7 @@ import { Hearts } from './Hearts.tsx'
 import { loadWorldMap } from './loadMap.ts'
 import type { LoadMap } from './loadMap.ts'
 import { MapPicker } from './MapPicker.tsx'
+import { START_NAMES } from './startNames.ts'
 import { WorldScreen } from './WorldScreen.tsx'
 import './WorldSetup.css'
 
@@ -86,11 +87,10 @@ export function WorldSetup({ api = worldApi, load = loadWorldMap }: WorldSetupPr
 
   const map = WORLD_MAPS[mapId]
   const summary = useMemo(() => {
-    const level = map.find(({ code }) => code === country)?.level
-    if (country === null || level === undefined) return t('world.setup.country.none')
+    if (country === null) return t('world.setup.country.none')
     return t('world.setup.country.summary', {
       country: countryName(t, country),
-      level: t(LEVEL_NAMES[level]),
+      start: t(START_NAMES[startDifficulty(map, country)]),
     })
   }, [map, country, t])
   const loadChosen = useCallback(() => load(mapId), [load, mapId])

@@ -20,7 +20,7 @@ test('one player starts a world, attacks a neighbour, plays the game to its end 
   await choosing.getByRole('button', { name: 'Lijst' }).click()
   const all = page.getByRole('dialog', { name: 'Alle landen' })
   await all.getByRole('listitem').filter({ hasText: 'Nederland' }).getByRole('button').click()
-  await expect(page.getByText('Nederland · Makkelijk')).toBeVisible()
+  await expect(page.getByText('Nederland · Gemiddelde start')).toBeVisible()
   await page.getByRole('button', { name: 'Start de wereld' }).click()
   await expect(page).toHaveURL(/\/wereld\/[\w-]{16}$/)
   const address = page.url()

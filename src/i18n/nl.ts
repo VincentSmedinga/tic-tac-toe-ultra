@@ -655,6 +655,17 @@ export const nl = {
   'world.mode.legend': 'Wat wil je spelen?',
   'world.mode.single': 'Eén spel',
   'world.mode.world': 'Wereld',
+  'world.start.easy': 'Makkelijke start',
+  'world.start.medium': 'Gemiddelde start',
+  'world.start.hard': 'Moeilijke start',
+  'world.start.neighbours.some': {
+    one: '1 buurland, makkelijk te verslaan',
+    other: '{count} buurlanden, {easy} daarvan makkelijk te verslaan',
+  },
+  'world.start.neighbours.none': {
+    one: '1 buurland, niet makkelijk te verslaan',
+    other: '{count} buurlanden, geen daarvan makkelijk te verslaan',
+  },
   'world.setup.yours.title': 'Je wereld',
   'world.setup.yours.from': '{map} · vanuit {country}',
   'world.setup.yours.continue': 'Verder spelen',
@@ -663,7 +674,7 @@ export const nl = {
   'world.setup.map.count': '{all} landen',
   'world.setup.country': 'Je land',
   'world.setup.country.none': 'Nog geen land gekozen',
-  'world.setup.country.summary': '{country} · {level}',
+  'world.setup.country.summary': '{country} · {start}',
   'world.setup.country.pick': 'Kies op de kaart',
   'world.setup.how.title': 'Zo werkt het',
   'world.setup.how.body':

@@ -4,6 +4,7 @@ import { CHARACTER_NAMES, LEVEL_NAMES } from '../play/computer.ts'
 import type { CountryCode } from '../../shared/world/rules.ts'
 import { countryName } from './countryNames.ts'
 import { MineCountry } from './MineCountry.tsx'
+import { START_NAMES } from './startNames.ts'
 import type { Naming } from './useNaming.ts'
 import type { CountryState } from './view.ts'
 
@@ -66,8 +67,8 @@ function Swatch({
 
 /**
  * Lijst: a sheet over the map with every country that can be attacked (or, when choosing, every
- * country), each with its level and character and a button. It is the way for the keyboard, a
- * screen reader, and countries too small to tap. The sheet takes the focus when it opens;
+ * country), each with its level and character (when choosing, its start difficulty) and a button.
+ * It is the way for the keyboard, a screen reader, and countries too small to tap. The sheet takes the focus when it opens;
  * the screen gives it back to the button that opened it.
  */
 export function WorldList({
@@ -141,7 +142,7 @@ export function WorldList({
         {(['easy', 'medium', 'hard'] as const).map((level) => (
           <li key={level}>
             <Swatch level={level} />
-            {t(LEVEL_NAMES[level])}
+            {t(choosing ? START_NAMES[level] : LEVEL_NAMES[level])}
           </li>
         ))}
         {choosing && (
@@ -157,16 +158,18 @@ export function WorldList({
           const name = countryName(t, code)
           const note = squireNote?.(code)
           return (
-            <li key={code} className="world-row" data-level={state.level}>
+            <li key={code} className="world-row" data-level={state.start ?? state.level}>
               <span className="world-row-text">
                 <span className="world-row-name">{name}</span>
                 <span className="world-row-level">
                   {takenBy
                     ? t('world.card.takenBy', { name: takenBy })
-                    : t('world.list.row', {
-                        level: t(LEVEL_NAMES[state.level]),
-                        character: t(CHARACTER_NAMES[state.character]),
-                      })}
+                    : state.start
+                      ? t(START_NAMES[state.start])
+                      : t('world.list.row', {
+                          level: t(LEVEL_NAMES[state.level]),
+                          character: t(CHARACTER_NAMES[state.character]),
+                        })}
                 </span>
                 {note && <span className="world-row-level">{note}</span>}
               </span>
