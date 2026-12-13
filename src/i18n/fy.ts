@@ -650,6 +650,17 @@ export const fy: Dictionary = {
   'world.mode.legend': 'Wat wolst spylje?',
   'world.mode.single': 'Ien spul',
   'world.mode.world': 'Wrâld',
+  'world.start.easy': 'Maklike start',
+  'world.start.medium': 'Gemiddelde start',
+  'world.start.hard': 'Drege start',
+  'world.start.neighbours.some': {
+    one: '1 buorlân, maklik te ferslaan',
+    other: '{count} buorlannen, {easy} dêrfan maklik te ferslaan',
+  },
+  'world.start.neighbours.none': {
+    one: '1 buorlân, net maklik te ferslaan',
+    other: '{count} buorlannen, gjin dêrfan maklik te ferslaan',
+  },
   'world.setup.yours.title': 'Dyn wrâld',
   'world.setup.yours.from': '{map} · begûn yn {country}',
   'world.setup.yours.continue': 'Fierder spylje',
@@ -658,7 +669,7 @@ export const fy: Dictionary = {
   'world.setup.map.count': '{all} lannen',
   'world.setup.country': 'Dyn lân',
   'world.setup.country.none': 'Noch gjin lân keazen',
-  'world.setup.country.summary': '{country} · {level}',
+  'world.setup.country.summary': '{country} · {start}',
   'world.setup.country.pick': 'Kies op de kaart',
   'world.setup.how.title': 'Sa wurket it',
   'world.setup.how.body':

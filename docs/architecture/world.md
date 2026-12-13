@@ -109,6 +109,14 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - The `World` Durable Object, its routes and how its battles are kept are in [server.md](server.md), Worlds; each world is played on the map it names (`WORLD_MAPS`), and on Europe when it names none.
 - `worldDays` counts the days on the calendar in the Netherlands from the start to the end (or to now), with `dayNumber` of `shared/stats.ts`: 0 on the same day.
 
+## The start difficulty
+
+- How hard a country is to begin in (`startDifficulty` of `shared/world/start.ts`, #213) is computed from a map's neighbours and levels, never written in a table.
+- It is the cheapest way to win your first four countries from it, each bordering the countries you hold by then, over land or sea: a country costs 0 (`easy`), 1 (`medium`) or 3 (`hard`), by its bot's level.
+- The score is the exact lowest total (`startScore`), not what taking the weakest neighbour each time gives, which depends on the order of ties.
+- 0 is an easy start, 1 or 2 a medium one, 3 or more a hard one, on every map: Europe has 17, 18 and 12, Asia 5, 21 and 22 (`start.test.ts`).
+- It ignores squires, other players and the bots' characters, and it doesn't change while a world is played.
+
 ## The world screen
 
 - `src/world/WorldScreen.tsx` is the whole screen, a full-screen layer for a world (`mode: 'play'`) and for choosing the country you begin in (`mode: 'choose'`); it takes a world of the rules and calls back with `onAttack`, `onChoose` and `onClose`, and asks the server nothing.
@@ -131,6 +139,9 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - `WorldScreen` takes the map of its world as `mapId` (`europe` when not given); per map it has its countries (`WORLD_MAPS`), its own file, its maximum zoom (`MAX_ZOOMS`), its name and its texts.
 - The bar of a world played alone has the map's name as its title (`world.map.name.<id>`: "Europa", "Azië") over "3 van 48 landen"; the bar of a shared world keeps "Wereld met N".
 - Choose mode says "Kies je land" over the map's name and its count ("Azië · 48 landen", `world.choose.count`).
+- Choose mode never shows a bot's strength or character, since you play your own country yourself: the colours (the three of the levels), the card, Lijst (rows and key) and the countries' accessible names show the start difficulty (`viewStart` of `view.ts`, `WorldScreen.test.tsx`), and so does "Je land" of Nieuwe wereld.
+- The card says under it how many neighbours the country has and how many of them have the level `easy` ("easy to beat", not just "easy", which would read as the neighbour's colour, its start difficulty).
+- The small map of a world's lobby keeps the colours of the bot levels (`viewChoice`).
 - The map's label begins with which map it is (`world.map.which.<id>`: "De kaart van Europa en Noord-Afrika.", "De kaart van Azië."), in play and in choose mode, as the `{map}` of `world.map.label`, `labelNone` and `labelChoose`.
 - The map is loaded by `loadWorldMap(mapId)` (`loadMap.ts`) when the screen opens: `fetch` of the map's own hashed file (`map.topo.json?url`, `asia-map.topo.json?url`), which the service worker keeps with the app's other files, and a lazy `import()` of `geometry.ts`, the only file that imports `topojson-client`.
 - A failed load of a map can be tried again, per map.

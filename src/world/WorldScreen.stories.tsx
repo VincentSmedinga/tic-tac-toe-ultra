@@ -151,7 +151,11 @@ export const List: Story = {
   ],
 }
 
-/** The same screen where you choose the country you begin in. */
+/**
+ * The same screen where you choose the country you begin in: the colours, the card and Lijst say
+ * how hard a start each country is (issue #213), not how strong its bot is. The Netherlands is a
+ * medium start, and Sanne has chosen Germany.
+ */
 export const Choosing: Story = {
   args: {
     mode: 'choose',
@@ -162,6 +166,23 @@ export const Choosing: Story = {
   decorators: [
     (Story) => (
       <Pressing find='path.world-land[data-code="NLD"]'>
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
+/** A hard start on a phone: Estonia, with no neighbour that is easy to beat. */
+export const ChoosingPhone: Story = {
+  args: {
+    mode: 'choose',
+    shape: 'cross',
+    onChoose: () => undefined,
+  },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <Pressing find='path.world-land[data-code="EST"]'>
         <Story />
       </Pressing>
     ),
@@ -272,6 +293,24 @@ export const AsiaChoosing: Story = {
   decorators: [
     (Story) => (
       <Pressing find='path.world-land[data-code="JPN"]'>
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
+/** Choosing in Azië: Mongolia, the card of a country with one neighbour. */
+export const AsiaChoosingOneNeighbour: Story = {
+  args: {
+    mode: 'choose',
+    mapId: 'asia',
+    shape: 'cross',
+    onChoose: () => undefined,
+  },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <Pressing find='path.world-land[data-code="MNG"]'>
         <Story />
       </Pressing>
     ),

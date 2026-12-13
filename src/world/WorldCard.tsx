@@ -5,7 +5,9 @@ import { CHARACTER_NAMES, LEVEL_NAMES } from '../play/computer.ts'
 import { fieldLabel } from '../play/field.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import type { CountryCode } from '../../shared/world/rules.ts'
+import type { StartDifficulty } from '../../shared/world/start.ts'
 import { countryName } from './countryNames.ts'
+import { START_NAMES } from './startNames.ts'
 import type { CountryState } from './view.ts'
 import type { PlainKey } from '../i18n/types.ts'
 
@@ -30,10 +32,18 @@ export type CardInfo =
   | { readonly kind: 'busy'; readonly by: string; readonly against: CountryCode }
   /** Its player isn't there: their countries are locked until they are back. */
   | { readonly kind: 'locked'; readonly by: string }
-  /** When choosing where to begin: its neighbours, and the button. */
-  | { readonly kind: 'start'; readonly neighbours: readonly CountryCode[] }
+  /** When choosing where to begin: how hard a start it is, its neighbours, and the button. */
+  | ({ readonly kind: 'start' } & StartInfo)
   /** When choosing where to begin: somebody else has it. */
-  | { readonly kind: 'taken'; readonly by: string; readonly neighbours: readonly CountryCode[] }
+  | ({ readonly kind: 'taken'; readonly by: string } & StartInfo)
+
+/** What the card says of a country as a place to begin. */
+interface StartInfo {
+  readonly difficulty: StartDifficulty
+  readonly neighbours: readonly CountryCode[]
+  /** How many of the neighbours have the level `easy`. */
+  readonly easy: number
+}
 
 interface WorldCardProps {
   code: CountryCode
@@ -57,8 +67,9 @@ interface WorldCardProps {
 }
 
 /**
- * The card of the chosen country: its full name, how it plays, what it borders and the button
- * that attacks it or begins in it. It is in a live region, so a screen reader reads it when a
+ * The card of the chosen country: its full name, how it plays (when choosing where to begin: how
+ * hard a start it is, and its neighbours), what it borders and the button that attacks it or
+ * begins in it. It is in a live region, so a screen reader reads it when a
  * country is chosen.
  */
 export function WorldCard({
@@ -113,8 +124,22 @@ export function WorldCard({
           {t('world.card.level', { level, character, hint: t(HINTS[state.character]) })}
         </p>
       )}
-      {!play && info.kind !== 'own' && (
+      {info.kind === 'locked' && (
         <p className="world-card-level">{t('world.list.row', { level, character })}</p>
+      )}
+      {(info.kind === 'start' || info.kind === 'taken') && (
+        <>
+          {/* Not how its bot plays: you play your own country yourself. */}
+          <p className="world-card-level">{t(START_NAMES[info.difficulty])}</p>
+          <p>
+            {info.easy > 0
+              ? t('world.start.neighbours.some', {
+                  count: info.neighbours.length,
+                  easy: info.easy,
+                })
+              : t('world.start.neighbours.none', { count: info.neighbours.length })}
+          </p>
+        </>
       )}
       {squire}
       {info.kind === 'attack' && (

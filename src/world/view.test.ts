@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { checkAttack } from '../../shared/world/rules.ts'
 import { ME, sampleWorld } from './sample.ts'
-import { mineBordering, sortCountries, stepTowards, viewChoice, viewWorld } from './view.ts'
+import {
+  mineBordering,
+  sortCountries,
+  stepTowards,
+  viewChoice,
+  viewStart,
+  viewWorld,
+} from './view.ts'
 import { WORLD_MAP } from './worldMap.ts'
 
 const levelOf = (code: string) =>
@@ -71,6 +78,22 @@ describe('the countries when choosing where to begin', () => {
     expect(view.states.get('DEU')?.open).toBe(false)
     expect(view.states.get('DEU')?.holder).toMatchObject({ kind: 'player', name: 'Sanne' })
     expect(view.mine).toEqual([])
+  })
+})
+
+describe('the countries of the choose mode of the world screen', () => {
+  const taken = [{ country: 'DEU', shape: 'circle', name: 'Sanne' }] as const
+
+  it('say how hard each is to begin in, taken or not', () => {
+    const view = viewStart(WORLD_MAP, taken)
+    expect(view.states.get('NLD')?.start).toBe('medium')
+    expect(view.states.get('DEU')?.start).toBe('easy')
+    expect(view.open).toHaveLength(46)
+    expect([...view.states.values()].every((state) => state.start !== undefined)).toBe(true)
+  })
+
+  it('leave the small maps with the bot levels', () => {
+    expect(viewChoice(WORLD_MAP, taken).states.get('NLD')?.start).toBeUndefined()
   })
 })
 

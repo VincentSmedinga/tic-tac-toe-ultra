@@ -23,7 +23,8 @@ export function paint(states: ReadonlyMap<CountryCode, CountryState>, code: Coun
       style: { [holder.away ? '--shape-colour' : '--fill']: `var(--shape-${holder.shape})` },
     }
   }
-  // A bot country that has been taken by another one plays, and is drawn, as the one that took it.
-  const level = states.get(holder.country)?.level ?? state.level
+  // While you choose where to begin, the three colours say how hard the start is. Otherwise a bot
+  // country that has been taken by another one plays, and is drawn, as the one that took it.
+  const level = state.start ?? states.get(holder.country)?.level ?? state.level
   return { 'data-holder': 'bot', 'data-level': level }
 }

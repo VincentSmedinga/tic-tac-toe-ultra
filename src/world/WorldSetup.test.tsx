@@ -99,7 +99,7 @@ describe('a new world', () => {
     const { user } = shown()
     await choose(user, 'NLD', 'Nederland')
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByText('Nederland · Makkelijk')).toBeVisible()
+    expect(screen.getByText('Nederland · Gemiddelde start')).toBeVisible()
   })
 
   it('puts the focus on the way to choose a country when there is none yet', async () => {
@@ -198,7 +198,7 @@ describe('the map of a new world', () => {
     })
     await user.click(land('JPN'))
     await user.click(button('Begin in Japan'))
-    expect(screen.getByText('Japan · Gemiddeld')).toBeVisible()
+    expect(screen.getByText('Japan · Gemiddelde start')).toBeVisible()
     await user.click(button('Start de wereld'))
     await waitFor(() => {
       expect(window.location.pathname).toBe(`/wereld/${WORLD_ID}`)
@@ -222,7 +222,7 @@ describe('the map of a new world', () => {
     const { user, fake } = shown()
     await choose(user, 'TUR', 'Turkije')
     await user.click(tile(/^Azië/))
-    expect(screen.getByText('Turkije · Moeilijk')).toBeVisible()
+    expect(screen.getByText('Turkije · Makkelijke start')).toBeVisible()
     await user.click(button('Start de wereld'))
     await waitFor(() => {
       expect(fake.calls).toContain('createWorld')
@@ -308,7 +308,7 @@ describe.each([
     europe: 'Europe 47 countries',
     none: 'No country chosen yet',
     turkey: 'Begin in Turkey',
-    turkeyHard: 'Turkey · Hard',
+    turkeyStart: 'Turkey · Easy start',
   },
   {
     id: 'fy',
@@ -327,7 +327,7 @@ describe.each([
     europe: 'Europa 47 lannen',
     none: 'Noch gjin lân keazen',
     turkey: 'Begjin yn Turkije',
-    turkeyHard: 'Turkije · Dreech',
+    turkeyStart: 'Turkije · Maklike start',
   },
 ] as const)(
   'the choice of a world in $id',
@@ -348,7 +348,7 @@ describe.each([
     europe,
     none,
     turkey,
-    turkeyHard,
+    turkeyStart,
   }) => {
     it('has no Dutch on it, with a country chosen', async () => {
       setLanguage(id)
@@ -412,7 +412,8 @@ describe.each([
       await user.click(tiles.getByRole('button', { name: europe }))
       await pickOn('TUR', turkey)
       await user.click(tiles.getByRole('button', { name: asia }))
-      expect(screen.getByText(turkeyHard)).toBeVisible()
+      // Chosen on Europe, where it is a medium start; on Asia it is an easy one.
+      expect(screen.getByText(turkeyStart)).toBeVisible()
       expect(dutchLeaks(id)).toEqual([])
     })
   },

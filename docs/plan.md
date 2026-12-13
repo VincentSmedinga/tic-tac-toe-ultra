@@ -1009,6 +1009,27 @@ Issue #155, part of #151. How it works is in [architecture/world.md](architectur
   Why: the short labels are a choice, and a Frisian speaker can only read what is written down.
   Alternative: the names of the browser's `Intl.DisplayNames`.
 
+Issue #213, the start difficulty. The rule is in [architecture/world.md](architecture/world.md), The start difficulty.
+
+- **Choosing a start shows how hard a start the country is, not its bot's strength and character** (2026-12-13, #213).
+  Why: you play your own country yourself.
+  Alternative: both, which mixes two meanings of "easy" on one card.
+- **Three start difficulties** (2026-12-13, #213).
+  Why: the measure rests on the neighbours' strengths, which have three levels, and nothing is tested in play.
+  Alternative: five.
+- **The start difficulty is the cheapest first four countries, easy 0, medium 1 and hard 3, cut at 0 and 3** (2026-12-13, #213).
+  Why: it looks past the direct neighbours, and spreads Europe well (17 easy, 18 medium, 12 hard).
+  Alternatives: the direct neighbours only; five countries (Europe 9 / 26 / 12, Asia 2 / 16 / 30).
+- **One rule for both maps** (2026-12-13, #213).
+  Why: a "hard start" means the same everywhere, so Asia has few easy starts (5, 21, 22).
+  Alternative: even thirds per map.
+- **Its own words ("Makkelijke start") and one line about the neighbours** (2026-12-13, #213).
+  Why: nobody reads it as the bot's strength, and the line gives a reason you can see on the map.
+  Alternative: the words alone.
+- **The choose map is coloured by start difficulty** (2026-12-13, #213).
+  Why: colours, key, card and Lijst say one thing.
+  Alternative: keeping the bot strengths as colours, which shows the weak neighbours but contradicts the card.
+
 ## Playing a world
 
 Issue #156, part of #151. How it works is in [architecture/world.md](architecture/world.md), Playing a world.

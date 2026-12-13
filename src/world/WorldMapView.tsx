@@ -13,6 +13,7 @@ import type { Size, View } from './mapView.ts'
 import { paint } from './paint.ts'
 import { SquireDots, SquireLinks } from './SquireMarks.tsx'
 import type { Squire } from './squires.ts'
+import { START_NAMES } from './startNames.ts'
 import type { CountryState } from './view.ts'
 
 /** How big the label of a country is, how wide the stripes are and how far apart, in pixels. */
@@ -186,7 +187,8 @@ export function WorldMapView({
           const land = geometry.land[code]
           const state = states.get(code)
           if (!land || !state) return null
-          const label = `${countryName(t, code)}, ${t(LEVEL_NAMES[state.level])}`
+          const how = t(state.start ? START_NAMES[state.start] : LEVEL_NAMES[state.level])
+          const label = `${countryName(t, code)}, ${how}`
           return (
             <path
               key={code}

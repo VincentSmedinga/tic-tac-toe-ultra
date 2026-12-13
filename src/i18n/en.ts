@@ -644,6 +644,17 @@ export const en: Dictionary = {
   'world.mode.legend': 'What do you want to play?',
   'world.mode.single': 'One game',
   'world.mode.world': 'World',
+  'world.start.easy': 'Easy start',
+  'world.start.medium': 'Medium start',
+  'world.start.hard': 'Hard start',
+  'world.start.neighbours.some': {
+    one: '1 neighbour, easy to beat',
+    other: '{count} neighbours, {easy} of them easy to beat',
+  },
+  'world.start.neighbours.none': {
+    one: '1 neighbour, not easy to beat',
+    other: '{count} neighbours, none of them easy to beat',
+  },
   'world.setup.yours.title': 'Your world',
   'world.setup.yours.from': '{map} · from {country}',
   'world.setup.yours.continue': 'Keep playing',
@@ -652,7 +663,7 @@ export const en: Dictionary = {
   'world.setup.map.count': '{all} countries',
   'world.setup.country': 'Your country',
   'world.setup.country.none': 'No country chosen yet',
-  'world.setup.country.summary': '{country} · {level}',
+  'world.setup.country.summary': '{country} · {start}',
   'world.setup.country.pick': 'Choose on the map',
   'world.setup.how.title': 'How it works',
   'world.setup.how.body':

@@ -12,6 +12,8 @@ import type {
   WorldMap,
   WorldPlayer,
 } from '../../shared/world/rules.ts'
+import { startDifficulty } from '../../shared/world/start.ts'
+import type { StartDifficulty } from '../../shared/world/start.ts'
 import type { ShapeId } from '../shapes/shapes.ts'
 
 /** Who holds a country. A bot country holds itself, or one it took from somebody. */
@@ -36,6 +38,8 @@ export interface CountryState {
   readonly open: boolean
   /** Why it can't be attacked, for a country that isn't yours. */
   readonly blocked: AttackError | null
+  /** How hard it is to begin in; only while you choose where to begin, on the world screen. */
+  readonly start?: StartDifficulty
 }
 
 export interface WorldView {
@@ -124,6 +128,22 @@ export function viewChoice(map: WorldMap, taken: readonly Taken[] = []): WorldVi
     if (!by) open.push(code)
   }
   return { states, mine: [], open }
+}
+
+/**
+ * The countries as the choose mode of the world screen has them: every one with how hard it is to
+ * begin in (issue #213), which the screen shows and colours instead of its bot's strength and
+ * character. The small maps (the lobby's) keep the bot levels: they use `viewChoice`.
+ */
+export function viewStart(map: WorldMap, taken: readonly Taken[] = []): WorldView {
+  const view = viewChoice(map, taken)
+  const states = new Map(
+    [...view.states].map(([code, state]) => [
+      code,
+      { ...state, start: startDifficulty(map, code) },
+    ]),
+  )
+  return { ...view, states }
 }
 
 const LEVEL_ORDER: Readonly<Record<BotLevel, number>> = { easy: 0, medium: 1, hard: 2 }

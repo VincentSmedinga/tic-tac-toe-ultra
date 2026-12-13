@@ -677,6 +677,19 @@ export const ro: Dictionary = {
   'world.mode.legend': 'Ce vrei să joci?',
   'world.mode.single': 'Un joc',
   'world.mode.world': 'Lume',
+  'world.start.easy': 'Start ușor',
+  'world.start.medium': 'Start mediu',
+  'world.start.hard': 'Start greu',
+  'world.start.neighbours.some': {
+    one: '1 vecin, ușor de învins',
+    few: '{count} vecini, dintre care {easy} ușor de învins',
+    other: '{count} de vecini, dintre care {easy} ușor de învins',
+  },
+  'world.start.neighbours.none': {
+    one: '1 vecin, nu e ușor de învins',
+    few: '{count} vecini, niciunul ușor de învins',
+    other: '{count} de vecini, niciunul ușor de învins',
+  },
   'world.setup.yours.title': 'Lumea ta',
   'world.setup.yours.from': '{map} · pornind din {country}',
   'world.setup.yours.continue': 'Continuă să joci',
@@ -685,7 +698,7 @@ export const ro: Dictionary = {
   'world.setup.map.count': '{all} de țări',
   'world.setup.country': 'Țara ta',
   'world.setup.country.none': 'Nicio țară aleasă încă',
-  'world.setup.country.summary': '{country} · {level}',
+  'world.setup.country.summary': '{country} · {start}',
   'world.setup.country.pick': 'Alege pe hartă',
   'world.setup.how.title': 'Cum funcționează',
   'world.setup.how.body':
