@@ -135,6 +135,8 @@ A game where many players play noughts and crosses together on one big field, ea
   The build is made once and deployed to all of them, and the address of a deploy is only known after the deploy, so it isn't in the build: the Worker answers the pages of the app and puts the origin of the request in front of the picture (`server/page.ts`; the files of the build, `/assets/*` and the icons, never wake the Worker).
   So the address is right everywhere and after #36 without a change.
   Chosen over a build step per deploy (the build is shared) and over waiting for #36.
+  Later (#221, 2026-12-18): `Deploy` does build again, because the name of the Worker and the domain are fixed in a build (see Version 2 of the Cloudflare Vite plugin, under Architecture).
+  The origin is still added at request time: one Worker answers on more than one address (workers.dev and tttu.nl).
   The cost: a request for a page now runs the Worker (a few milliseconds; the free plan's 100,000 requests a day is far away for a family game), and a new address of the router has to be added to `PAGE_PATHS` and `runWorkerFirst` too (`scripts/page-config.test.ts` fails otherwise).
   Every address that is not a page is a file, and a page of an address the router doesn't know shows the start screen with a relative picture address, which no chat asks for.
   No `apple-touch-startup-image`: iOS makes its own splash from the icon and the dark background colour, and a picture of its own is only for when that turns out ugly on the iPad.

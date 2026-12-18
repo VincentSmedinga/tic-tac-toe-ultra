@@ -11,7 +11,7 @@ You play online and live, each on your own device, in a room with a code, togeth
 
 ## Local development
 
-You need Node 24 and pnpm 12.
+You need Node 24.22 or newer within 24, and pnpm 12.
 
 ```sh
 pnpm install
