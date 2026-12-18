@@ -48,6 +48,9 @@ A game where many players play noughts and crosses together on one big field, ea
 - **One Cloudflare Worker for the site and the rooms.** A Durable Object can't live in a Pages project, so the app is a Worker with static assets (`wrangler.jsonc`, `@cloudflare/vite-plugin`) and the rooms are Durable Objects in the same Worker; `pnpm dev` runs all of it in one Vite server.
   A pull request's preview is a Worker of its own (`tic-tac-toe-ultra-pr-<number>`, with its own rooms), deleted when the pull request closes, because Workers with Durable Objects get no version-URL previews.
   SQLite-backed Durable Objects run on the Workers Free plan; the WebSocket Hibernation API keeps an idle room free of duration charges.
+- **The Durable Object classes are declared in `exports`, not by `migrations`** (#221, 2026-12-18).
+  Why: version 2 of `@cloudflare/vite-plugin` reads only `cloudflare.config.ts`, which has `exports` and no `migrations`. The switch goes first and on its own, on the version of the plugin we know, because it can't be undone: Cloudflare refuses a later deploy with `migrations`.
+  Alternatives: switching in the same pull request as the plugin (two changes to production at once); staying on version 1 of the plugin with `migrations` (it still gets releases, so this can wait, but not for good).
 - **Production is at tttu.nl, on the Worker (#36).** Decided with Vincent on 2026-11-09.
   The domain is registered at mijn.host, which has a shared hosting package (DirectAdmin, Node.js through Passenger, MariaDB) for it, but the game doesn't run there: its rooms are Durable Objects that hold WebSockets, and that package keeps no process running and is not sure to pass WebSockets on, so it would mean a new server, rooms that a restart loses, and no preview per pull request.
   So the registration stays at mijn.host and the DNS of tttu.nl moves to Cloudflare (free plan): a Worker only gets a custom domain in a zone that is active on Cloudflare.

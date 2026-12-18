@@ -20,12 +20,15 @@
       { "name": "WORLD", "class_name": "World" },
     ],
   },
-  "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["Room"] },
-    { "tag": "v2", "new_sqlite_classes": ["Archive"] },
-    { "tag": "v3", "new_sqlite_classes": ["House"] },
-    { "tag": "v4", "new_sqlite_classes": ["World"] },
-  ],
+  // Every Durable Object class that lives, each with its storage. Cloudflare compares this with what
+  // it has and makes what is new. A class is only ever deleted or renamed by an entry that says so.
+  // It took over from `migrations` and there is no way back (docs/plan.md, Architecture).
+  "exports": {
+    "Room": { "type": "durable-object", "storage": "sqlite" },
+    "Archive": { "type": "durable-object", "storage": "sqlite" },
+    "House": { "type": "durable-object", "storage": "sqlite" },
+    "World": { "type": "durable-object", "storage": "sqlite" },
+  },
   // The Worker also answers the pages of the app (PAGE_PATHS in server/page.ts), to put the full
   // address of the picture of a link in them; page.test.ts keeps the two lists equal.
   "assets": {
