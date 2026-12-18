@@ -7,7 +7,7 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 
 - `src/online/route.ts` and `Link.tsx` are a minimal router on `history.pushState`: `/` the start screen, `/samen` the game on one screen, `/bot` a game against one to four bots (see [computer.md](computer.md)), with `/computer` as its old address, `/kamer/<code>` a room, `/huis/<code>` a house (see [house.md](house.md)), `/wereld/<id>` a world (see [world.md](world.md)), `/spellen`, `/spel/<id>`, `/statistieken`, `/instellingen`, `/info`.
 - The addresses stay Dutch in every language.
-- A new address goes in the router, in `PAGE_PATHS` and in `run_worker_first`, see [pwa.md](pwa.md).
+- A new address goes in the router, in `PAGE_PATHS` and in `runWorkerFirst`, see [pwa.md](pwa.md).
 - An old address stays in all three and in `OLD_PATHS` (`route.ts`), which puts the address of today in its place without a new history entry (`App.test.tsx`).
 - `StartScreen.tsx` is about one thing: "Nieuwe kamer", a room made with what the last one was made with (`getRoomChoice` in `identity.ts`, a classic room for two the first time). A line "2 spelers · 3 × 3, drie op een rij · Aanpassen" opens the number of players and the field picker. Joining with a code is one row, "Samen op één scherm" and "Tegen een bot" buttons, a line says whose name is used and links to the settings, and the last line links to Info.
 - "Aantal spelers" on the start screen and on `/samen` is `PlayerCount.tsx`: from two up to what the field takes (`maxPlayers`), with "Op dit veld kunnen hooguit {count} spelers." under it when that is fewer than twelve.

@@ -31,3 +31,6 @@ docs/reference/*.HEIC
 # Playwright
 playwright-report/
 test-results/
+
+# What `pnpm build` writes for Cloudflare, and its local state
+.cloudflare/

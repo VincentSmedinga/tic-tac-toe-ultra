@@ -13,6 +13,7 @@ export default defineConfig([
     '.claude/worktrees',
     'dist',
     'storybook-static',
+    '.cloudflare',
     'coverage',
     'docs/reference',
     'playwright-report',
