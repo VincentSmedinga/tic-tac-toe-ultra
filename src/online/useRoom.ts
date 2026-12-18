@@ -58,6 +58,7 @@ const STOPS_THE_GAME: readonly ErrorCode[] = [
   'game-started',
   'left',
   'invalid-message',
+  'app-too-old',
 ]
 
 interface HookState {
@@ -88,6 +89,7 @@ const FINAL_PROBLEMS: readonly RoomProblem[] = [
   'left',
   'you-left',
   'replaced',
+  'app-too-old',
 ]
 
 /** What the room refuses that the screen tells the player about, without stopping the game. */

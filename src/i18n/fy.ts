@@ -396,6 +396,7 @@ export const fy: Dictionary = {
   'problem.invitationOff': 'Der docht net ien mei: de útnoeging is ferfallen.',
   'problem.noRoom': 'It meitsjen fan de keamer slagge net. Noegje se nochris út.',
   'problem.generic': 'Der gie wat mis. Besykje it opnij.',
+  'problem.appTooOld': 'Ferfarskje de side om mei te dwaan mei bom en gom.',
   'problem.left': 'Do hast dit spultsje ferlitten, dus do kinst der net mear yn werom.',
 
   'online.label': 'Online spultsje',

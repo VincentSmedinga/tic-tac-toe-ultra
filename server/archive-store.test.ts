@@ -702,3 +702,28 @@ describe('the archive store', () => {
     })
   })
 })
+
+describe('a game with tools', () => {
+  it('is kept, listed and counted like any game', () => {
+    const store = new ArchiveStore(sqlOver(new DatabaseSync(':memory:')))
+    const config = { width: 7, height: 7, winLength: 5, players: ['X', 'O'], tools: true as const }
+    const moves = [
+      { player: 'X', x: 0, y: 0 },
+      { player: 'O', x: 0, y: 0, kind: 'erase' as const },
+      ...[0, 1, 2, 3].flatMap((x) => [
+        { player: 'X', x, y: 2 },
+        { player: 'O', x, y: 4 },
+      ]),
+      { player: 'X', x: 4, y: 2 },
+    ]
+    store.save({ ...WON, config, moves }, 1)
+    const kept = store.get(WON.id)
+    expect(kept?.config).toEqual(config)
+    expect(kept?.moves).toEqual(moves)
+    expect(store.list('hash-x', 1).games[0]).toMatchObject({ moves: moves.length })
+    if (!kept) throw new Error('the game was not kept')
+    const stats = computeStats([kept], 1)
+    expect(stats).toMatchObject({ games: 1, won: 1 })
+    expect(stats.kinds[0]?.winningCells.filter((count) => count > 0)).toHaveLength(5)
+  })
+})

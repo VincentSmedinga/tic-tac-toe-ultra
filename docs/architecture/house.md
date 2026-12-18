@@ -47,6 +47,11 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - The state has `worlds`: the worlds the house's people started (a game with `worldId`), newest first and at most ten (`WORLDS_SHOWN`), each with its id, its field and its players' names and shapes as the house knew them, with the `number` the house gives a name while that person is in its list (`house-session.test.ts`).
 - The house doesn't know how a world goes: the app asks each world (`GET /api/worlds/:id`, without a token) when the list of ids changes (`HouseDeps.worlds`, `HousePage.test.tsx`).
 
+## Tools in an invitation
+
+- `invite` takes `tools: true` for one game with the eraser and the bomb: only on a field `allowsTools` takes, never with `world` (`house-protocol.test.ts`).
+- The state's `invitation` says `tools` to everybody in it, and `createForHouse` makes the room with them, see [server.md](server.md), Tools (`house-session.test.ts`).
+
 ## Bots in an invitation
 
 - `invite` takes `bots` (#139): one to four (`MAX_BOTS`), each with a level, a character and a shape of its own, counted with the people against the twelve of a room and the field (`house-protocol.test.ts`); never with `world`.

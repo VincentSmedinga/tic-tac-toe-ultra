@@ -151,6 +151,18 @@ describe('RoomPage', () => {
     expect(screen.getByRole('button', { name: 'Opnieuw proberen' })).toBeVisible()
   })
 
+  it('asks to refresh the page, with no way to try again, when it is too old for the room', async () => {
+    const { socket, sockets } = await connected()
+    socket.receive({ type: 'error', error: 'invalid-message' })
+    socket.receive({ type: 'error', error: 'app-too-old' })
+    socket.closeFromServer(4409)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Ververs de pagina om mee te doen met bom en gum.',
+    )
+    expect(screen.queryByRole('button', { name: 'Opnieuw proberen' })).toBeNull()
+    expect(sockets).toHaveLength(1)
+  })
+
   describe('the way back to the room from the start screen', () => {
     it('is remembered once the room has given this player a seat', async () => {
       const { socket } = await connected()
@@ -772,6 +784,7 @@ describe.each([
     pick: 'Choose your shape',
     full: 'This room is full: all the seats are taken.',
     retry: 'Try again',
+    tooOld: 'Refresh the page to join a game with bomb and eraser.',
     gone: 'Circle is away for a moment… The game is waiting for them to come back.',
     youStart: 'You start',
     theirMove: "It is Circle's turn",
@@ -797,6 +810,7 @@ describe.each([
     pick: 'Kies dyn foarm',
     full: 'Dizze keamer sit fol: alle plakken binne beset.',
     retry: 'Opnij besykje',
+    tooOld: 'Ferfarskje de side om mei te dwaan mei bom en gom.',
     gone: 'Sirkel is efkes fuort… It spultsje wachtet op weromkomst.',
     youStart: 'Do begjinst',
     theirMove: 'Sirkel is oan de beurt',
@@ -846,6 +860,15 @@ describe.each([
     const { socket } = await connected()
     socket.receive({ type: 'error', error: 'room-full' })
     expect(await screen.findByRole('alert')).toHaveTextContent(text.full)
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('asks in the language to refresh the page when the app is too old for the room', async () => {
+    setLanguage(language)
+    const { socket } = await connected()
+    socket.receive({ type: 'error', error: 'app-too-old' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(text.tooOld)
+    expect(screen.queryByRole('button', { name: text.retry })).toBeNull()
     expect(dutchLeaks(language)).toEqual([])
   })
 

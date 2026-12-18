@@ -6,6 +6,7 @@ import {
   PLAYER_LIMITS,
   seatId,
   seatIndex,
+  allowsTools,
 } from './room.ts'
 
 describe('the most players a field takes', () => {
@@ -42,5 +43,14 @@ describe('the seats of a room', () => {
       expect(seatIndex(seatId(index))).toBe(index)
     expect(seatIndex('2')).toBeNaN()
     expect(seatIndex('Y')).toBeNaN()
+  })
+})
+
+describe('which fields are played with tools', () => {
+  it('is one of more than 36 cells, an outline counting the cells it has', () => {
+    expect(allowsTools({ width: 5, height: 7, winLength: 4 })).toBe(false)
+    expect(allowsTools({ width: 7, height: 7, winLength: 5 })).toBe(true)
+    expect(allowsTools({ width: 3, height: 13, winLength: 3 })).toBe(true)
+    expect(allowsTools(OUTLINE_FIELDS.pyramid)).toBe(true)
   })
 })

@@ -224,3 +224,14 @@ describe('the numbers after names that people share', () => {
     expect(nameNumbers(['Anna', 'Bas', 'anna', 'Anna'])).toEqual([undefined, undefined, 2, 3])
   })
 })
+
+describe('an invitation to a game with tools', () => {
+  const big = { width: 7, height: 7, winLength: 5 }
+  const invite = { type: 'invite', people: ['a'], field: big, tools: true }
+
+  it('is for a field of more than 36 cells, and never for a world', () => {
+    expect(parse(invite)).toEqual(invite)
+    expect(parse({ ...invite, field: { width: 3, height: 3, winLength: 3 } })).toBeNull()
+    expect(parse({ ...invite, world: true })).toBeNull()
+  })
+})

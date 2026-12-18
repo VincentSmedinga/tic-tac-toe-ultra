@@ -1,6 +1,6 @@
 import { FIRST_BOT, firstFreeShape, MAX_BOTS, playedAs } from '../shared/bots.ts'
 import { applyMove, chooseMove, replayGame } from '../shared/game/index.ts'
-import type { Bot, Cell, GameState, Move, Random } from '../shared/game/index.ts'
+import type { Bot, GameState, Move, Random } from '../shared/game/index.ts'
 import { DEFAULT_MAP } from '../shared/protocol.ts'
 import type { ErrorCode, StateMessage, StoredGame, StoredPlayer } from '../shared/protocol.ts'
 import { HOUSE_LIMIT, INVITATION_MS } from '../shared/house.ts'
@@ -100,6 +100,8 @@ export interface RoomState {
   field?: FieldSettings
   /** How many people may play; a room stored before this has two seats. */
   seatCount?: number
+  /** The rounds of this room are played with the eraser and the bomb. */
+  tools?: true
   /** The one who made the room (the first seat) has said "start", with fewer seats taken than there are. */
   started?: boolean
   round: number
@@ -168,8 +170,9 @@ export type RoomGame =
 export function newRoom(
   field: FieldSettings = CLASSIC_FIELD,
   seatCount: number = DEFAULT_PLAYERS,
+  tools?: true,
 ): RoomState {
-  return { field, seatCount, round: 0, seats: [], moves: [] }
+  return { field, seatCount, round: 0, seats: [], moves: [], ...(tools ? { tools } : {}) }
 }
 
 /** A room for a world its people play together, on this map: nobody has a country yet. */
@@ -205,9 +208,10 @@ export function newHouseRoom(
   field: FieldSettings,
   seats: readonly HouseRoomSeat[],
   house: string,
+  tools?: true,
 ): RoomState {
   return {
-    ...newRoom(field, seats.length),
+    ...newRoom(field, seats.length, tools),
     seats: seats.map((seat, index): Seat => {
       const id = seatId(index)
       if ('ai' in seat) return { id, ai: { ...seat.ai }, shape: seat.shape }
@@ -389,7 +393,7 @@ export function gameOf(room: RoomState): RoomGame {
   if (!isOn(room)) return { kind: 'waiting' }
   const shapes = shapesOf(room)
   if (!shapes) return { kind: 'choosing' }
-  const replayed = replayGame(roomConfig(room.round, shapes, fieldOf(room)), room.moves)
+  const replayed = replayGame(roomConfig(room.round, shapes, fieldOf(room), room.tools), room.moves)
   return replayed.ok ? { kind: 'game', game: replayed.state } : { kind: 'damaged' }
 }
 
@@ -402,14 +406,17 @@ function takenByOther(room: RoomState, token: string, shape: ShapeId): boolean {
  * Takes a seat, or gets the same one back when the token already has one; refuses somebody new when
  * every seat is taken or the game has been started with the people who were there. The
  * shape that was asked for (the one this browser had last time) is taken when it is free and the
- * player has none yet; otherwise it is left to them to choose.
+ * player has none yet; otherwise it is left to them to choose. A room with tools takes only an app
+ * that says it can play with them (`canUseTools`), also for a seat or a place it already has.
  */
 export function join(
   room: RoomState,
   token: string,
   name: string | undefined,
   shape?: ShapeId,
+  canUseTools?: true,
 ): Change {
+  if (room.tools === true && canUseTools !== true) return fail('app-too-old')
   const known = peopleOf(room).find((seat) => seat.token === token)
   if (known?.left !== undefined) return fail('left')
   if (known) {
@@ -808,13 +815,16 @@ export function removeBot(room: RoomState, token: string, seat: string): Change 
   return ok({ ...room, seats: room.seats.filter(({ id }) => id !== seat) })
 }
 
+/** What a move does where: a mark at the cell, or a tool. */
+export type RoomMove = Pick<Move, 'x' | 'y' | 'kind'>
+
 /** A move of the player with this token; only the engine decides whether it is allowed. */
-export function play(room: RoomState, token: string, cell: Cell): Change {
+export function play(room: RoomState, token: string, move: RoomMove): Change {
   const seat = seatOf(room, token)
   if (!seat) return fail('not-joined')
   // A seat given to a guest plays from the next round.
   if (seat.from !== undefined && seat.from > room.round) return fail('not-your-turn')
-  return playAt(room, seat, cell)
+  return playAt(room, seat, move)
 }
 
 /** The bot whose turn it is, or null when it is a person's turn or there is no game going on. */
@@ -833,18 +843,23 @@ export function playBot(room: RoomState, random: Random): Change | null {
   const current = gameOf(room)
   const bot = botToMove(room)
   if (!bot || current.kind !== 'game') return null
-  const cell = chooseMove(current.game, bot.shape, playedAs(bot.ai, fieldOf(room)), random)
-  return cell ? playAt(room, bot, cell) : null
+  const move = chooseMove(current.game, bot.shape, playedAs(bot.ai, fieldOf(room)), random)
+  return move ? playAt(room, bot, move) : null
 }
 
-function playAt(room: RoomState, seat: Seat, cell: Cell): Change {
+function playAt(room: RoomState, seat: Seat, { x, y, kind }: RoomMove): Change {
   if (room.lost !== undefined) return fail('game-over')
   const current = gameOf(room)
   if (current.kind === 'waiting') return fail('waiting-for-opponent')
   if (current.kind === 'choosing' || seat.shape === undefined) return fail('shape-needed')
   if (current.kind === 'damaged') return fail('room-damaged')
 
-  const result = applyMove(current.game, { player: seat.shape, x: cell.x, y: cell.y })
+  const result = applyMove(current.game, {
+    player: seat.shape,
+    x,
+    y,
+    ...(kind === undefined ? {} : { kind }),
+  })
   return result.ok ? ok({ ...room, moves: [...result.state.moves] }) : fail(result.error)
 }
 
@@ -865,6 +880,7 @@ export function rematch(room: RoomState, token: string): Change {
   return ok({
     field: room.field,
     seatCount: room.seatCount,
+    ...(room.tools === undefined ? {} : { tools: room.tools }),
     started: room.started,
     round: room.round + 1,
     seats: room.seats,
@@ -959,7 +975,7 @@ export function stateFor(
   // The game is there once everybody has a shape; a damaged room shows an empty board until
   // someone starts a rematch.
   const shapes = shapesOf(room)
-  const config = shapes ? roomConfig(room.round, shapes, fieldOf(room)) : undefined
+  const config = shapes ? roomConfig(room.round, shapes, fieldOf(room), room.tools) : undefined
   return {
     type: 'state',
     code,
@@ -967,6 +983,7 @@ export function stateFor(
     field: { ...fieldOf(room) },
     seats: seatCountOf(room),
     round: room.round,
+    ...(room.tools === undefined ? {} : { tools: room.tools }),
     players: room.seats.map((other) =>
       // A bot is never away: the room itself plays it.
       isBot(other)
