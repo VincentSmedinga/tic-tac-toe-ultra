@@ -5,8 +5,8 @@ The decisions are in [docs/plan.md](../plan.md), Against the computer.
 
 ## Where it lives
 
-- `chooseMove(state, player, bot, random)` (`shared/game/bot.ts`) answers with a cell, or null when it isn't that player's turn.
-- It is pure like the rest of the engine, only returns a move `applyMove` accepts, and asks the engine who wins (`completesLine`, through `tactics.ts`, which the analysis of a game uses too).
+- `chooseMove(state, player, bot, random)` (`shared/game/bot.ts`) answers with a move (a cell, and in a game with tools sometimes a `kind`), or null when it isn't that player's turn.
+- It is pure like the rest of the engine, only returns a move `applyMove` accepts once its `kind` is passed on, and asks the engine who wins (`completesLine`, through `tactics.ts`, which the analysis of a game uses too).
 - It takes its chance from the generator it is given: the same position and numbers give the same move.
 - It spends a fixed number of positions, never a time, so a slow device plays the same game as a fast one.
 - On one screen it runs in the app, in a Web Worker (`src/play/think.ts`, `bot.worker.ts`), with the page itself as the fallback.
@@ -70,6 +70,21 @@ The decisions are in [docs/plan.md](../plan.md), Against the computer.
 - Taking and blocking a win belong to the level, so every character does what its level does there.
 - There is no choice of character on a field of nine cells or fewer (`hasCharacters`); the computer is `balanced` there.
 - A new character is a name in `BOT_CHARACTERS`, its weights, its texts, and a test with a position in which it picks the cell that suits it.
+
+## Tools
+
+In a game with tools (`GameConfig.tools`) the eraser and the bomb are a last defence (`bot-tools.ts`; docs/plan.md, Bom en gum).
+A game without tools is played as before, with the same random numbers.
+
+- `medium` and `hard` first take a win of their own, and block a single cell to win on with a mark.
+- When the others have two or more such cells and one removal leaves them none, they make it: the eraser before the bomb, then the one that takes most from the others and least from themselves.
+  A removal that opens another line of theirs doesn't count.
+- When no removal does that, they play as without tools.
+- `easy` uses a tool 15 times in 100 when somebody else can win: any erase or bomb that breaks a line that is about to win.
+- Nobody looks ahead with tools, expects the others' tools or attacks with them.
+  `hard` does not solve a small position, since the solver knows nothing of tools.
+- A bomb can empty the whole field; the bot then looks at every cell.
+- `bot-tools.test.ts` has these positions and plays seeded games at every level.
 
 ## What it was measured against
 
@@ -247,3 +262,31 @@ Proposals only; none of this is changed.
   A proposal for the choice screen (#200): show the level of each squire next to its name, so that the 10 to 40 points the choice is worth are visible.
 - The draws are not helped by squires, so the question of #203 (a country's character varying per battle) stands as it was; this measurement says nothing against C ("wait until the family has played worlds with squires") and nothing for A or B, since a person with a squire was not measured.
 - A bot country with a hard squire is much stronger than the same country alone (a medium country against a hard attacker: 72 wins of 200 for the attacker alone, 41 helped); if that is too strong when a bot takes your countries, the defender's helper could be capped at its leader's level, which a later issue could decide.
+
+### Tools: the eraser and the bomb (#227)
+
+`node scripts/bot-games.ts --tools` on 2026-12-19 (Node 24.16, Apple M5), with fixed seeds.
+100 games a row, two `hard` 40 on 7 × 7 and 12 on 15 × 15, twelve players 20.
+"Turns" counts a tool move as a turn; erasers and bombs are the number used in a game; "without / with" is the same row without and with tools.
+
+| Field         | Players         | Won without / with | Turns     | Erasers, bombs with |
+| ------------- | --------------- | ------------------ | --------- | ------------------- |
+| 7 × 7, five   | 2 easy          | 86 % / 90 %        | 24 / 27   | 0.1, 0.2            |
+| 7 × 7, five   | 2 medium        | 14 % / 2 %         | 31 / 49   | 0.2, 0.1            |
+| 7 × 7, five   | 2 hard          | 50 % / 0 %         | 23 / 53   | 0.5, 0.5            |
+| 7 × 7, five   | medium and easy | 97 % / 95 %        | 14 / 16   | 0.1, 0.1            |
+| 7 × 7, five   | 3 medium        | 14 % / 1 %         | 40 / 61   | 2.2, 1.6            |
+| 15 × 15, five | 2 easy          | 100 % / 100 %      | 23 / 26   | 0.2, 0.3            |
+| 15 × 15, five | 2 medium        | 85 % / 56 %        | 64 / 141  | 1.2, 1.0            |
+| 15 × 15, five | 2 hard          | 92 % / 92 %        | 62 / 88   | 1.5, 1.5            |
+| 15 × 15, five | medium and easy | 100 % / 100 %      | 13 / 14   | 0.1, 0.1            |
+| 15 × 15, five | 3 medium        | 99 % / 98 %        | 45 / 70   | 2.9, 2.9            |
+| 19 × 19, five | 12 easy         | 0 % / 0 %          | 287 / 361 | 0.0, 0.1            |
+| 19 × 19, five | 12 medium       | 0 % / 0 %          | 335 / 429 | 11.5, 10.7          |
+| 19 × 19, five | 12 hard         | 0 % / 0 %          | 331 / 418 | 11.9, 11.6          |
+
+- The rest of every game that isn't won is a draw.
+- Defending with tools makes games between equal bots longer and more often drawn: on 7 × 7 two `medium` or `hard` bots, or three `medium`, hardly ever win any more.
+- `medium` still beats `easy` about as often.
+- The slowest move with twelve players went from 1.8 to 1.9 ms at `medium` and from 1.9 to 5.8 ms at `hard`; `easy` did not get slower.
+- People playing with tools against bots were not measured.
