@@ -1,5 +1,5 @@
 // The deployed style guide: a Worker of its own with static assets and no code, apart from the
-// game's one (wrangler.jsonc). CI deploys storybook-static with it, as tic-tac-toe-ultra-styleguide
+// game's one (cloudflare.config.ts). CI deploys storybook-static with it, as tic-tac-toe-ultra-styleguide
 // for main and tic-tac-toe-ultra-styleguide-pr-<number> for a pull request (--name).
 {
   "name": "tic-tac-toe-ultra-styleguide",

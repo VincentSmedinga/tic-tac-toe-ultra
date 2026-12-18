@@ -52,6 +52,7 @@
     "@types/topojson-client": "^3.1.5",
     "@types/topojson-specification": "^1.0.5",
     "@vitejs/plugin-react": "^6.3.1",
+    "cf": "~1.1.0",
     "d3-delaunay": "^6.0.6",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",

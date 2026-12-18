@@ -58,7 +58,7 @@ Node 24 and pnpm 12 (`corepack enable` or a global pnpm).
 
 - `pnpm install`: install dependencies.
 - `pnpm dev`: start the app and the Worker on http://localhost:5173.
-- `pnpm build`: typecheck and build the app and the Worker into `dist/`.
+- `pnpm build`: typecheck and build the app and the Worker into `.cloudflare/output/`.
 - `pnpm preview`: serve the build (app and Worker) as Cloudflare does.
 - `pnpm check`: everything CI checks, except the build: types, lint, formatting and tests.
 - `pnpm typecheck`, `pnpm lint` (ESLint: strict type-checked TypeScript, React hooks, a11y), `pnpm format` / `pnpm format:check` (Prettier).
@@ -115,7 +115,7 @@ Read the file for the area you work in before changing it:
 - Never put a gap or a border on `.cell` (`Board.test.tsx`, `src/styles/board-lines.test.ts`).
 - A shape's colour change must pass `src/styles/palette.test.ts`; run `pnpm icons` after changing a shape or a colour.
 - Keep `public/appearance.js` in sync with `look.ts`, `scheme.ts` and `language.ts`.
-- A new address goes in the router, in `PAGE_PATHS` and in `run_worker_first` (`scripts/page-config.test.ts`).
+- A new address goes in the router, in `PAGE_PATHS` and in `runWorkerFirst` (`scripts/page-config.test.ts`).
 - A new screen has to look right in all three looks, light and dark, and has component tests in English and Frisian.
 - A new part or state that people see gets a story in the same pull request; nothing in the game imports a story.
 - An animation uses only transforms, opacity and SVG strokes, and never holds the game up, see [motion.md](docs/architecture/motion.md).
@@ -148,7 +148,7 @@ These are this project's settings.
   The settings are in `.github/dependabot.yml`.
 - **Operator:**
   - environments: production at `https://tttu.nl` and its workers.dev address;
-  - deploy: every merge to `main` runs the `Deploy` job of the `CI` workflow, which publishes with `wrangler deploy` and checks the page and `/api/health` on both addresses; follow it with `gh run list --workflow CI --branch main` and `gh run view`; a deploy that failed on a time-out or a broken connection may be run again once;
+  - deploy: every merge to `main` runs the `Deploy` job of the `CI` workflow, which publishes with `cf deploy` and checks the page and `/api/health` on both addresses; follow it with `gh run list --workflow CI --branch main` and `gh run view`; a deploy that failed on a time-out or a broken connection may be run again once;
   - data commands: none;
   - checks on the site: those of the `Deploy` job;
   - releases and release notes: none;

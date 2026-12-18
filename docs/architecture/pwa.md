@@ -26,5 +26,5 @@ The decisions are in [docs/plan.md](../plan.md), Decisions (installable, service
 
 - The Worker answers the pages of the app (`server/page.ts`) and puts the address of the request in front of the picture's address, so one build is right for a preview, production and a later domain.
 - The files themselves never wake the Worker.
-- `PAGE_PATHS` in `server/page.ts` and `run_worker_first` in `wrangler.jsonc` repeat the router's addresses. Add a new address to the router and to both; `scripts/page-config.test.ts` fails otherwise.
+- `PAGE_PATHS` in `server/page.ts` and `runWorkerFirst` in `cloudflare.config.ts` repeat the router's addresses. Add a new address to the router and to both; `scripts/page-config.test.ts` fails otherwise.
 - An installed app on iOS has its own storage, apart from Safari: another token, name and last room.

@@ -3,7 +3,7 @@ import type { House } from './house.ts'
 import type { Room } from './room.ts'
 import type { World } from './world.ts'
 
-/** The bindings of the Worker, as set in wrangler.jsonc. */
+/** The bindings of the Worker, as set in cloudflare.config.ts. */
 export interface Env {
   ROOM: DurableObjectNamespace<Room>
   ARCHIVE: DurableObjectNamespace<Archive>
