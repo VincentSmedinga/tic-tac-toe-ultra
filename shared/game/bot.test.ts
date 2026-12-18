@@ -3,7 +3,7 @@ import { Solver } from './analysis.ts'
 import { BOT_CHARACTERS } from './bot-value.ts'
 import type { BotCharacter } from './bot-value.ts'
 import { BOT_LEVELS, chooseMove } from './bot.ts'
-import type { Bot, BotLevel, Random } from './bot.ts'
+import type { Bot, BotLevel, BotMove, Random } from './bot.ts'
 import { applyMove, createGame, mover } from './game.ts'
 import type { Cell, GameConfig, GameState, PlayerId } from './game.ts'
 import { OUTLINES } from './outline.ts'
@@ -32,9 +32,10 @@ function field(size: number, winLength: number, players = 2): GameConfig {
   return { width: size, height: size, winLength, players: PLAYERS.slice(0, players) }
 }
 
-function play(state: GameState, { x, y }: Cell): GameState {
+function play(state: GameState, { x, y, kind }: BotMove): GameState {
   if (state.status.kind !== 'playing') throw new Error('the game is over')
-  const result = applyMove(state, { player: state.status.next, x, y })
+  const move = { player: state.status.next, x, y, ...(kind === undefined ? {} : { kind }) }
+  const result = applyMove(state, move)
   if (!result.ok) throw new Error(`${result.error} at ${x.toString()},${y.toString()}`)
   return result.state
 }
@@ -52,7 +53,7 @@ function position(config: GameConfig, ...marks: [number, number][][]): GameState
   return state
 }
 
-function choose(state: GameState, bot: Bot, random: Random = first): Cell {
+function choose(state: GameState, bot: Bot, random: Random = first): BotMove {
   if (state.status.kind !== 'playing') throw new Error('the game is over')
   const cell = chooseMove(state, state.status.next, bot, random)
   if (!cell) throw new Error('no move')

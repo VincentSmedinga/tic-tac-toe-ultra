@@ -449,6 +449,13 @@ These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
   Alternative: leaving them out or counting them apart, which needs a second set of numbers.
 - **No tools together with a helper** (2026-12-18, #225).
   Why: teams only exist in worlds, which have no tools.
+- **A bot uses a tool as a last defence** (2026-12-18, #224).
+  `medium` and `hard` remove only when the others have two or more cells to win on and one removal takes them all away, the eraser before the bomb; `easy` uses one now and then.
+  Why: bots can then play a game with bom en gum, at little cost; looking ahead with tools would nearly double the moves to try in every position.
+  Alternatives: no bots in such a game, or bots that never use a tool.
+- **`easy` uses a tool 15 times in 100 when somebody else can win, on any line that is about to win** (2026-12-19, #227).
+  Why: it is seen now and then without saving `easy` often, and a removal that breaks a line never looks senseless.
+  Alternative: any allowed target.
 - **An app that can't play with tools is turned away from a room with them** (2026-12-18, #226).
   Why: it would read an erase as a mark and show a wrong board.
   It says in `join` that it can; the server can't show an app from before a new sentence, so the server goes live before the screens that can play.

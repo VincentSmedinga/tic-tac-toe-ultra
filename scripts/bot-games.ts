@@ -5,7 +5,8 @@
  * 15x15` only the rows whose name has that text in it. The results are in
  * docs/architecture/computer.md, "What it was measured against". `--teams` plays the battles of a
  * world with squires instead (bot-teams.ts, "Teams" there), 200 games a row unless `--games` says
- * otherwise.
+ * otherwise. `--tools` plays 7 × 7 and 15 × 15 with and without the eraser and the bomb, and twelve
+ * players on 19 × 19 for the time a move takes ("Tools" there).
  *
  * The games are the same every time: every game has its own seed, and the seats and characters move
  * round one place each game, so no seat or character is favoured. The time a move takes is measured
@@ -17,7 +18,20 @@ import { applyMove, BOT_CHARACTERS, chooseMove, createGame, Solver } from '../sh
 import type { Bot, BotLevel, GameConfig, GameState } from '../shared/game/index.ts'
 import { playTeamGame, seeded, teamRows, timedMove } from './bot-teams.ts'
 
-const PLAYERS = ['cross', 'circle', 'square', 'diamond', 'star', 'plus', 'heart', 'moon']
+const PLAYERS = [
+  'cross',
+  'circle',
+  'square',
+  'diamond',
+  'star',
+  'plus',
+  'heart',
+  'moon',
+  'triangle',
+  'drop',
+  'cloud',
+  'sun',
+]
 
 interface Field {
   readonly name: string
@@ -45,6 +59,8 @@ interface Row {
   readonly seats: readonly Seat[]
   /** Whether the characters move round too, or stay with their seat. */
   readonly characters: boolean
+  /** Whether the game is played with the eraser and the bomb. */
+  readonly tools?: true
 }
 
 /** Everyone at one level, with the characters in turn. */
@@ -124,10 +140,44 @@ function rows(): Row[] {
   return all
 }
 
+/** The rows of `--tools`: every one without and with the eraser and the bomb. */
+function toolRows(): Row[] {
+  const table: Omit<Row, 'tools'>[] = []
+  for (const field of [FIELDS.small, FIELDS.big]) {
+    for (const level of ['easy', 'medium', 'hard'] as const) {
+      table.push({ name: `2 ${level}`, field, seats: everyone(level, 2), characters: true })
+    }
+    table.push({
+      name: 'medium and easy',
+      field,
+      seats: (['medium', 'easy'] as const).map((level) => ({
+        bot: { level, character: 'balanced' },
+        name: level,
+      })),
+      characters: true,
+    })
+    table.push({ name: '3 medium', field, seats: everyone('medium', 3), characters: true })
+  }
+  for (const level of ['easy', 'medium', 'hard'] as const) {
+    table.push({
+      name: `12 ${level}`,
+      field: FIELDS.biggest,
+      seats: Array.from({ length: 12 }, () => ({
+        bot: { level, character: 'balanced' },
+        name: level,
+      })),
+      characters: true,
+    })
+  }
+  return table.flatMap((row) => [row, { ...row, tools: true }])
+}
+
 interface Outcome {
   readonly winner: string | null
   readonly moves: number
   readonly slowest: number
+  readonly erases: number
+  readonly bombs: number
 }
 
 /** One game: seat `i` of the row sits at place `(i + game) % n`, and so does its character. */
@@ -141,7 +191,11 @@ function play(row: Row, game: number): Outcome {
     const character = BOT_CHARACTERS[(place + game) % BOT_CHARACTERS.length] ?? 'balanced'
     return { ...seat, bot: { ...seat.bot, character } }
   }
-  const config: GameConfig = { ...row.field, players: PLAYERS.slice(0, count) }
+  const config: GameConfig = {
+    ...row.field,
+    players: PLAYERS.slice(0, count),
+    ...(row.tools === true ? { tools: true } : {}),
+  }
   let state: GameState = createGame(config)
   const solver = new Solver(config, 0)
   let slowest = 0
@@ -160,7 +214,8 @@ function play(row: Row, game: number): Outcome {
   }
   const winner =
     state.status.kind === 'won' ? at(config.players.indexOf(state.status.winner)).name : null
-  return { winner, moves: state.moveCount, slowest }
+  const used = (tool: string) => state.moves.filter(({ kind }) => kind === tool).length
+  return { winner, moves: state.moveCount, slowest, erases: used('erase'), bombs: used('bomb') }
 }
 
 /** A name without spaces, with x for ×, in small letters: `15x15` finds "15 × 15". */
@@ -177,6 +232,7 @@ const { values } = parseArgs({
     games: { type: 'string' },
     only: { type: 'string', default: '' },
     teams: { type: 'boolean', default: false },
+    tools: { type: 'boolean', default: false },
   },
 })
 const games = Number(values.games ?? (values.teams ? '200' : '100'))
@@ -187,7 +243,7 @@ console.log()
 if (values.teams) {
   printTeams()
 } else {
-  printRows()
+  printRows(values.tools ? toolRows() : rows())
 }
 
 /** The battles with squires: the attacker's wins, losses and draws, row by row. */
@@ -215,22 +271,31 @@ function printTeams(): void {
   }
 }
 
-function printRows(): void {
+function printRows(all: readonly Row[]): void {
   // A first game, so that the times are not those of code that is still being compiled.
-  const [warmUp] = rows()
+  const [warmUp] = all
   if (warmUp !== undefined) play(warmUp, 0)
-  console.log('| Field | Players | Won | Drawn | Moves | Wins | Slowest move |')
-  console.log('| --- | --- | --- | --- | --- | --- | --- |')
-  for (const row of rows()) {
-    if (!plain(`${row.field.name} ${row.name}`).includes(plain(values.only))) continue
+  // With `--tools` there are columns for the tool moves a game.
+  const extra = (cells: string[]): string => (values.tools ? `${cells.join(' | ')} | ` : '')
+  console.log(
+    `| Field | Players | ${extra(['Tools'])}Won | Drawn | Moves | Wins | ${extra(['Erasers', 'Bombs'])}Slowest move |`,
+  )
+  console.log(`|${' --- |'.repeat(values.tools ? 10 : 7)}`)
+  for (const row of all) {
+    const tools = row.tools === true ? 'with tools' : 'without'
+    if (!plain(`${row.field.name} ${row.name} ${tools}`).includes(plain(values.only))) continue
     const wins = new Map<string, number>()
     let won = 0
     let moves = 0
     let slowest = 0
+    let erases = 0
+    let bombs = 0
     for (let game = 0; game < games; game++) {
       const outcome = play(row, game)
       moves += outcome.moves
       slowest = Math.max(slowest, outcome.slowest)
+      erases += outcome.erases
+      bombs += outcome.bombs
       if (outcome.winner === null) continue
       won++
       wins.set(outcome.winner, (wins.get(outcome.winner) ?? 0) + 1)
@@ -241,7 +306,7 @@ function printRows(): void {
         ? names.map((name) => `${name} ${(wins.get(name) ?? 0).toString()}`).join(', ')
         : ''
     console.log(
-      `| ${row.field.name} | ${row.name} | ${percent(won, games)} | ${percent(games - won, games)} | ${Math.round(moves / games).toString()} | ${byName} | ${slowest.toFixed(1)} ms |`,
+      `| ${row.field.name} | ${row.name} | ${extra([tools])}${percent(won, games)} | ${percent(games - won, games)} | ${Math.round(moves / games).toString()} | ${byName} | ${extra([(erases / games).toFixed(1), (bombs / games).toFixed(1)])}${slowest.toFixed(1)} ms |`,
     )
   }
 }
