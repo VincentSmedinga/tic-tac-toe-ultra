@@ -23,7 +23,12 @@ function fakeHouse() {
   let time = 0
   let touched = 0
   let data: HouseData = EMPTY_HOUSE
-  const rooms: { field: unknown; seats: HouseRoomSeat[]; world: MapId | undefined }[] = []
+  const rooms: {
+    field: unknown
+    seats: HouseRoomSeat[]
+    world: MapId | undefined
+    tools?: true
+  }[] = []
   let roomsFail = false
   let ids = 0
   const known = new Set<string>()
@@ -50,9 +55,9 @@ function fakeHouse() {
     save: (next) => {
       data = next
     },
-    makeRoom: (field, seats, world) => {
+    makeRoom: (field, seats, world, tools) => {
       if (roomsFail) return Promise.resolve(null)
-      rooms.push({ field, seats, world })
+      rooms.push({ field, seats, world, ...(tools === undefined ? {} : { tools }) })
       return Promise.resolve(`BCD${'FGHJKLMNPQRSTVWXZ'[rooms.length - 1] ?? 'Z'}`)
     },
     newId: () => `new-${(ids += 1).toString()}`,
@@ -718,5 +723,21 @@ describe('the rooms of a house', () => {
     const { house, cor } = await playing()
     house.session.report('ZZZZ', { kind: 'over', round: 0, winner: null })
     expect(statuses(house.lastState(cor))).toEqual(['Anna playing', 'Bas playing', 'Cor free'])
+  })
+})
+
+describe('inviting to a game with tools', () => {
+  it('tells everybody who is invited, and makes the room with them', async () => {
+    const house = fakeHouse()
+    const anna = house.connect('1')
+    const bas = house.connect('2')
+    await house.say(anna, { type: 'join', token: tokenA, name: 'Anna', shape: 'heart' })
+    await house.say(bas, { type: 'join', token: tokenB, name: 'Bas', shape: 'star' })
+    const field = { width: 7, height: 7, winLength: 5 }
+    await house.say(anna, { type: 'invite', people: ['2'], field, tools: true })
+    expect(house.lastState(anna)?.invitation?.tools).toBe(true)
+    expect(house.lastState(bas)?.invitation?.tools).toBe(true)
+    await house.say(bas, { type: 'answer', yes: true })
+    expect(house.rooms).toMatchObject([{ field, tools: true }])
   })
 })
