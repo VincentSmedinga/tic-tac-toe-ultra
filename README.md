@@ -11,7 +11,7 @@ You play online and live, each on your own device, in a room with a code, togeth
 
 ## Local development
 
-You need Node 24 and pnpm 12.
+You need Node 26.12 or newer and pnpm 12. Node no longer ships corepack, so install pnpm by itself, for example with `npm install -g pnpm@12` or Homebrew.
 
 ```sh
 pnpm install
