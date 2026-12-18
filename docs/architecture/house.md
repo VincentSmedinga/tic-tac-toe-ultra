@@ -5,7 +5,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 
 ## Server
 
-- A house is a Durable Object of its own (`server/house.ts`, SQLite storage, WebSocket Hibernation API), bound as `HOUSE` in `wrangler.jsonc`.
+- A house is a Durable Object of its own (`server/house.ts`, SQLite storage, WebSocket Hibernation API), bound as `HOUSE` in `cloudflare.config.ts`.
 - `house-logic.ts` holds the rules as pure functions (`join`, `choose`, `invite`, `remove`, `stateFor`), tested without Cloudflare (`house-logic.test.ts`).
 - `house-session.ts` decides what happens on a message or a closed socket, through a `HouseHost` that the Durable Object implements and `house-session.test.ts` fakes.
 - Who is on a socket (`Member`: token, name, shape, when they came in) lives in the socket's attachment; the storage holds the code, when it was last touched, and `HouseData`: the running invitations and the games it made (the newest 50, `GAMES_KEPT`).

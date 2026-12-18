@@ -45,12 +45,16 @@ A game where many players play noughts and crosses together on one big field, ea
     Why: a game with bots is a real game the family played, but a shape's numbers are about the people who play it, and a bot's wins under a shape would be credited to whoever plays that shape another time.
     Alternatives: leaving games with bots out altogether (they are real games); counting bots apart (a new part of the page Statistieken, which nobody designed).
 - **TypeScript, React and Vite on Cloudflare.** The same set-up as [Blokhut](https://github.com/VincentSmedinga/blokhut): pnpm, Node 24, Vitest, Playwright, Storybook, Cloudflare, Conventional Commits, pull requests only. Realtime through Durable Objects.
-- **One Cloudflare Worker for the site and the rooms.** A Durable Object can't live in a Pages project, so the app is a Worker with static assets (`wrangler.jsonc`, `@cloudflare/vite-plugin`) and the rooms are Durable Objects in the same Worker; `pnpm dev` runs all of it in one Vite server.
+- **One Cloudflare Worker for the site and the rooms.** A Durable Object can't live in a Pages project, so the app is a Worker with static assets (`cloudflare.config.ts`, `@cloudflare/vite-plugin`) and the rooms are Durable Objects in the same Worker; `pnpm dev` runs all of it in one Vite server.
   A pull request's preview is a Worker of its own (`tic-tac-toe-ultra-pr-<number>`, with its own rooms), deleted when the pull request closes, because Workers with Durable Objects get no version-URL previews.
   SQLite-backed Durable Objects run on the Workers Free plan; the WebSocket Hibernation API keeps an idle room free of duration charges.
 - **The Durable Object classes are declared in `exports`, not by `migrations`** (#221, 2026-12-18).
   Why: version 2 of `@cloudflare/vite-plugin` reads only `cloudflare.config.ts`, which has `exports` and no `migrations`. The switch goes first and on its own, on the version of the plugin we know, because it can't be undone: Cloudflare refuses a later deploy with `migrations`.
   Alternatives: switching in the same pull request as the plugin (two changes to production at once); staying on version 1 of the plugin with `migrations` (it still gets releases, so this can wait, but not for good).
+- **Version 2 of the Cloudflare Vite plugin, with `cloudflare.config.ts` and the `cf` CLI** (#221, 2026-12-18).
+  CI builds once more in `Deploy`, because the name of the Worker and the domain are fixed in a build.
+  Why: version 1 of the plugin doesn't stay the current one, and version 2 reads only the new file; `wrangler deploy` can't deploy what it builds.
+  Alternatives: staying on version 1 for now (it still gets releases, and `cf` was ten days old); changing the name and domain in the built files instead of building again (not documented by Cloudflare).
 - **Production is at tttu.nl, on the Worker (#36).** Decided with Vincent on 2026-11-09.
   The domain is registered at mijn.host, which has a shared hosting package (DirectAdmin, Node.js through Passenger, MariaDB) for it, but the game doesn't run there: its rooms are Durable Objects that hold WebSockets, and that package keeps no process running and is not sure to pass WebSockets on, so it would mean a new server, rooms that a restart loses, and no preview per pull request.
   So the registration stays at mijn.host and the DNS of tttu.nl moves to Cloudflare (free plan): a Worker only gets a custom domain in a zone that is active on Cloudflare.
@@ -131,7 +135,9 @@ A game where many players play noughts and crosses together on one big field, ea
   The build is made once and deployed to all of them, and the address of a deploy is only known after the deploy, so it isn't in the build: the Worker answers the pages of the app and puts the origin of the request in front of the picture (`server/page.ts`; the files of the build, `/assets/*` and the icons, never wake the Worker).
   So the address is right everywhere and after #36 without a change.
   Chosen over a build step per deploy (the build is shared) and over waiting for #36.
-  The cost: a request for a page now runs the Worker (a few milliseconds; the free plan's 100,000 requests a day is far away for a family game), and a new address of the router has to be added to `PAGE_PATHS` and `run_worker_first` too (`scripts/page-config.test.ts` fails otherwise).
+  Later (#221, 2026-12-18): `Deploy` does build again, because the name of the Worker and the domain are fixed in a build (see Version 2 of the Cloudflare Vite plugin, under Architecture).
+  The origin is still added at request time: one Worker answers on more than one address (workers.dev and tttu.nl).
+  The cost: a request for a page now runs the Worker (a few milliseconds; the free plan's 100,000 requests a day is far away for a family game), and a new address of the router has to be added to `PAGE_PATHS` and `runWorkerFirst` too (`scripts/page-config.test.ts` fails otherwise).
   Every address that is not a page is a file, and a page of an address the router doesn't know shows the start screen with a relative picture address, which no chat asks for.
   No `apple-touch-startup-image`: iOS makes its own splash from the icon and the dark background colour, and a picture of its own is only for when that turns out ugly on the iPad.
 - **The board is a grid of lines, not a field of boxes.** The # of tic-tac-toe: a line _between_ every two columns and every two rows and none around the field (a 3×3 has two lines across and two down), so the field has no edge to fall off, which also suits the bigger fields and the field that grows (#44).
@@ -447,7 +453,7 @@ The people who make the game need to see its design in one place: all the shapes
 - **Decision: Storybook, not a page of our own.** The same tool as [Blokhut](https://github.com/VincentSmedinga/blokhut), so there is one way of working for both projects.
   A static page would have meant writing a toolbar, a viewport switch and an accessibility check ourselves; Storybook has them (the `viewport` toolbar for a phone and a tablet, the accessibility addon for each story).
   The price is dependency weight: `storybook`, `@storybook/react-vite`, `@storybook/addon-a11y` and its ESLint plugin, all `devDependencies`, so `pnpm install` is a little slower and nothing else changes: Storybook has a config of its own (`.storybook/`, with a Vite config without the Cloudflare plugin), so `pnpm dev` and `pnpm build` of the game are untouched.
-  We checked: the game's `dist/client` is byte for byte the same with and without it, and CI checks that `dist` holds no Storybook.
+  We checked: the game's build is byte for byte the same with and without it, and CI checks that the build holds no Storybook.
 - **Not in the game's build.** The stories (`*.stories.tsx`) sit next to the part they show and nothing in the game imports one; Vite only bundles what the entry point imports. The foundation pages that belong to no part (the shapes, the tokens, the buttons and cards) are in `src/styleguide/`.
 - **The real mechanism.** The two switches in the toolbar, Thema and Licht of donker, set `data-look` and `data-scheme` on `<html>` with the game's own `applyLook` and `applyScheme`, so the looks are the ones of the game (`src/styles.css`), not a copy.
   The settings story has the game's real controls, which change the same two attributes: the toolbar follows them.

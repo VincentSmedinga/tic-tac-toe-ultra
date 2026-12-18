@@ -22,16 +22,18 @@ Read this before changing a workflow, a deploy or how a pull request shows scree
 
 ## Deploys
 
-- The app is a Cloudflare Worker with static assets (`wrangler.jsonc`, the Worker in `server/index.ts`, built with `@cloudflare/vite-plugin`).
-- The Durable Object classes are declared in `exports` of `wrangler.jsonc`, not by `migrations` (`scripts/page-config.test.ts`); a new class is a new entry there and a binding.
+- The app is a Cloudflare Worker with static assets (`cloudflare.config.ts`, the Worker in `server/index.ts`, built with `@cloudflare/vite-plugin` into `.cloudflare/output/`).
+- The Durable Object classes are declared in `exports` of `cloudflare.config.ts`, not by `migrations` (`scripts/page-config.test.ts`); a new class is a new entry there and a binding.
 - There is no way back to `migrations`: revert such a change and the deploy fails, so a fix keeps `exports`.
-- The `Deploy` job puts the build that `Checks` made on Cloudflare with `wrangler deploy`.
+- The name of the Worker and the domain come from `WORKER_NAME` and `PRODUCTION_DOMAIN` when the app is built, and are fixed in the build. Without a name it is `tic-tac-toe-ultra-local`.
+- The `Deploy` job therefore builds the commit that `Checks` tested once more, and puts that on Cloudflare with `cf deploy --prebuilt`.
+- `wrangler` is still there for the style guide and for deleting previews (`preview-cleanup.yml`).
 - A ready pull request is a Worker of its own, `tic-tac-toe-ultra-pr-<number>`; CI comments its address on the pull request, and `preview-cleanup.yml` deletes it when the pull request closes.
 - `main` is production, `tic-tac-toe-ultra`, at https://tttu.nl and its workers.dev address.
-- Only the deploy of `main` adds the domain, from the repository variable `PRODUCTION_DOMAIN`, as a custom domain in `routes` of the built `wrangler.json`; `wrangler.jsonc` has no `routes`, so a preview never claims it.
+- Only the deploy of `main` adds the domain, from the repository variable `PRODUCTION_DOMAIN`, as a custom domain in `domains`; a preview is built without it, so it never claims it.
 - With the variable empty, production is only on workers.dev.
-- `wrangler.jsonc` says `workers_dev: true`, because wrangler turns the workers.dev address off for a Worker that has `routes`.
-- The deploy takes the workers.dev address from wrangler's targets by its `https://`: the domain is a target too, written as `tttu.nl (custom domain)`.
+- `cloudflare.config.ts` says `workersDev: true`, because a Worker with a domain otherwise has no workers.dev address.
+- The deploy takes the workers.dev address from the deploy's targets by its `https://`: the domain is a target too, written as `tttu.nl (custom domain)`.
 - The token needs Zone · Workers Routes · Edit and Zone · DNS · Edit for tttu.nl for the domain, next to Account · Workers Scripts · Edit.
 - The DNS of tttu.nl is on Cloudflare; the registration is at mijn.host, and so are the name servers it points to and DNSSEC.
 - After a deploy it checks that the page and `/api/health` answer on the workers.dev address, and for production on the domain too, for up to five minutes, because a new certificate takes a while.
