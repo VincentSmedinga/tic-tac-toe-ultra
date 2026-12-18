@@ -93,6 +93,11 @@ export function analyseGame(
   const along = replayStates(config, moves)
   if (!along.ok) return null
   const { states } = along
+  // A game with tools gets no ranks: "you did not block" is wrong while a player holds a tool.
+  if (config.tools === true) {
+    const unjudged: MoveAnalysis = { rank: null, certainty: 'tactical', value: null, better: [] }
+    return { moves: moves.map(() => unjudged), certainty: 'tactical' }
+  }
 
   const results: MoveAnalysis[] = []
   const solver =

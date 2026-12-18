@@ -4,11 +4,14 @@
  * the server run exactly the same rules. Classic tic-tac-toe is `{ width: 3, height: 3,
  * winLength: 3, players: ['X', 'O'] }`. With an `outline` (outline.ts) only some cells of the
  * `width` × `height` box exist. A side can have a helper: two controllers take turns making that
- * side's marks, all with the side's shape (see `GameConfig.helpers`).
+ * side's marks, all with the side's shape (see `GameConfig.helpers`). In a game with tools a move
+ * can also take marks off the field (tools.ts).
  */
 import { canStillWin } from './dead.ts'
 import { cellCount, hasCell, OUTLINES } from './outline.ts'
 import type { OutlineId } from './outline.ts'
+import { anyToolsLeft, removedBy, toolsLeft } from './tools.ts'
+import type { Pawn, Tool } from './tools.ts'
 
 /** Who plays: the engine only knows this id; which shape a player gets is up to the app. */
 export type PlayerId = string
@@ -32,6 +35,11 @@ export interface GameConfig {
    * helper its own marks alternate leader, helper, leader, helper, starting with the leader.
    */
   readonly helpers?: readonly PlayerId[]
+  /**
+   * The game is played with tools: every player has one eraser and one bomb per game (tools.ts).
+   * Without it nobody has any. Never stored as `false`, and never together with helpers.
+   */
+  readonly tools?: true
 }
 
 /** A cell of the field: `x` counts columns and `y` rows, both from 0 at the top left. */
@@ -48,6 +56,12 @@ export interface Move extends Cell {
    * before helpers reads as it was played. Never stored as `false`.
    */
   readonly helper?: true
+  /**
+   * What the player does at the cell; without it they put a mark there. `erase` takes one pawn of
+   * another side off, `bomb` the pawn and its neighbours (tools.ts). Which cells that empties is
+   * not stored: it follows from the position.
+   */
+  readonly kind?: Tool
 }
 
 export type GameStatus =
@@ -76,11 +90,24 @@ export interface GameState {
   readonly cells: readonly (PlayerId | null)[]
   /** Every move played, in order: with `config` this is the whole game, and enough to replay it. */
   readonly moves: readonly Move[]
+  /** The turns taken, which is `moves.length`: after a removal there are fewer marks than that. */
   readonly moveCount: number
+  /** The pawns the last move took off the field; only there when it was a removal. */
+  readonly removed?: readonly Pawn[]
   readonly status: GameStatus
 }
 
-export type MoveError = 'game-over' | 'not-your-turn' | 'out-of-bounds' | 'cell-taken'
+export type MoveError =
+  | 'game-over'
+  | 'not-your-turn'
+  | 'out-of-bounds'
+  | 'cell-taken'
+  /** A tool in a game that is played without them. */
+  | 'no-tools'
+  /** This player has used this tool already. */
+  | 'tool-used'
+  /** The tool can't be aimed there: an empty cell, or the eraser on the player's own pawn. */
+  | 'bad-target'
 
 export type MoveResult =
   | { readonly ok: true; readonly state: GameState }
@@ -96,7 +123,7 @@ const DIRECTIONS = [
 
 /** Starts a game on an empty field. Throws a `RangeError` when the config can't make a game. */
 export function createGame(config: GameConfig): GameState {
-  const { width, height, winLength, players, outline, helpers } = config
+  const { width, height, winLength, players, outline, helpers, tools } = config
   if (!Number.isInteger(width) || width < 1)
     throw new RangeError('width must be a whole number of at least 1')
   if (!Number.isInteger(height) || height < 1)
@@ -119,6 +146,8 @@ export function createGame(config: GameConfig): GameState {
     if (new Set(helpers).size !== helpers.length)
       throw new RangeError('a player has at most one helper')
   }
+  if (tools === true && helpers !== undefined && helpers.length > 0)
+    throw new RangeError('a game with tools has no helpers')
 
   const [first] = players
   if (first === undefined) throw new RangeError('a game needs at least two players')
@@ -130,6 +159,7 @@ export function createGame(config: GameConfig): GameState {
       players: [...players],
       ...(outline === undefined ? {} : { outline }),
       ...(helpers === undefined ? {} : { helpers: [...helpers] }),
+      ...(tools === true ? { tools } : {}),
     },
     cells: new Array<PlayerId | null>(width * height).fill(null),
     moves: [],
@@ -156,6 +186,7 @@ export function applyMove(state: GameState, move: Move): MoveResult {
     (move.helper === true) !== seatAt(config, state.moveCount).helper
   )
     return fail('not-your-turn')
+  if (move.kind !== undefined) return applyTool(state, move, move.kind)
   if (!hasCell(config, move.x, move.y)) return fail('out-of-bounds')
   if (getCell(state, move) !== null) return fail('cell-taken')
 
@@ -168,11 +199,44 @@ export function applyMove(state: GameState, move: Move): MoveResult {
   if (lines.length > 0) {
     return succeed({ ...next, status: { kind: 'won', winner: move.player, lines } })
   }
-  if (moveCount === cellCount(config)) return succeed({ ...next, status: { kind: 'draw' } })
+  // A full field is a draw, also with tools unused. It is the marks that count, not the turns.
+  const marks = config.tools === true ? cells.filter((cell) => cell !== null).length : moveCount
+  if (marks === cellCount(config)) return succeed({ ...next, status: { kind: 'draw' } })
+  return succeed(passTurn(next, move.player))
+}
 
-  const following = playerAfter(config, move.player)
-  if (!canStillWin(config, cells, following)) return succeed({ ...next, status: { kind: 'draw' } })
-  return succeed({ ...next, status: { kind: 'playing', next: following } })
+/** A tool instead of a mark, on the player's turn. It only takes marks away, so it never wins. */
+function applyTool(state: GameState, move: Move, tool: Tool): MoveResult {
+  const { config, status } = state
+  if (config.tools !== true) return fail('no-tools')
+  if (!toolsLeft(state, move.player).includes(tool)) return fail('tool-used')
+  if (!hasCell(config, move.x, move.y)) return fail('out-of-bounds')
+  const removed = removedBy(state, tool, move, move.player)
+  if (removed.length === 0) return fail('bad-target')
+
+  const cells = [...state.cells]
+  for (const { x, y } of removed) cells[y * config.width + x] = null
+  const next: GameState = {
+    config,
+    cells,
+    moves: [...state.moves, stored(move)],
+    moveCount: state.moveCount + 1,
+    removed,
+    status,
+  }
+  return succeed(passTurn(next, move.player))
+}
+
+/**
+ * The turn goes to the next player, unless nobody can win any more. While a player has a tool left
+ * that can't be told: a removal can bring a line back to life.
+ */
+function passTurn(state: GameState, player: PlayerId): GameState {
+  const { config, cells } = state
+  const following = playerAfter(config, player)
+  if (!anyToolsLeft(state) && !canStillWin(config, cells, following))
+    return { ...state, status: { kind: 'draw' } }
+  return { ...state, status: { kind: 'playing', next: following } }
 }
 
 /**
@@ -221,8 +285,14 @@ export function helperCells(state: GameState): Cell[] {
  * What the engine keeps of a move, so extra properties of what a caller passes in (a message from
  * a client, say) never end up in a stored game; the helper flag only when it is set.
  */
-function stored({ player, x, y, helper }: Move): Move {
-  return { player, x, y, ...(helper === true ? { helper } : {}) }
+function stored({ player, x, y, helper, kind }: Move): Move {
+  return {
+    player,
+    x,
+    y,
+    ...(helper === true ? { helper } : {}),
+    ...(kind === undefined ? {} : { kind }),
+  }
 }
 
 function playerAfter(config: GameConfig, player: PlayerId): PlayerId {
@@ -236,13 +306,15 @@ function playerAfter(config: GameConfig, player: PlayerId): PlayerId {
  * Puts a mark on a game that was already drawn early, and leaves it drawn. Only for reading back a
  * game stored before the engine ended a dead position: it was played on until the field was full,
  * so its moves keep coming after the draw. The same rules apply (turn order, on the field, a free
- * cell); only the status stays what it is. Never for a game being played.
+ * cell); only the status stays what it is. Never for a game being played. No game with tools was
+ * ever played on, and no tool works here.
  */
 export function applyMoveAfterDraw(state: GameState, move: Move): MoveResult {
   const { config, status, moves } = state
   const last = moves[moves.length - 1]
   if (status.kind !== 'draw' || last === undefined || state.moveCount >= cellCount(config))
     return fail('game-over')
+  if (config.tools === true || move.kind !== undefined) return fail('game-over')
   if (
     move.player !== playerAfter(config, last.player) ||
     (move.helper === true) !== seatAt(config, state.moveCount).helper

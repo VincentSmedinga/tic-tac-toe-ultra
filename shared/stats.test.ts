@@ -538,3 +538,50 @@ describe('a team battle against a bot', () => {
     expect(stats.shapes).toEqual([expect.objectContaining({ games: 1, won: 1 })])
   })
 })
+
+describe('a game with tools', () => {
+  // Cross starts in the middle of the top row, circle erases it, and cross wins the second row.
+  const config = {
+    width: 7,
+    height: 7,
+    winLength: 3,
+    players: ['cross', 'circle'],
+    tools: true as const,
+  }
+  const moves = [
+    { player: 'cross', x: 3, y: 0 },
+    { player: 'circle', x: 3, y: 0, kind: 'erase' as const },
+    { player: 'cross', x: 0, y: 1 },
+    { player: 'circle', x: 0, y: 3 },
+    { player: 'cross', x: 1, y: 1 },
+    { player: 'circle', x: 1, y: 3 },
+    { player: 'cross', x: 2, y: 1 },
+  ]
+  const kept: StoredGame = {
+    id: 'tools'.padEnd(16, '-'),
+    finishedAt: at(10, 12),
+    config,
+    moves,
+    players: [{ id: 'cross' }, { id: 'circle' }],
+    result: { kind: 'won', winner: 'cross' },
+  }
+
+  it('counts like any game, with its turns as its length', () => {
+    const stats = computeStats([kept], NOW)
+    expect(statsSchema.parse(stats)).toEqual(stats)
+    expect(stats).toMatchObject({
+      games: 1,
+      won: 1,
+      moves: { shortest: 7, longest: 7 },
+      starter: { won: 1 },
+      fun: { longestGame: { moves: 7 } },
+    })
+    const [kind] = stats.kinds
+    expect(kind?.averageMoves).toBe(7)
+    // The opening cell, although its pawn was erased, and the cells of the winning row.
+    expect(kind?.firstMoves.flatMap((count, index) => (count > 0 ? [index] : []))).toEqual([3])
+    expect(kind?.winningCells.flatMap((count, index) => (count > 0 ? [index] : []))).toEqual([
+      7, 8, 9,
+    ])
+  })
+})

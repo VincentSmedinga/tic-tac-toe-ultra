@@ -418,6 +418,34 @@ Issue #138, which also finishes #52. How it works is in [architecture/server.md]
   Why: a room with a bot always has at least three players, where every move took at most 2.2 ms on an M5; whether the Free plan gives a Durable Object 10 ms or 30 s per invocation is unclear in Cloudflare's documentation, so the measurement decides whether anything is needed. The measurement is still to come in #138 and goes in [architecture/server.md](architecture/server.md).
   Alternative: playing `hard` as `medium` in a room.
 
+## Bom en gum
+
+Every player has one bomb and one eraser per game (#224).
+These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
+
+- **A tool replaces your mark** (2026-12-18, #225).
+  Why: using one is your turn, so the others can answer it.
+  Alternatives: a tool on top of your mark (erasing the blocker and taking its place wins out of nothing), or a free tool with the emptied cell closed for one turn (a new rule to explain, and on 3 × 3 still a first-player win).
+- **The eraser takes only another side's pawn** (2026-12-18, #225).
+  Why: removing your own never helps, so it would only be a mis-tap.
+  Alternative: any pawn.
+- **The bomb is aimed at a pawn and also takes your own pawns next to it** (2026-12-18, #225).
+  Why: that is its price.
+  Alternative: sparing them, which makes it a much stronger attack.
+- **A full field is a draw with tools unused, and the early draw waits until the tools are used** (2026-12-18, #225).
+  Why: nobody has to pass; teaching "nobody can win any more" about tools is hard to get right, and it must never be early.
+- **One of each per player, also with many players** (2026-12-18, #225).
+  Alternative: more tools for a player who is ganged up on, which would be a catch-up rule.
+- **Offered only on fields of more than 36 cells, as a setting that is off unless chosen** (2026-12-18, #224).
+  Why: on 3 × 3 the first player wins with perfect play once both have tools.
+- **Games with tools get no move ranks** (2026-12-18, #225).
+  Why: "you did not block" is wrong while a player holds a tool.
+- **Games with tools count in the statistics like other games, and a tool turn counts as a turn** (2026-12-18, #224).
+  Why: they are games the family played, and games with bots count too; a game's length is how often somebody had a turn.
+  Alternative: leaving them out or counting them apart, which needs a second set of numbers.
+- **No tools together with a helper** (2026-12-18, #225).
+  Why: teams only exist in worlds, which have no tools.
+
 ## Style guide
 
 The people who make the game need to see its design in one place: all the shapes (and every pair that can play against each other), the tokens, the three looks in light and dark, and the parts of the game in each of their states. It is not for the people who play, so it is **not part of the game's build**. Run it with `pnpm storybook`.
