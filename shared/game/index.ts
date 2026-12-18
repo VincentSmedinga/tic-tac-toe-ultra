@@ -10,6 +10,8 @@ export type {
   PlayerId,
 } from './game.ts'
 export { canStillWin } from './dead.ts'
+export { blastCells, removedBy, TOOLS, toolsLeft } from './tools.ts'
+export type { Pawn, Tool } from './tools.ts'
 export { cellCount, hasCell, OUTLINE_IDS, OUTLINES } from './outline.ts'
 export type { Outline, OutlineId } from './outline.ts'
 export { replayGame, replayStates, stateAfter } from './replay.ts'
