@@ -192,14 +192,26 @@ html[data-look='calm'] .tool-card[aria-current] {
   );
 }
 
+/* Upright in full screen: a row of their own, so that the status never stands beside them. */
 .game[data-play-mode] .player-tools {
-  flex: none;
+  flex: 0 0 100%;
+  width: 100%;
+}
+
+.game[data-play-mode] .tool-cards {
+  width: min(100%, 28.75rem);
+  margin-inline: auto;
 }
 
 /* Turned: the column beside the board is wide enough for two cards with their tools. */
 @media (orientation: landscape) {
   .game[data-tools][data-play-mode] {
     grid-template-columns: minmax(0, 1fr) minmax(14rem, 21.25rem);
+  }
+
+  /* The bar is a column here: the cards are as high as they are. */
+  .game[data-play-mode] .player-tools {
+    flex: none;
   }
 
   /* A strip is high: who is to play, or who won, comes before it, and the column scrolls to it. */
