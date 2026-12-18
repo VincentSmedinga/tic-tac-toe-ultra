@@ -133,7 +133,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 
 ## Worlds
 
-- A world is a Durable Object of its own (`server/world.ts`, SQLite storage), bound as `WORLD` (migration `v4` in `wrangler.jsonc`); the rules of a world are in [world.md](world.md).
+- A world is a Durable Object of its own (`server/world.ts`, SQLite storage), bound as `WORLD` in `wrangler.jsonc`; the rules of a world are in [world.md](world.md).
 - It only connects Cloudflare to `world-session.ts`, which is tested with a fake host (`world-session.test.ts`), on the maps of `shared/world/maps.ts` or on one small map that every world of the session is played on.
 - A world names its map (`map`: `europe` or `asia`, `worldMapIdSchema`), keeps it in its storage and plays every rule on it: the countries players begin in, attacks, neighbours, levels, characters and the end (`world-session.test.ts`).
 - A world stored before worlds named their map has none and is Europe, and so is a request without one; nothing is migrated.

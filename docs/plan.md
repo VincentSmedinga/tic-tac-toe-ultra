@@ -52,6 +52,9 @@ A game where many players play noughts and crosses together on one big field, ea
 - **One Cloudflare Worker for the site and the rooms.** A Durable Object can't live in a Pages project, so the app is a Worker with static assets (`wrangler.jsonc`, `@cloudflare/vite-plugin`) and the rooms are Durable Objects in the same Worker; `pnpm dev` runs all of it in one Vite server.
   A pull request's preview is a Worker of its own (`tic-tac-toe-ultra-pr-<number>`, with its own rooms), deleted when the pull request closes, because Workers with Durable Objects get no version-URL previews.
   SQLite-backed Durable Objects run on the Workers Free plan; the WebSocket Hibernation API keeps an idle room free of duration charges.
+- **The Durable Object classes are declared in `exports`, not by `migrations`** (#221, 2026-12-18).
+  Why: version 2 of `@cloudflare/vite-plugin` reads only `cloudflare.config.ts`, which has `exports` and no `migrations`. The switch goes first and on its own, on the version of the plugin we know, because it can't be undone: Cloudflare refuses a later deploy with `migrations`.
+  Alternatives: switching in the same pull request as the plugin (two changes to production at once); staying on version 1 of the plugin with `migrations` (it still gets releases, so this can wait, but not for good).
 - **Production is at tttu.nl, on the Worker (#36).** Decided with Vincent on 2026-11-09.
   The domain is registered at mijn.host, which has a shared hosting package (DirectAdmin, Node.js through Passenger, MariaDB) for it, but the game doesn't run there: its rooms are Durable Objects that hold WebSockets, and that package keeps no process running and is not sure to pass WebSockets on, so it would mean a new server, rooms that a restart loses, and no preview per pull request.
   So the registration stays at mijn.host and the DNS of tttu.nl moves to Cloudflare (free plan): a Worker only gets a custom domain in a zone that is active on Cloudflare.
@@ -412,6 +415,34 @@ Issue #138, which also finishes #52. How it works is in [architecture/server.md]
 - **CPU is measured in the preview, and no limit on `hard` in a room is added** (2026-12-07, #138).
   Why: a room with a bot always has at least three players, where every move took at most 2.2 ms on an M5; whether the Free plan gives a Durable Object 10 ms or 30 s per invocation is unclear in Cloudflare's documentation, so the measurement decides whether anything is needed. The measurement is still to come in #138 and goes in [architecture/server.md](architecture/server.md).
   Alternative: playing `hard` as `medium` in a room.
+
+## Bom en gum
+
+Every player has one bomb and one eraser per game (#224).
+These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
+
+- **A tool replaces your mark** (2026-12-18, #225).
+  Why: using one is your turn, so the others can answer it.
+  Alternatives: a tool on top of your mark (erasing the blocker and taking its place wins out of nothing), or a free tool with the emptied cell closed for one turn (a new rule to explain, and on 3 × 3 still a first-player win).
+- **The eraser takes only another side's pawn** (2026-12-18, #225).
+  Why: removing your own never helps, so it would only be a mis-tap.
+  Alternative: any pawn.
+- **The bomb is aimed at a pawn and also takes your own pawns next to it** (2026-12-18, #225).
+  Why: that is its price.
+  Alternative: sparing them, which makes it a much stronger attack.
+- **A full field is a draw with tools unused, and the early draw waits until the tools are used** (2026-12-18, #225).
+  Why: nobody has to pass; teaching "nobody can win any more" about tools is hard to get right, and it must never be early.
+- **One of each per player, also with many players** (2026-12-18, #225).
+  Alternative: more tools for a player who is ganged up on, which would be a catch-up rule.
+- **Offered only on fields of more than 36 cells, as a setting that is off unless chosen** (2026-12-18, #224).
+  Why: on 3 × 3 the first player wins with perfect play once both have tools.
+- **Games with tools get no move ranks** (2026-12-18, #225).
+  Why: "you did not block" is wrong while a player holds a tool.
+- **Games with tools count in the statistics like other games, and a tool turn counts as a turn** (2026-12-18, #224).
+  Why: they are games the family played, and games with bots count too; a game's length is how often somebody had a turn.
+  Alternative: leaving them out or counting them apart, which needs a second set of numbers.
+- **No tools together with a helper** (2026-12-18, #225).
+  Why: teams only exist in worlds, which have no tools.
 
 ## Style guide
 

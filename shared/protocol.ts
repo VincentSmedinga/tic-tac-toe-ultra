@@ -8,7 +8,7 @@ import {
   ROOM_CODE_LENGTH,
   isValidField,
 } from './room.ts'
-import { BOT_CHARACTERS, BOT_LEVELS, OUTLINE_IDS } from './game/index.ts'
+import { BOT_CHARACTERS, BOT_LEVELS, OUTLINE_IDS, TOOLS } from './game/index.ts'
 import { HOUSE_CODE_PATTERN } from './house.ts'
 import { SHAPE_IDS } from './shapes.ts'
 import { MAP_IDS } from './world/maps.ts'
@@ -194,6 +194,9 @@ export const errorCodeSchema = z.enum([
   'not-your-turn',
   'out-of-bounds',
   'cell-taken',
+  'no-tools',
+  'tool-used',
+  'bad-target',
 ])
 export type ErrorCode = z.infer<typeof errorCodeSchema>
 
@@ -205,6 +208,8 @@ export const configSchema = z.object({
   outline: outlineSchema.optional(),
   /** The sides that have a helper (docs/architecture/game-engine.md); a room never has one. */
   helpers: z.array(z.string()).readonly().optional(),
+  /** The game is played with the eraser and the bomb. */
+  tools: z.literal(true).optional(),
 })
 export const moveSchema = z.object({
   player: z.string(),
@@ -212,6 +217,8 @@ export const moveSchema = z.object({
   y: z.number().int(),
   /** True for a move of the side's helper; a move of the leader has no flag. */
   helper: z.literal(true).optional(),
+  /** A tool used at this cell instead of a mark. */
+  kind: z.enum(TOOLS).optional(),
 })
 
 /**
