@@ -200,6 +200,7 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
         id: player.id,
         shape,
         name: player.id === state.you ? t('player.youShort', { name }) : name,
+        you: player.id === state.you,
       },
     ]
   })
@@ -220,7 +221,7 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
         {game.config.tools ? (
           <PlayerTools
             game={game}
-            players={inRound.map(({ shape, name }) => ({ id: shape, name }))}
+            players={inRound.map(({ shape, name, you }) => ({ id: shape, name, you }))}
           />
         ) : (
           <div className="players players-row">

@@ -58,6 +58,13 @@
   white-space: nowrap;
 }
 
+/* Your own card: a line under the name, which is still there when a narrow card cuts off "(you)". */
+.tool-card[data-you] .tool-card-name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
 .tool-card-tools {
   display: flex;
   justify-content: center;
@@ -193,5 +200,24 @@ html[data-look='calm'] .tool-card[aria-current] {
 @media (orientation: landscape) {
   .game[data-tools][data-play-mode] {
     grid-template-columns: minmax(0, 1fr) minmax(14rem, 21.25rem);
+  }
+
+  /* A strip is high: who is to play, or who won, comes before it, and the column scrolls to it. */
+  .game[data-play-mode] .player-tools:has([data-size='small']) {
+    order: 3;
+  }
+
+  /* The buttons at the end side by side, so that they leave the column its height. */
+  .game[data-tools][data-play-mode] .game-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: end;
+    justify-content: center;
+  }
+
+  .game[data-tools][data-play-mode] .game-actions .rematch {
+    min-height: 2.75rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 1rem;
   }
 }

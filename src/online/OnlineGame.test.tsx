@@ -427,6 +427,8 @@ describe('OnlineGame with the eraser and the bomb', () => {
     expect(screen.getByText('Cirkel')).toBeVisible()
     expect(screen.getByText('Anna (jij)')).toBeVisible()
     expect(slots()).toEqual(['Gum', 'Bom', 'Gum, al gebruikt', 'Bom'])
+    expect(document.querySelectorAll('.tool-card[data-you]')).toHaveLength(1)
+    expect(document.querySelector('.tool-card[data-you]')).toHaveTextContent('Anna (jij)')
 
     rerender(<OnlineGame state={tools([], 1)} send={vi.fn()} />)
     expect(slots()).toEqual(['Gum', 'Bom', 'Gum', 'Bom'])

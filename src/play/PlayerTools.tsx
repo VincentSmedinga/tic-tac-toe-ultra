@@ -10,6 +10,8 @@ import './PlayerTools.css'
 export interface CardPlayer {
   readonly id: PlayerId
   readonly name: string
+  /** Set on the card of the player who reads this, in a room. */
+  readonly you?: boolean
 }
 
 /** From this many players on the cards are a small strip, with one bigger card for who is to play. */
@@ -62,7 +64,11 @@ function Card({ game, player, turn }: { game: GameState; player: CardPlayer; tur
   const t = useText()
   const left = toolsLeft(game, player.id)
   return (
-    <li className="tool-card" aria-current={turn ? 'true' : undefined}>
+    <li
+      className="tool-card"
+      aria-current={turn ? 'true' : undefined}
+      data-you={player.you === true || undefined}
+    >
       <span className="tool-card-player">
         <ShapeIcon shape={shapeOf(player.id)} size={24} decorative />
         <span className="tool-card-name">{player.name}</span>
