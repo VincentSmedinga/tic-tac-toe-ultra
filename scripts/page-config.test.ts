@@ -1,31 +1,23 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import config from '../cloudflare.config.ts'
 import { PAGE_PATHS, SHARE_IMAGE, isPage, withAbsoluteImage } from '../server/page.ts'
 
 const root = new URL('../', import.meta.url)
 const page = readFileSync(new URL('index.html', root), 'utf8')
 
-function wranglerConfig() {
-  const text = readFileSync(new URL('wrangler.jsonc', root), 'utf8')
-  const config = text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')
-  return JSON.parse(config) as {
-    assets: { binding: string; run_worker_first: string[] }
-    durable_objects: { bindings: { name: string; class_name: string }[] }
-    exports: Record<string, { type: string; storage: string }>
-    migrations?: unknown
-  }
-}
+const { worker } = config
 
-// A deploy with `migrations` is refused since `exports` took over, and a class that is missing from
-// `exports` or has other storage stops the deploy.
+// A class that is missing from `exports`, or has other storage, stops the deploy.
 describe('the Durable Objects', () => {
-  it('are each declared in exports with SQLite storage, and not by migrations', () => {
-    const { durable_objects, exports, migrations } = wranglerConfig()
-    expect(Object.keys(exports)).toEqual(durable_objects.bindings.map((b) => b.class_name))
-    expect(Object.values(exports)).toEqual(
-      durable_objects.bindings.map(() => ({ type: 'durable-object', storage: 'sqlite' })),
+  it('are each declared in exports with SQLite storage, and bound to this Worker', () => {
+    const bound = Object.values(worker.env).filter((b) => b.type === 'durable-object')
+    expect(bound.map((b) => [b.exportName, b.worker])).toEqual(
+      Object.keys(worker.exports).map((name) => [name, worker.name]),
     )
-    expect(migrations).toBeUndefined()
+    for (const entry of Object.values(worker.exports)) {
+      expect(entry).toEqual({ type: 'durable-object', storage: 'sqlite' })
+    }
   })
 })
 
@@ -51,10 +43,9 @@ describe('the pages of the app', () => {
     }
   })
 
-  it('are the ones wrangler.jsonc wakes the Worker for, after /api/*', () => {
-    const { assets } = wranglerConfig()
-    expect(assets.binding).toBe('ASSETS')
-    expect(assets.run_worker_first).toEqual(['/api/*', ...PAGE_PATHS])
+  it('are the ones the Worker is woken for, after /api/*', () => {
+    expect(worker.env.ASSETS.type).toBe('assets')
+    expect(worker.assets.runWorkerFirst).toEqual(['/api/*', ...PAGE_PATHS])
   })
 })
 
