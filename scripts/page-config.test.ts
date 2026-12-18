@@ -5,6 +5,30 @@ import { PAGE_PATHS, SHARE_IMAGE, isPage, withAbsoluteImage } from '../server/pa
 const root = new URL('../', import.meta.url)
 const page = readFileSync(new URL('index.html', root), 'utf8')
 
+function wranglerConfig() {
+  const text = readFileSync(new URL('wrangler.jsonc', root), 'utf8')
+  const config = text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')
+  return JSON.parse(config) as {
+    assets: { binding: string; run_worker_first: string[] }
+    durable_objects: { bindings: { name: string; class_name: string }[] }
+    exports: Record<string, { type: string; storage: string }>
+    migrations?: unknown
+  }
+}
+
+// A deploy with `migrations` is refused since `exports` took over, and a class that is missing from
+// `exports` or has other storage stops the deploy.
+describe('the Durable Objects', () => {
+  it('are each declared in exports with SQLite storage, and not by migrations', () => {
+    const { durable_objects, exports, migrations } = wranglerConfig()
+    expect(Object.keys(exports)).toEqual(durable_objects.bindings.map((b) => b.class_name))
+    expect(Object.values(exports)).toEqual(
+      durable_objects.bindings.map(() => ({ type: 'durable-object', storage: 'sqlite' })),
+    )
+    expect(migrations).toBeUndefined()
+  })
+})
+
 describe('the pages of the app', () => {
   it('are the addresses of the router (src/online/route.ts), and nothing else', () => {
     for (const path of [
@@ -28,11 +52,7 @@ describe('the pages of the app', () => {
   })
 
   it('are the ones wrangler.jsonc wakes the Worker for, after /api/*', () => {
-    const text = readFileSync(new URL('wrangler.jsonc', root), 'utf8')
-    const config = text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')
-    const { assets } = JSON.parse(config) as {
-      assets: { binding: string; run_worker_first: string[] }
-    }
+    const { assets } = wranglerConfig()
     expect(assets.binding).toBe('ASSETS')
     expect(assets.run_worker_first).toEqual(['/api/*', ...PAGE_PATHS])
   })
