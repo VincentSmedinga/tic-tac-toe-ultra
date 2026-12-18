@@ -61,6 +61,17 @@ export function maxPlayers(field: FieldSettings): number {
   return Math.min(PLAYER_LIMITS.max, Math.floor(cellCount(field) / field.winLength))
 }
 
+/** The smallest field that is played with tools has more cells than this. */
+const TOOLS_OVER_CELLS = 36
+
+/**
+ * Whether a game on this field can be played with the eraser and the bomb: only one of more than 36
+ * cells, since on 3 × 3 the first player always wins with them (docs/plan.md, Bom en gum).
+ */
+export function allowsTools(field: FieldSettings): boolean {
+  return cellCount(field) > TOOLS_OVER_CELLS
+}
+
 /** Classic tic-tac-toe, which a room is when nobody asks for anything else. */
 export const CLASSIC_FIELD: FieldSettings = { width: 3, height: 3, winLength: 3 }
 
@@ -116,12 +127,13 @@ export function isValidField({ width, height, winLength, outline }: FieldSetting
 /**
  * The game of a round, played with the shapes the seats have chosen (`shapes`, in seat order) on
  * the field of the room. The player who starts alternates every round, so after a rematch the
- * other one starts.
+ * other one starts. With `tools` it is played with the eraser and the bomb.
  */
 export function roomConfig(
   round: number,
   shapes: readonly PlayerId[],
   field: FieldSettings = CLASSIC_FIELD,
+  tools?: true,
 ): GameConfig {
   const shift = round % Math.max(shapes.length, 1)
   return {
@@ -130,6 +142,7 @@ export function roomConfig(
     winLength: field.winLength,
     players: [...shapes.slice(shift), ...shapes.slice(0, shift)],
     ...(field.outline === undefined ? {} : { outline: field.outline }),
+    ...(tools === true ? { tools } : {}),
   }
 }
 

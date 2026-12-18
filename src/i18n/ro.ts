@@ -408,6 +408,7 @@ export const ro: Dictionary = {
   'problem.invitationOff': 'Nu joacă nimeni: invitația a expirat.',
   'problem.noRoom': 'Camera nu a putut fi făcută. Invită-i din nou.',
   'problem.generic': 'Ceva nu a mers bine. Te rugăm să încerci din nou.',
+  'problem.appTooOld': 'Reîncarcă pagina ca să joci cu bombă și radieră.',
   'problem.left': 'Ai părăsit acest joc, așa că nu mai poți intra înapoi.',
 
   'online.label': 'Joc online',

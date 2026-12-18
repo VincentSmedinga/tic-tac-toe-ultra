@@ -391,6 +391,7 @@ export const en: Dictionary = {
   'problem.invitationOff': 'Nobody is playing: the invitation has lapsed.',
   'problem.noRoom': 'Making the room did not work. Invite them again.',
   'problem.generic': 'Something went wrong. Please try again.',
+  'problem.appTooOld': 'Refresh the page to join a game with bomb and eraser.',
   'problem.left': 'You have left this game, so you cannot go back in.',
 
   'online.label': 'Online game',

@@ -439,6 +439,10 @@ These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
   Alternative: leaving them out or counting them apart, which needs a second set of numbers.
 - **No tools together with a helper** (2026-12-18, #225).
   Why: teams only exist in worlds, which have no tools.
+- **An app that can't play with tools is turned away from a room with them** (2026-12-18, #226).
+  Why: it would read an erase as a mark and show a wrong board.
+  It says in `join` that it can; the server can't show an app from before a new sentence, so the server goes live before the screens that can play.
+  Alternative: letting it watch or play with the wrong board.
 
 ## Style guide
 

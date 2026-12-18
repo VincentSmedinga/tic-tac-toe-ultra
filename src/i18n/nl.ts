@@ -400,6 +400,7 @@ export const nl = {
   'problem.invitationOff': 'Er speelt niemand mee: de uitnodiging is vervallen.',
   'problem.noRoom': 'Het maken van de kamer lukte niet. Nodig ze nog eens uit.',
   'problem.generic': 'Er ging iets mis. Probeer het opnieuw.',
+  'problem.appTooOld': 'Ververs de pagina om mee te doen met bom en gum.',
   'problem.left': 'Je hebt dit spel verlaten, dus je kunt er niet meer in terug.',
 
   'online.label': 'Online spel',
