@@ -54,7 +54,7 @@ It is loaded into every session, so it stays short: facts about one area go in `
 
 ## Commands
 
-Node 24.22 or newer within 24, and pnpm 12 (`corepack enable` or a global pnpm).
+Node 26.12 or newer within 26, and pnpm 12 (a global pnpm: Node no longer ships corepack).
 
 - `pnpm install`: install dependencies.
 - `pnpm dev`: start the app and the Worker on http://localhost:5173.

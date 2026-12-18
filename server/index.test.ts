@@ -85,6 +85,7 @@ function fakeEnv(existing: readonly string[] = []) {
   const fields: unknown[] = []
   const seatCounts: number[] = []
   const forWorlds: (MapId | undefined)[] = []
+  const forTools: (true | undefined)[] = []
   const listed: { token: string; limit: number; before?: string | undefined }[] = []
   const worldsAsked: string[] = []
   const env = {
@@ -138,12 +139,13 @@ function fakeEnv(existing: readonly string[] = []) {
     },
     ROOM: {
       getByName: (code: string) => ({
-        create: (newCode: string, field: unknown, seats: number, world?: MapId) => {
+        create: (newCode: string, field: unknown, seats: number, world?: MapId, tools?: true) => {
           if (rooms.has(code)) return Promise.resolve(false)
           rooms.add(newCode)
           fields.push(field)
           seatCounts.push(seats)
           forWorlds.push(world)
+          forTools.push(tools)
           return Promise.resolve(true)
         },
         exists: () => Promise.resolve(rooms.has(code)),
@@ -165,6 +167,7 @@ function fakeEnv(existing: readonly string[] = []) {
     fields,
     seatCounts,
     forWorlds,
+    forTools,
   }
 }
 
@@ -218,6 +221,16 @@ describe('making a room with a field of its own', () => {
     expect((await post(JSON.stringify(pyramid), env)).status).toBe(201)
     expect((await post(JSON.stringify({ ...pyramid, height: 9 }), env)).status).toBe(400)
     expect(fields).toEqual([pyramid])
+  })
+
+  it('makes a room with tools on a field of more than 36 cells, and never for a world', async () => {
+    const { env, forTools } = fakeEnv()
+    const big = { width: 7, height: 7, winLength: 5, tools: true }
+    expect((await post(JSON.stringify(big), env)).status).toBe(201)
+    const small = { width: 5, height: 5, winLength: 4, tools: true }
+    expect((await post(JSON.stringify(small), env)).status).toBe(400)
+    expect((await post(JSON.stringify({ ...big, world: true }), env)).status).toBe(400)
+    expect(forTools).toEqual([true])
   })
 
   it('makes a room for a world on a field a world takes, for at most eight', async () => {

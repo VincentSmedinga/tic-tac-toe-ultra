@@ -74,6 +74,7 @@ const PROBLEMS: Record<Exclude<RoomProblem, 'you-left'>, PlainKey> = {
   'no-tools': 'problem.generic',
   'tool-used': 'problem.generic',
   'bad-target': 'problem.generic',
+  'app-too-old': 'problem.appTooOld',
   'no-guest': 'problem.generic',
   'no-invitation': 'problem.noInvitation',
 }

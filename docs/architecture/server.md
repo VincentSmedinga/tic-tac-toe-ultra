@@ -53,6 +53,16 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - Once every seat has a shape, the `state` also carries the config plus the moves, which the receiver replays.
 - `gameId` in the `state` says where the game of a finished round is kept, and only once the archive has it.
 
+## Tools
+
+- A room can be made with `tools: true` (`POST /api/rooms`, or by a house): its rounds are played with the eraser and the bomb (docs/plan.md, Bom en gum).
+- `allowsTools` in `shared/room.ts` says which fields take them (more than 36 cells); a smaller field, or a room for a world, is `bad-field` (`index.test.ts`).
+- The room keeps the setting through sleep and rematch, the `state` has `tools` from the start, and the config of a game in it, stored or not, has `tools: true`.
+- A `move` may carry `kind` (`erase` or `bomb`); the engine decides whether it is allowed, and works out what each player still has from the moves.
+- A bot plays whatever move the engine chooses, a tool move included (`room-tools.test.ts`).
+- A `join` says `tools: true` when the app can play with tools; without it a room with tools refuses, also a seat or guest it already knows, since that app would read a tool move as a mark.
+- The refusal is `invalid-message` followed by `app-too-old`: an app from before tools knows only the first, on which it says something went wrong and stops trying (`room-session.test.ts`).
+
 ## Leaving
 
 - `leave` is accepted only when the round is over (or the room is damaged); during a round, before the game has started, and while choosing it answers `game-not-over`.

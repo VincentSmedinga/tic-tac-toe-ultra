@@ -44,12 +44,13 @@ export interface HouseHost {
    * Makes a room of this house on the field, with these seats (the first one is its owner, the
    * bots come after the people), and
    * answers its code (with `world`, the lobby of a world the seats play together on that map); null when no
-   * room could be made. Must not throw.
+   * room could be made. With `tools` its game is played with the eraser and the bomb. Must not throw.
    */
   makeRoom(
     field: Invitation['field'],
     seats: HouseRoomSeat[],
     world: MapId | undefined,
+    tools: true | undefined,
   ): Promise<string | null>
   /** A fresh id for somebody in the list who has no socket to the house, such as a guest. */
   newId(): string
@@ -154,6 +155,7 @@ export class HouseSession {
             now,
             message.world === true ? (message.map ?? DEFAULT_MAP) : undefined,
             message.bots,
+            message.tools,
           )
         : answer(data, self.member.token, message.yes)
     if (!changed.ok) {
@@ -185,7 +187,12 @@ export class HouseSession {
         invitation,
         heldShapes(this.present(), this.host.load(), this.host.now()),
       )
-      const room = await this.host.makeRoom(invitation.field, seats, mapOf(invitation))
+      const room = await this.host.makeRoom(
+        invitation.field,
+        seats,
+        mapOf(invitation),
+        invitation.tools,
+      )
       if (room === null) {
         this.tell(players, 'no-room')
         continue

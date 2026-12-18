@@ -141,8 +141,11 @@ export class RoomSession {
     }
 
     if (message.type === 'join') {
-      const change = join(room, message.token, message.name, message.shape)
+      const change = join(room, message.token, message.name, message.shape, message.tools)
       if (!change.ok) {
+        // An app from before tools knows no code `app-too-old` and would stay "connecting". It
+        // knows this one, shows that something went wrong and doesn't try again by itself.
+        if (change.error === 'app-too-old') this.error(socketId, 'invalid-message')
         this.error(socketId, change.error)
         this.host.close(socketId, CLOSE_ROOM_FULL, change.error)
         return
@@ -174,7 +177,7 @@ export class RoomSession {
     let change: Change
     switch (message.type) {
       case 'move':
-        change = play(room, token, { x: message.x, y: message.y })
+        change = play(room, token, message)
         break
       case 'choose':
         change = choose(room, token, message.shape)

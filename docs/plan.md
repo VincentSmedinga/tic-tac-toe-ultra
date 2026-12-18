@@ -45,6 +45,10 @@ A game where many players play noughts and crosses together on one big field, ea
     Why: a game with bots is a real game the family played, but a shape's numbers are about the people who play it, and a bot's wins under a shape would be credited to whoever plays that shape another time.
     Alternatives: leaving games with bots out altogether (they are real games); counting bots apart (a new part of the page Statistieken, which nobody designed).
 - **TypeScript, React and Vite on Cloudflare.** The same set-up as [Blokhut](https://github.com/VincentSmedinga/blokhut): pnpm, Node 24, Vitest, Playwright, Storybook, Cloudflare, Conventional Commits, pull requests only. Realtime through Durable Objects.
+  _Later (2026-12-18, #235):_ Node 26 (see the next entry); the rest stays.
+- **Node 26, 26.12 or newer (2026-12-18, #235).** `.node-version` names the major, and `engines` in `package.json` asks for at least 26.12.
+  Why: Node 26 is the LTS line, and the `cf` CLI of version 2 of the Cloudflare Vite plugin asks for `^26.12.0` within it.
+  Alternative: staying on Node 24, where `cf` asks for 24.22 or newer.
 - **One Cloudflare Worker for the site and the rooms.** A Durable Object can't live in a Pages project, so the app is a Worker with static assets (`cloudflare.config.ts`, `@cloudflare/vite-plugin`) and the rooms are Durable Objects in the same Worker; `pnpm dev` runs all of it in one Vite server.
   A pull request's preview is a Worker of its own (`tic-tac-toe-ultra-pr-<number>`, with its own rooms), deleted when the pull request closes, because Workers with Durable Objects get no version-URL previews.
   SQLite-backed Durable Objects run on the Workers Free plan; the WebSocket Hibernation API keeps an idle room free of duration charges.
@@ -452,6 +456,10 @@ These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
 - **`easy` uses a tool 15 times in 100 when somebody else can win, on any line that is about to win** (2026-12-19, #227).
   Why: it is seen now and then without saving `easy` often, and a removal that breaks a line never looks senseless.
   Alternative: any allowed target.
+- **An app that can't play with tools is turned away from a room with them** (2026-12-18, #226).
+  Why: it would read an erase as a mark and show a wrong board.
+  It says in `join` that it can; the server can't show an app from before a new sentence, so the server goes live before the screens that can play.
+  Alternative: letting it watch or play with the wrong board.
 
 ## Style guide
 

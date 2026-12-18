@@ -62,6 +62,8 @@ export interface Invitation {
   world?: true
   /** The map of that world; an invitation kept before maps (#182) has none and is Europe. */
   map?: MapId
+  /** The game is played with the eraser and the bomb. */
+  tools?: true
   invited: (Person & { answer: Answer })[]
   /** The bots that play along, in the order of the form; they sit after the people. */
   bots?: HouseBot[]
@@ -299,6 +301,7 @@ export function invite(
   now: number,
   world?: MapId,
   bots: readonly HouseBot[] = [],
+  tools?: true,
 ): Changed {
   const people: Present[] = []
   for (const id of ids) {
@@ -328,6 +331,7 @@ export function invite(
     field,
     ...(world === undefined ? {} : { world: true as const, map: world }),
     invited,
+    ...(tools === true ? { tools } : {}),
     ...(bots.length === 0
       ? {}
       : { bots: bots.map(({ level, character, shape }) => ({ level, character, shape })) }),
@@ -620,6 +624,7 @@ export function stateFor(
               id: idOf(person),
               answer: person.answer,
             })),
+            ...(invitation.tools === undefined ? {} : { tools: invitation.tools }),
             ...(invitation.bots === undefined ? {} : { bots: invitation.bots.length }),
           },
         }),
