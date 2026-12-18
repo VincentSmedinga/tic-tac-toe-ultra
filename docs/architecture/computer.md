@@ -266,7 +266,8 @@ Proposals only; none of this is changed.
 ### Tools: the eraser and the bomb (#227)
 
 `node scripts/bot-games.ts --tools` on 2026-12-19 (Node 24.16, Apple M5), with fixed seeds.
-100 games a row, two `hard` 40 on 7 × 7 and 12 on 15 × 15, twelve players 20.
+100 games a row, two `hard` 40 on 7 × 7 and 12 on 15 × 15, twelve players 20:
+`--only` picks those rows, with `--games 40 --only 7x7,five2hard`, `--games 12 --only 15x15,five2hard` and `--games 20 --only 19x19`.
 "Turns" counts a tool move as a turn; erasers and bombs are the number used in a game; "without / with" is the same row without and with tools.
 
 | Field         | Players         | Won without / with | Turns     | Erasers, bombs with |
