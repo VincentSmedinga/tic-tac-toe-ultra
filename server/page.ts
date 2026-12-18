@@ -4,8 +4,8 @@ export interface Pages {
 }
 
 /**
- * The addresses of the app that is one page (src/online/route.ts), as `run_worker_first` in
- * wrangler.jsonc lists them: the Worker answers these, so that it can say in the page where its
+ * The addresses of the app that is one page (src/online/route.ts), as `runWorkerFirst` in
+ * cloudflare.config.ts lists them: the Worker answers these, so that it can say in the page where its
  * picture is, and the files of the build (`/assets/*`, the icons) never wake it.
  */
 export const PAGE_PATHS = [

@@ -69,17 +69,10 @@ jobs:
       # The style guide is for the people who make the game: nobody who plays downloads it.
       - name: Check that the build holds no style guide
         run: |
-          if grep -rli storybook dist; then
+          if grep -rli storybook .cloudflare/output; then
             echo "::error title=Style guide in the build::The files above are in the game's build, which should hold no Storybook."
             exit 1
           fi
-      # The deploy puts exactly the app that was built and tested here on Cloudflare.
-      - name: Keep the build for the deploy
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dist
-          path: dist
-          retention-days: 7
 
   # The style guide (Storybook, .storybook/ and the *.stories.tsx files) is built, so that it can't
   # break without notice, and a ready pull request or main deploys it to an address of its own: a
@@ -264,35 +257,30 @@ jobs:
           package-manager-cache: false
       - if: steps.setup.outputs.ready == 'true'
         run: pnpm install --frozen-lockfile
-      - name: Get the tested build
-        if: steps.setup.outputs.ready == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dist
-          path: dist
-      # The build wrote the configuration of the Worker next to its code, in dist/<name>/.
+      # The name of the Worker and the domain are fixed in a build (cloudflare.config.ts), so the
+      # deploy builds the commit that `Checks` tested once more, with them. Only production claims
+      # the domain: a preview is a Worker of its own and stays on workers.dev.
       - name: Deploy to Cloudflare
         id: deploy
         if: steps.setup.outputs.ready == 'true'
         env:
-          WORKER: ${{ github.event_name == 'pull_request' && format('tic-tac-toe-ultra-pr-{0}', github.event.pull_request.number) || 'tic-tac-toe-ultra' }}
+          WORKER_NAME: ${{ github.event_name == 'pull_request' && format('tic-tac-toe-ultra-pr-{0}', github.event.pull_request.number) || 'tic-tac-toe-ultra' }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
+          CF_SEND_TELEMETRY: false
         run: |
-          config=$(ls dist/*/wrangler.json)
-          # Only production claims the domain: a preview is a Worker of its own and stays on workers.dev.
-          if [ "$PRODUCTION" = "true" ] && [ -n "$DOMAIN" ]; then
-            jq --arg domain "$DOMAIN" '.routes = [{ "pattern": $domain, "custom_domain": true }]' "$config" > "$config.tmp"
-            mv "$config.tmp" "$config"
+          if [ "$PRODUCTION" = "true" ]; then
+            export PRODUCTION_DOMAIN="$DOMAIN"
           fi
-          pnpm exec wrangler deploy --config "$config" --name "$WORKER"
+          pnpm build
+          pnpm exec cf deploy --prebuilt
           # The targets are the workers.dev address and, for production, "tttu.nl (custom domain)".
           url=$(jq -r 'select(.type == "deploy") | .targets[] | select(startswith("https://"))' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
           if [ -z "$url" ]; then
-            echo "::error title=No workers.dev address::wrangler deployed $WORKER without one"
+            echo "::error title=No workers.dev address::cf deployed $WORKER_NAME without one"
             exit 1
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Deployed $WORKER to $url" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed $WORKER_NAME to $url" >> "$GITHUB_STEP_SUMMARY"
       # Cloudflare needs a moment to serve a new deployment, hence the tries. The deploy of main is
       # not tested again, so this is what shows that the page and the Worker are up.
       - name: Check that the page answers
@@ -315,7 +303,7 @@ jobs:
           echo "::error title=The page doesn't answer::$URL fails after the deploy"
           exit 1
       # A new domain needs a certificate first, which can take a few minutes, so this waits longer than
-      # the check above, which looks at the workers.dev address that wrangler prints.
+      # the check above, which looks at the workers.dev address that the deploy reports.
       - name: Check that the domain answers
         if: steps.setup.outputs.ready == 'true' && env.PRODUCTION == 'true' && env.DOMAIN != ''
         run: |

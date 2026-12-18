@@ -163,7 +163,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 
 ## Playing a world
 
-- The address of a world is `/wereld/<id>` (`parseRoute`, `PAGE_PATHS` and `run_worker_first`, checked by `scripts/page-config.test.ts`); an id that is no id of a world is the start screen, and one the server doesn't know says "Deze wereld bestaat niet.".
+- The address of a world is `/wereld/<id>` (`parseRoute`, `PAGE_PATHS` and `runWorkerFirst`, checked by `scripts/page-config.test.ts`); an id that is no id of a world is the start screen, and one the server doesn't know says "Deze wereld bestaat niet.".
 - `WorldPage` (`src/world/WorldPage.tsx`) asks the server through `WorldApi` (`api.ts`), the HTTP side of `/api/worlds` with the token in the `X-Player-Token` header; every failure is a code (`WorldFailure`: the world's own, or `network`) and the screens have the words.
 - It holds what the server answered (`WorldView`, turned into the rules' `World` by `worldOf` of `model.ts`) and a stage: the map (`WorldScreen`), the attack being asked for, a battle, or a refusal said in words with a way back to the map.
 - The world's `map` says which map `WorldScreen`, a battle's result and `WorldEnd` play and draw on; a world from before maps is Europe.
