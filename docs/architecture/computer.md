@@ -288,6 +288,6 @@ Proposals only; none of this is changed.
 
 - The rest of every game that isn't won is a draw.
 - Defending with tools makes games between equal bots longer and more often drawn: on 7 × 7 two `medium` or `hard` bots, or three `medium`, hardly ever win any more.
-- `medium` still beats `easy` about as often.
+- `medium` still beats `easy` about as often: on 7 × 7 it wins 97 games in 100 without tools and 95 with them, on 15 × 15 all 100 both ways, and `easy` wins none.
 - The slowest move with twelve players went from 1.8 to 1.9 ms at `medium` and from 1.9 to 5.8 ms at `hard`; `easy` did not get slower.
 - People playing with tools against bots were not measured.

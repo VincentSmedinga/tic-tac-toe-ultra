@@ -172,6 +172,34 @@ describe('the computer player with tools', () => {
     expect(choose(two, 'medium').kind).toBeUndefined()
   })
 
+  it('takes the bomb that costs it none of its own marks', () => {
+    // The same two crossing lines, with a mark of `a` right above the first of them.
+    const state = position(
+      field(7, 3, 3),
+      [
+        [1, 0],
+        [6, 0],
+      ],
+      [
+        [1, 1],
+        [2, 1],
+      ],
+      [
+        [1, 2],
+        [2, 2],
+      ],
+    )
+    const costly = removalsAgainst(state, windowsOf(state.config), 'a').find(
+      (removal) => removal.x === 1 && removal.y === 1 && removal.kind === 'bomb',
+    )
+    expect(costly).toMatchObject({ safe: true, gain: 2 })
+    for (let seed = 0; seed < 20; seed++) {
+      const move = choose(state, 'medium', seed)
+      expect(move.kind).toBe('bomb')
+      expect(move).not.toMatchObject({ x: 1, y: 1 })
+    }
+  })
+
   it('does not count a removal that opens another line', () => {
     // `b` has an open column of three; its middle mark shuts a row of `c`.
     const state = position(
