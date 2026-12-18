@@ -1,5 +1,5 @@
 /**
- * The computer player. `chooseMove` takes a position and answers with a cell, by the same rules as
+ * The computer player. `chooseMove` takes a position and answers with a move, by the same rules as
  * everybody: it only returns a move the engine accepts, sees nothing a player can't see, and takes
  * its chance from the generator it is given, so that the same numbers give the same game. Pure,
  * like the rest of the engine. How strong each level is, and what the characters are, is written
@@ -9,10 +9,13 @@ import { EXACT_EMPTY_LIMIT, EXACT_FIELD_LIMIT, EXACT_NODE_LIMIT, Solver } from '
 import { boardOf, forcedWin, ranked, search } from './bot-search.ts'
 import type { Board, Side } from './bot-search.ts'
 import { crowdValue, potentialOf, strikesOf } from './bot-many.ts'
+import { removalsAgainst } from './bot-tools.ts'
+import type { Removal } from './bot-tools.ts'
 import { cellValue, TASTES, windowsOf } from './bot-value.ts'
 import type { BotCharacter, Taste } from './bot-value.ts'
 import type { Cell, GameState, PlayerId } from './game.ts'
 import { cellCount, hasCell } from './outline.ts'
+import type { Tool } from './tools.ts'
 import { cellAt, nearby, winningCells } from './tactics.ts'
 
 /** How well the computer plays, from the weakest to the strongest. */
@@ -26,6 +29,11 @@ export interface Bot {
   readonly character: BotCharacter
 }
 
+/** What the computer does in its turn: a mark at the cell, or with `kind` a tool aimed at it. */
+export interface BotMove extends Cell {
+  readonly kind?: Tool
+}
+
 /** Gives numbers in [0, 1). */
 export type Random = () => number
 
@@ -37,6 +45,8 @@ export interface BotOptions {
 /** How often the easy level sees its own win, and a win of somebody else. */
 const EASY_WINS = 0.8
 const EASY_BLOCKS = 0.5
+/** How often the easy level reaches for a tool when somebody else can win. */
+const EASY_TOOLS = 0.15
 /** How often the easy level plays one of the cells it likes, instead of any cell near the marks. */
 const EASY_LIKES = 0.5
 /** The medium level plays its best, its second or its third choice. */
@@ -49,7 +59,8 @@ const SAFE_BUDGET = 800
 const SEARCH_NODES = 1500
 
 /**
- * The cell `player` should play, or null when it isn't their turn (or the game is over).
+ * The move `player` should make, or null when it isn't their turn (or the game is over). A tool
+ * only comes out in a game with tools, as a defence.
  */
 export function chooseMove(
   state: GameState,
@@ -57,7 +68,7 @@ export function chooseMove(
   bot: Bot,
   random: Random,
   options: BotOptions = {},
-): Cell | null {
+): BotMove | null {
   if (state.status.kind !== 'playing' || state.status.next !== player) return null
   const { config } = state
   const { width, players } = config
@@ -103,6 +114,20 @@ export function chooseMove(
     theirs = threatsOf(other)
     if (theirs.length > 0) break
   }
+  // A tool is the last defence: at medium and hard only when one mark can't block everything.
+  if (config.tools === true && theirs.length > 0) {
+    let removal: Removal | undefined
+    if (bot.level === 'easy') {
+      if (random() < EASY_TOOLS) {
+        const found = removalsAgainst(state, board.windows, player)
+        removal = found[Math.floor(random() * found.length)]
+      }
+    } else if (new Set(others.flatMap(threatsOf)).size > 1) {
+      removal = bestRemoval(removalsAgainst(state, board.windows, player), random)
+    }
+    if (removal !== undefined) return { x: removal.x, y: removal.y, kind: removal.kind }
+  }
+
   if (theirs.length > 0 && (bot.level !== 'easy' || random() < EASY_BLOCKS)) {
     return answer(liked(theirs)[0])
   }
@@ -154,6 +179,19 @@ export function chooseMove(
   return answer(choices.slice(0, 12).find((index) => safe(index)) ?? chosen)
 }
 
+/**
+ * The removal that leaves nobody else a cell to win on: the eraser before the bomb, then the one
+ * that takes most from the others and least from the player, with chance between equals.
+ */
+function bestRemoval(removals: readonly Removal[], random: Random): Removal | undefined {
+  const safe = removals.filter((removal) => removal.safe)
+  const erasers = safe.filter(({ kind }) => kind === 'erase')
+  const choices = erasers.length > 0 ? erasers : safe
+  const most = Math.max(...choices.map(({ gain }) => gain))
+  const best = choices.filter(({ gain }) => gain === most)
+  return best[Math.floor(random() * best.length)]
+}
+
 /** The empty cells near the marks, as indexes; every empty cell when there are none near. */
 function worthALook(state: GameState): number[] {
   const { width } = state.config
@@ -188,6 +226,8 @@ function firstMoves(
  * isn't, or when the solver runs out of its budget.
  */
 function solve(state: GameState, kept: Solver | undefined): number[] | null {
+  // The solver knows nothing of tools.
+  if (state.config.tools === true) return null
   const total = cellCount(state.config)
   if (total > EXACT_FIELD_LIMIT || total - state.moveCount > EXACT_EMPTY_LIMIT) return null
   const solver =

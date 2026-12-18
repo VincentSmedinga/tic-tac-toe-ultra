@@ -68,7 +68,7 @@ Node 26.12 or newer within 26, and pnpm 12 (a global pnpm: Node no longer ships 
 - `pnpm build-storybook`: build the style guide into `storybook-static/` (CI does, and deploys it; it is not part of the game).
 - `pnpm icons`: make the app icon's files in `public/` again, from the shapes' paths (`scripts/icons.ts`).
 - `pnpm world-map`: make the countries, neighbours and map of every world map (Europe and Asia) in `shared/world/` again, from the pinned Natural Earth release it downloads (`scripts/world-map.ts`).
-- `node scripts/bot-games.ts`: play games between computers with fixed seeds and print how many were won and drawn, per field, number of players and levels (`--games 20`, `--only 15x15`), or with `--teams` the battles of a world with squires (200 games a row, the attacker first); the results are in `docs/architecture/computer.md`.
+- `node scripts/bot-games.ts`: play games between computers with fixed seeds and print how many were won and drawn, per field, number of players and levels (`--games 20`, `--only 15x15`), or with `--teams` the battles of a world with squires (200 games a row, the attacker first), with `--tools` rows with and without the eraser and the bomb; the results are in `docs/architecture/computer.md`.
 
 Tests sit next to the code as `*.test.ts(x)`: in `src/` they run in jsdom, in `shared/` and `server/` in Node.
 
