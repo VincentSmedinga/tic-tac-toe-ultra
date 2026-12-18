@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  allowsTools,
   DEFAULT_PLAYERS,
   FIELD_LIMITS,
   maxPlayers,
@@ -89,20 +90,27 @@ export const roomSettingsSchema = fieldShape
     world: z.literal(true).optional(),
     /** The map of that world (#182); Europe without one, so an app from before still makes the worlds it did. */
     map: worldMapIdSchema.optional(),
+    /** The game is played with the eraser and the bomb: only where `allowsTools`, never a world. */
+    tools: z.literal(true).optional(),
   })
   .refine(isValidField, { error: FIELD_MESSAGE })
   .refine(({ world, map }) => map === undefined || world === true, {
     error: 'a map only for a world',
   })
   .refine(
-    ({ players, world: _world, map: _map, ...field }) =>
+    ({ players, world: _world, map: _map, tools: _tools, ...field }) =>
       (players ?? DEFAULT_PLAYERS) <= maxPlayers(field),
     { error: 'no more players than the field takes' },
   )
   .refine(
-    ({ players, world, map: _map, ...field }) =>
+    ({ players, world, map: _map, tools: _tools, ...field }) =>
       world !== true || (isWorldField(field) && (players ?? DEFAULT_PLAYERS) <= WORLD_PLAYERS.max),
     { error: 'a world takes a field of more than 36 cells and at most eight players' },
+  )
+  .refine(
+    ({ tools, world, players: _players, map: _map, ...field }) =>
+      tools !== true || (world !== true && allowsTools(field)),
+    { error: 'tools only on a field of more than 36 cells, and never for a world' },
   )
 
 /** A country of the world, by its ISO 3166 alpha-3 code; whether it is on the map is the room's to say. */
@@ -115,6 +123,11 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     token: tokenSchema,
     name: nameSchema,
     shape: shapeSchema.optional(),
+    /**
+     * This app can play with the eraser and the bomb. Without it a room with tools refuses it
+     * (`app-too-old`), since it would read a tool move as a mark.
+     */
+    tools: z.literal(true).optional(),
   }),
   /** Chooses a shape, or another one, until the game has started. */
   z.object({ type: z.literal('choose'), shape: shapeSchema }),
@@ -131,6 +144,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('move'),
     x: z.number().int().min(0).max(99),
     y: z.number().int().min(0).max(99),
+    /** A tool used at this cell instead of a mark, in a game with tools. */
+    kind: z.enum(TOOLS).optional(),
   }),
   z.object({ type: z.literal('rematch') }),
   /** Leaves the evening for good: only once the round is over. */
@@ -197,6 +212,8 @@ export const errorCodeSchema = z.enum([
   'no-tools',
   'tool-used',
   'bad-target',
+  /** A room with tools, and the app didn't say in `join` that it can play with them. */
+  'app-too-old',
 ])
 export type ErrorCode = z.infer<typeof errorCodeSchema>
 
@@ -438,6 +455,8 @@ export const stateMessageSchema = z.object({
   seats: z.number().int().min(PLAYER_LIMITS.min).max(PLAYER_LIMITS.max),
   /** Which round of the evening this is; the starting player alternates with it. */
   round: z.number().int().min(0),
+  /** The room plays with the eraser and the bomb, also before its game starts. */
+  tools: z.literal(true).optional(),
   /**
    * Who has a seat, in seat order, and whether they are connected right now. A seat that isn't
    * taken is not in the list: the seats missing from `X`, `O`, `3` … up to `seats` are free.

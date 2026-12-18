@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { replayGame } from '../shared/game/index.ts'
 import type { ServerMessage, StateMessage } from '../shared/protocol.ts'
 import { INVITATION_MS } from '../shared/house.ts'
+import { storedGameSchema } from '../shared/protocol.ts'
 import type { SharedWorld } from '../shared/world-protocol.ts'
 import {
   AWAY_MS,
@@ -1513,5 +1514,150 @@ describe('a room a house made for a world', () => {
     say(other, 'b', { type: 'choose-country', country: 'BEL' })
     await saying(other, 'a', { type: 'start' })
     expect(plain.reports).toEqual([])
+  })
+})
+
+describe('a room with tools', () => {
+  const FIELD = { width: 7, height: 7, winLength: 5 }
+  const join = (token: string) => ({ type: 'join', token, tools: true })
+
+  /** "a" (the cross) and "b" (the circle) on 7 × 7 with tools; nobody has chosen yet. */
+  function seatedWithTools() {
+    const host = new FakeHost()
+    host.room = newRoom(FIELD, 2, true)
+    const session = new RoomSession(host)
+    host.connect('a')
+    host.connect('b')
+    say(session, 'a', join(TOKEN_X))
+    say(session, 'b', join(TOKEN_O))
+    return { host, session }
+  }
+
+  function playing() {
+    const setup = seatedWithTools()
+    say(setup.session, 'a', { type: 'choose', shape: 'cross' })
+    say(setup.session, 'b', { type: 'choose', shape: 'circle' })
+    return setup
+  }
+
+  const move = (session: RoomSession, id: string, x: number, y: number, kind?: string) => {
+    say(session, id, { type: 'move', x, y, ...(kind === undefined ? {} : { kind }) })
+  }
+
+  it('says it plays with tools, also before the game starts', () => {
+    const { host, session } = seatedWithTools()
+    expect(host.lastState('a').tools).toBe(true)
+    expect(host.lastState('a').config).toBeUndefined()
+    say(session, 'a', { type: 'choose', shape: 'cross' })
+    say(session, 'b', { type: 'choose', shape: 'circle' })
+    expect(host.lastState('b').config?.tools).toBe(true)
+  })
+
+  it('plays marks and tools, keeps the game, and gives the tools back after a rematch', () => {
+    const { host, session } = playing()
+    move(session, 'a', 0, 0)
+    move(session, 'b', 0, 2)
+    move(session, 'a', 1, 0)
+    move(session, 'b', 0, 0, 'erase')
+    move(session, 'a', 0, 2, 'bomb')
+    move(session, 'b', 0, 3)
+    expect(host.lastState('a').moves.map(({ kind }) => kind)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      'erase',
+      'bomb',
+      undefined,
+    ])
+    // One of each a game.
+    move(session, 'a', 0, 3, 'bomb')
+    expect(host.received('a').at(-1)).toEqual({ type: 'error', error: 'tool-used' })
+
+    move(session, 'a', 0, 0)
+    move(session, 'b', 1, 3)
+    move(session, 'a', 2, 0)
+    move(session, 'b', 2, 3)
+    move(session, 'a', 3, 0)
+    move(session, 'b', 6, 6)
+    move(session, 'a', 4, 0)
+    const [kept] = host.archived
+    if (!kept) throw new Error('no game was kept')
+    const game = kept.game
+    expect(game.config.tools).toBe(true)
+    expect(game.result).toEqual({ kind: 'won', winner: 'cross' })
+    const stored = storedGameSchema.parse({ ...game, id: 'a'.repeat(16), finishedAt: 1 })
+    expect(replayGame(stored.config, stored.moves).ok).toBe(true)
+
+    say(session, 'a', { type: 'rematch' })
+    const again = host.lastState('a')
+    expect(again.tools).toBe(true)
+    expect(again.config?.tools).toBe(true)
+    expect(again.moves).toEqual([])
+    // The circle starts the second round; the cross aims its bomb at that mark.
+    move(session, 'b', 3, 3)
+    move(session, 'a', 3, 3, 'bomb')
+    expect(host.lastState('a').moves).toHaveLength(2)
+  })
+
+  it('refuses an app that does not say it can play with tools, so that it stops trying', () => {
+    const { host, session } = seatedWithTools()
+    host.connect('z')
+    host.sent.length = 0
+    say(session, 'z', { type: 'join', token: TOKEN_Z })
+    // The first code is one an app from before knows, and stops at; the second says why.
+    expect(host.received('z')).toEqual([
+      { type: 'error', error: 'invalid-message' },
+      { type: 'error', error: 'app-too-old' },
+    ])
+    expect(host.closes).toEqual([{ id: 'z', code: CLOSE_ROOM_FULL, reason: 'app-too-old' }])
+    expect(host.room?.seats).toHaveLength(2)
+    // Also for the seat the browser already has.
+    host.connect('again')
+    say(session, 'again', { type: 'join', token: TOKEN_X })
+    expect(host.received('again').at(-1)).toEqual({ type: 'error', error: 'app-too-old' })
+  })
+
+  it('lets a bot play in it', () => {
+    const host = new FakeHost()
+    host.room = newRoom(FIELD, 3, true)
+    const session = new RoomSession(host)
+    host.connect('a')
+    host.connect('b')
+    say(session, 'a', { ...join(TOKEN_X), shape: 'cross' })
+    say(session, 'a', { type: 'add-bot', seat: '3' })
+    say(session, 'b', { ...join(TOKEN_O), shape: 'heart' })
+    move(session, 'a', 3, 3)
+    move(session, 'b', 4, 4)
+    host.time += 5_000
+    session.wake()
+    expect(host.lastState('a').moves.at(-1)?.player).toBe('circle')
+  })
+
+  it('lets nobody use a tool in a room without them', () => {
+    const { host, session } = started()
+    move(session, 'a', 0, 0)
+    move(session, 'b', 0, 0, 'erase')
+    expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'no-tools' })
+  })
+
+  it('plays with tools in a room a house made, for players and guests who can', () => {
+    const host = new FakeHost()
+    host.room = newHouseRoom(
+      FIELD,
+      [
+        { token: TOKEN_X, name: 'Anna', shape: 'cross' },
+        { token: TOKEN_O, name: 'Bas', shape: 'circle' },
+      ],
+      '123456',
+      true,
+    )
+    const session = new RoomSession(host)
+    host.connect('a')
+    host.connect('g')
+    say(session, 'a', join(TOKEN_X))
+    say(session, 'g', { type: 'join', token: TOKEN_Z, name: 'Cor' })
+    expect(host.lastState('a').config?.tools).toBe(true)
+    expect(host.received('g').at(-1)).toEqual({ type: 'error', error: 'app-too-old' })
+    expect(host.room.guests).toBeUndefined()
   })
 })

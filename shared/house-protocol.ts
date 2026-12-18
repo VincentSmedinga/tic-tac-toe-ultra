@@ -15,7 +15,7 @@ import {
   tokenSchema,
   worldMapIdSchema,
 } from './protocol.ts'
-import { maxPlayers, PLAYER_LIMITS } from './room.ts'
+import { allowsTools, maxPlayers, PLAYER_LIMITS } from './room.ts'
 import { WORLD_PLAYERS, isWorldField } from './world/rules.ts'
 
 /** What goes over the WebSocket between a person and a house: JSON, validated on both sides. */
@@ -56,6 +56,8 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
    * `map` is the map of that world (#182), Europe without one, and only with `world`.
    * `bots` play along in one game (#139): at most `MAX_BOTS`, each with a shape of its own, and
    * counted with the people against what the room and the field take. Never without a person.
+   * With `tools` the game is played with the eraser and the bomb: only where `allowsTools`, and
+   * never with `world`.
    */
   z
     .object({
@@ -76,6 +78,13 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
           error: 'a shape for every bot',
         })
         .optional(),
+      tools: z.literal(true).optional(),
+    })
+    .refine(({ tools, world }) => tools === undefined || world === undefined, {
+      error: 'no tools in a world',
+    })
+    .refine(({ tools, field }) => tools === undefined || allowsTools(field), {
+      error: 'tools only on a field of more than 36 cells',
     })
     .refine(
       ({ people, bots = [], field }) => people.length + bots.length + 1 <= maxPlayers(field),
@@ -154,6 +163,8 @@ export const houseStateSchema = z.object({
       /** The map of that world; Europe from a house that kept the invitation before maps (#182). */
       map: worldMapIdSchema.optional(),
       people: z.array(z.object({ id: z.string(), answer: z.enum(ANSWERS) })),
+      /** The game is played with the eraser and the bomb. */
+      tools: z.literal(true).optional(),
       /** How many bots play along: the invitation says it, in words. */
       bots: z.number().int().min(1).max(MAX_BOTS).optional(),
     })

@@ -81,15 +81,21 @@ export class Room extends DurableObject<Env> {
 
   /**
    * Makes the room with this code, for a game or for a world its people play together (`world`:
-   * the map it is played on);
+   * the map it is played on) or with the eraser and the bomb (`tools`);
    * false when it already exists. Called by the Worker. The room
    * gets an id of its own (the code is used again once a room is gone), which the archive uses to
    * count the rooms and the rounds of each.
    */
-  async create(code: string, field: FieldSettings, seats: number, world?: MapId): Promise<boolean> {
+  async create(
+    code: string,
+    field: FieldSettings,
+    seats: number,
+    world?: MapId,
+    tools?: true,
+  ): Promise<boolean> {
     return this.make(
       code,
-      world === undefined ? newRoom(field, seats) : newLobbyRoom(field, seats, world),
+      world === undefined ? newRoom(field, seats, tools) : newLobbyRoom(field, seats, world),
     )
   }
 
@@ -106,13 +112,14 @@ export class Room extends DurableObject<Env> {
     house: string,
     world?: MapId,
     houseId?: string,
+    tools?: true,
   ): Promise<boolean> {
     // A world is for people: the countries are its bots.
     const people = seats.filter((seat): seat is HouseSeat => !('ai' in seat))
     const made = await this.make(
       code,
       world === undefined
-        ? newHouseRoom(field, seats, house)
+        ? newHouseRoom(field, seats, house, tools)
         : newHouseLobbyRoom(field, people, house, world),
     )
     if (made && houseId !== undefined) this.ctx.storage.kv.put(HOUSE_ID_KEY, houseId)

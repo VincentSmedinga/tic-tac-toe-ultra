@@ -157,6 +157,7 @@ export class House extends DurableObject<Env> {
     field: FieldSettings,
     seats: HouseRoomSeat[],
     world: MapId | undefined,
+    tools: true | undefined,
   ): Promise<string | null> {
     const house = String(this.ctx.storage.kv.get(CODE_KEY) ?? '')
     const houseId = this.archiveId() ?? undefined
@@ -164,7 +165,7 @@ export class House extends DurableObject<Env> {
       for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
         const code = newRoomCode()
         const room = this.env.ROOM.getByName(code)
-        if (await room.createForHouse(code, field, seats, house, world, houseId)) {
+        if (await room.createForHouse(code, field, seats, house, world, houseId, tools)) {
           return code
         }
       }
@@ -202,7 +203,7 @@ export class House extends DurableObject<Env> {
         this.ctx.storage.kv.put(DATA_KEY, data)
         this.schedule()
       },
-      makeRoom: (field, seats, world) => this.makeRoom(field, seats, world),
+      makeRoom: (field, seats, world, tools) => this.makeRoom(field, seats, world, tools),
       newId: () => crypto.randomUUID(),
       know: (token) => this.know(token),
       forget: (token) => this.forget(token),
