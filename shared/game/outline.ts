@@ -34,7 +34,10 @@ export function hasCell({ width, height, outline }: Box, x: number, y: number): 
   return inside && (outline === undefined || OUTLINES[outline].has(x, y))
 }
 
-/** How many cells the field has: the most moves a game on it can take. */
+/**
+ * How many cells the field has: the most marks it holds. A game with tools can take more turns than
+ * that.
+ */
 export function cellCount(config: Box): number {
   const { width, height, outline } = config
   if (outline === undefined) return width * height

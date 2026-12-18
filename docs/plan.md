@@ -432,6 +432,8 @@ These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
 - **Games with tools get no move ranks** (2026-12-18, #225).
   Why: "you did not block" is wrong while a player holds a tool.
 - **Games with tools count in the statistics like other games, and a tool turn counts as a turn** (2026-12-18, #224).
+  Why: they are games the family played, and games with bots count too; a game's length is how often somebody had a turn.
+  Alternative: leaving them out or counting them apart, which needs a second set of numbers.
 - **No tools together with a helper** (2026-12-18, #225).
   Why: teams only exist in worlds, which have no tools.
 
