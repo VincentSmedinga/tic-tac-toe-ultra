@@ -20,6 +20,19 @@ The product decisions are in [docs/plan.md](../plan.md), Decisions and Architect
 - A rank is `exact` or `tactical`. Exact: two players, a field of at most 36 cells and at most 12 empty cells, solved by `Solver` (negamax with a table, turned and mirrored positions the same, a budget of positions for a game, solved from the last move back). Tactical: a missed win in one, an unblocked win in one, a double threat, and with two players a double threat handed to the opponent.
 - A move after the point where a game was drawn (a game stored before dead positions ended it) gets no rank.
 - `analysis.test.ts` has the table test of the 3 × 3 solution: for every reachable position the value of every move against an independent minimax, and the rules that follow (a move that keeps the value is never a mistake, a move that gives it up always is, a move that loses a win is never good, no first move is a mistake).
+- A game can be played with tools: `GameConfig.tools` (`true`, never stored as `false`), and then every side has one eraser and one bomb per game (`tools.ts`).
+  Never together with helpers (`createGame` throws a `RangeError`).
+  The engine takes it on any field; which fields offer it is for whoever makes a game.
+- A move with a `kind` (`erase` or `bomb`) uses a tool at a cell instead of marking it, and is the player's turn; without a `kind` it is a mark.
+  It is refused with `no-tools`, `tool-used`, `out-of-bounds` or `bad-target`, after the same turn and game-over checks as a mark.
+- What a removal empties is never stored: it follows from the position.
+  `removedBy` says which pawns a tool aimed at a cell would take, `blastCells` which cells a bomb reaches, and `GameState.removed` which pawns the last move took.
+  The app never works any of this out itself.
+- What a player still has is derived from the moves (`toolsLeft`), never stored or passed in.
+- A removal never wins.
+- With tools, `moveCount` is the number of turns and can be more than the number of marks: a full field is counted in marks, and a game can have an empty field again after its first turn.
+- With tools, a game ends early only once no side has a tool left and `canStillWin` says no (`tools.test.ts` checks every reachable position of small games against a brute force).
+- A game with tools gets no ranks (`analyseGame`) and its summary names no players.
 - A side can have a helper: `GameConfig.helpers` lists the sides (ids from `players`) that have one, and without it nobody has.
   `createGame` refuses a side that is no player and the same side twice (`RangeError`).
 - A helper is not a player: it has no id and no shape, its marks carry the side's shape.
