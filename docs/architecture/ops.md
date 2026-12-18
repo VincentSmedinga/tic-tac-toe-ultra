@@ -23,6 +23,8 @@ Read this before changing a workflow, a deploy or how a pull request shows scree
 ## Deploys
 
 - The app is a Cloudflare Worker with static assets (`wrangler.jsonc`, the Worker in `server/index.ts`, built with `@cloudflare/vite-plugin`).
+- The Durable Object classes are declared in `exports` of `wrangler.jsonc`, not by `migrations` (`scripts/page-config.test.ts`); a new class is a new entry there and a binding.
+- There is no way back to `migrations`: revert such a change and the deploy fails, so a fix keeps `exports`.
 - The `Deploy` job puts the build that `Checks` made on Cloudflare with `wrangler deploy`.
 - A ready pull request is a Worker of its own, `tic-tac-toe-ultra-pr-<number>`; CI comments its address on the pull request, and `preview-cleanup.yml` deletes it when the pull request closes.
 - `main` is production, `tic-tac-toe-ultra`, at https://tttu.nl and its workers.dev address.
