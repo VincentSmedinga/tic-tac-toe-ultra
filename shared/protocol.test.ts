@@ -372,4 +372,13 @@ describe('the config and the move of a game', () => {
   it('are told without helpers: the field of a room is only a field', () => {
     expect(toldFieldSchema.parse({ ...base, helpers: ['cross'] })).not.toHaveProperty('helpers')
   })
+
+  it('keep the setting for tools and the kind of a tool move, and take nothing else there', () => {
+    const config = { ...base, tools: true }
+    const move = { player: 'cross', x: 0, y: 1, kind: 'bomb' }
+    expect(configSchema.parse(config)).toEqual(config)
+    expect(moveSchema.parse(move)).toEqual(move)
+    expect(configSchema.safeParse({ ...base, tools: false }).success).toBe(false)
+    expect(moveSchema.safeParse({ ...move, kind: 'saw' }).success).toBe(false)
+  })
 })

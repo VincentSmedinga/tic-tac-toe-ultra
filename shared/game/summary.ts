@@ -46,6 +46,8 @@ export function summariseGame(
   moves: readonly Move[],
   analysis: GameAnalysis,
 ): GameSummary {
+  // Nothing of a game with tools is judged, so there is nothing to claim about its players.
+  if (config.tools === true) return { players: [], certainty: analysis.certainty }
   const players: PlayerSummary[] = []
   for (const player of config.players) {
     const counts = empty()
