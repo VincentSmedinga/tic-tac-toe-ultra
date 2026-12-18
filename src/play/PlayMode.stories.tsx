@@ -97,3 +97,28 @@ export const BigField: Story = {
   name: 'Groot veld',
   render: () => <Playing state={room(19, 5, 4, four)} open />,
 }
+
+/** A room with the eraser and the bomb on 7 × 7, the circle having used its eraser. */
+function withTools(): StartedState {
+  const state = room(7, 4, 4)
+  return {
+    ...state,
+    config: { ...state.config, tools: true },
+    moves: [
+      { player: 'cross', x: 2, y: 2 },
+      { player: 'circle', x: 2, y: 2, kind: 'erase' },
+      { player: 'heart', x: 3, y: 3 },
+      { player: 'star', x: 4, y: 3 },
+    ],
+  }
+}
+
+export const Tools: Story = {
+  name: 'Met bom en gum',
+  render: () => <Playing state={withTools()} open />,
+}
+
+export const ToolsOnThePage: Story = {
+  name: 'Met bom en gum, op de pagina',
+  render: () => <Playing state={withTools()} open={false} />,
+}

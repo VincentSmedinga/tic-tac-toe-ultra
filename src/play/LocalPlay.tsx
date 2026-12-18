@@ -20,6 +20,7 @@ import type { Bots } from './computer.ts'
 import { fieldLabel } from './field.ts'
 import { usePlayMode } from './playMode.ts'
 import { PlayModeButton } from './PlayModeButton.tsx'
+import { PlayerTools } from './PlayerTools.tsx'
 import { Sides } from './Sides.tsx'
 import type { SideOf } from './Sides.tsx'
 import { usePlayerNames, shapeOf } from './players.ts'
@@ -39,20 +40,26 @@ interface State {
 
 type Action =
   | { type: 'play'; cell: Cell }
-  | { type: 'rematch'; shapes: Shapes; field: FieldSettings; helpers: Shapes }
+  | { type: 'rematch'; shapes: Shapes; field: FieldSettings; helpers: Shapes; tools?: true }
 
 /**
  * The game of a round, in which the other player starts every round. `helpers` are the shapes of
- * the sides that have a helper.
+ * the sides that have a helper. With `tools` everybody has the eraser and the bomb.
  */
-function newGame(round: number, shapes: Shapes, field: FieldSettings, helpers: Shapes): State {
-  const config = roomConfig(round, shapes, field)
+function newGame(
+  round: number,
+  shapes: Shapes,
+  field: FieldSettings,
+  helpers: Shapes,
+  tools?: true,
+): State {
+  const config = roomConfig(round, shapes, field, tools)
   return { round, game: createGame(helpers.length > 0 ? { ...config, helpers } : config) }
 }
 
 function reducer(state: State, action: Action): State {
   if (action.type === 'rematch') {
-    return newGame(state.round + 1, action.shapes, action.field, action.helpers)
+    return newGame(state.round + 1, action.shapes, action.field, action.helpers, action.tools)
   }
 
   // The engine says whose seat is next, a side's leader or its helper, and the move carries it.
@@ -188,6 +195,8 @@ interface LocalPlayProps {
   /** The players of the first round, in turn order. */
   shapes: Shapes
   field: FieldSettings
+  /** Set when the game is played with the eraser and the bomb. */
+  tools?: true
   /** Set when the other shapes are played by bots. */
   bots?: Bots
   /** Set when the game is a battle of a world: there is no rematch or going back to the choices. */
@@ -199,11 +208,11 @@ interface LocalPlayProps {
  * A game on this screen alone, from the first move to the next round: between people who share the
  * screen, or against bots. The engine runs here; nothing is sent or kept anywhere.
  */
-export function LocalPlay({ shapes, field, bots, battle, onChooseAgain }: LocalPlayProps) {
+export function LocalPlay({ shapes, field, tools, bots, battle, onChooseAgain }: LocalPlayProps) {
   // The sides that have a helper: the shapes of the helpers among the bots.
   const helpers = shapes.filter((shape) => botAt(bots, shape, true) !== undefined)
   const [{ game }, dispatch] = useReducer(reducer, undefined, () =>
-    newGame(0, shapes, field, helpers),
+    newGame(0, shapes, field, helpers, tools),
   )
   // The replay, from its start or from its summary ("Bekijk samenvatting").
   const [replaying, setReplaying] = useState<false | 'replay' | 'summary'>(false)
@@ -269,12 +278,19 @@ export function LocalPlay({ shapes, field, bots, battle, onChooseAgain }: LocalP
       data-play-mode={modeOn || undefined}
       data-battle={battle ? '' : undefined}
       data-sides={sides.length > 0 || undefined}
+      data-tools={game.config.tools}
     >
       {modeOn && <Wallpaper />}
       <div className="game-info">
         {battle && <h2 className="battle-title">{battle.title}</h2>}
         {sides.length > 0 && <Sides sides={sides} turn={player} />}
-        {modeOn && sides.length === 0 && (
+        {game.config.tools && (
+          <PlayerTools
+            game={game}
+            players={shapes.map((shape) => ({ id: shape, name: rowName(shape) }))}
+          />
+        )}
+        {modeOn && sides.length === 0 && !game.config.tools && (
           <div className="players players-row">
             {shapes.map((shape) => (
               <div key={shape} className="player" data-turn={shape === player || undefined}>
@@ -338,7 +354,7 @@ export function LocalPlay({ shapes, field, bots, battle, onChooseAgain }: LocalP
             type="button"
             className="rematch"
             onClick={() => {
-              dispatch({ type: 'rematch', shapes, field, helpers })
+              dispatch({ type: 'rematch', shapes, field, helpers, ...(tools ? { tools } : {}) })
             }}
           >
             {t('play.rematch')}

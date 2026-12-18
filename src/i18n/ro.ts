@@ -129,6 +129,12 @@ export const ro: Dictionary = {
   'player.disconnected': 'neconectat',
   'player.someone': 'altcineva',
   'player.somePlayer': 'un jucător',
+  'tools.players': 'Jucători',
+  'tools.toPlay': 'La rând',
+  'tools.erase': 'Radieră',
+  'tools.eraseUsed': 'Radieră, deja folosită',
+  'tools.bomb': 'Bombă',
+  'tools.bombUsed': 'Bombă, deja folosită',
 
   'status.won': '{name} a câștigat!',
   'status.youWon': 'Ai câștigat!',

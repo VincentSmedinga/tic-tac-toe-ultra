@@ -11,6 +11,7 @@ import { Board } from '../play/Board.tsx'
 import { fieldLabel } from '../play/field.ts'
 import { usePlayMode } from '../play/playMode.ts'
 import { PlayModeButton } from '../play/PlayModeButton.tsx'
+import { PlayerTools } from '../play/PlayerTools.tsx'
 import { opponentLabel } from '../play/computer.ts'
 import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
 import type { KeptPlayer, PlayerNames } from '../play/players.ts'
@@ -189,6 +190,19 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
   )
 
   const toPlay = game.status.kind === 'playing' ? game.status.next : undefined
+  // Whoever left before this round is not in it any more.
+  const inRound = state.players.flatMap((player) => {
+    const { shape } = player
+    if (shape === undefined || !state.config.players.includes(shape)) return []
+    const name = displayName(t, state, names, shape)
+    return [
+      {
+        id: player.id,
+        shape,
+        name: player.id === state.you ? t('player.youShort', { name }) : name,
+      },
+    ]
+  })
 
   return (
     <section
@@ -196,32 +210,33 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
       className="game online-game"
       aria-label={t('online.label')}
       data-play-mode={modeOn || undefined}
+      data-tools={game.config.tools}
     >
       {modeOn && <Wallpaper />}
       <div className="game-info">
         {banner}
         {battle && <h2 className="battle-title">{battle.title}</h2>}
 
-        <div className="players players-row">
-          {state.players.map((player) =>
-            // Whoever left before this round is not in it any more.
-            player.shape === undefined || !state.config.players.includes(player.shape) ? null : (
+        {game.config.tools ? (
+          <PlayerTools
+            game={game}
+            players={inRound.map(({ shape, name }) => ({ id: shape, name }))}
+          />
+        ) : (
+          <div className="players players-row">
+            {inRound.map(({ id, shape, name }) => (
               <div
-                key={player.id}
+                key={id}
                 className="player"
-                data-you={player.id === state.you || undefined}
-                data-turn={player.shape === toPlay || undefined}
+                data-you={id === state.you || undefined}
+                data-turn={shape === toPlay || undefined}
               >
-                <ShapeIcon shape={player.shape} size={28} decorative />
-                <span>
-                  {player.id === state.you
-                    ? t('player.youShort', { name: displayName(t, state, names, player.shape) })
-                    : displayName(t, state, names, player.shape)}
-                </span>
+                <ShapeIcon shape={shape} size={28} decorative />
+                <span>{name}</span>
               </div>
-            ),
-          )}
-        </div>
+            ))}
+          </div>
+        )}
 
         <Guests state={state} send={send} />
         <GuestArrivals state={state} />
