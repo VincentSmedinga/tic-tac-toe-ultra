@@ -12,6 +12,7 @@ import {
   getToken,
   setLastHouse,
   setName,
+  setRoomChoice,
   setShape,
 } from '../online/identity.ts'
 import { HousePage } from './HousePage.tsx'
@@ -345,6 +346,18 @@ describe('inviting in the house', () => {
       people: ['b'],
       field: { width: 7, height: 7, winLength: 5 },
     })
+  })
+
+  it('starts with bom en gum on when the last room had it', async () => {
+    setRoomChoice({ players: 2, field: { width: 7, height: 7, winLength: 5 }, tools: true })
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(house([free('a', 'Anna', 'heart'), free('b', 'Bas', 'star')]))
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    await user.click(form.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'invite', tools: true })
   })
 
   it('ticks no more people than the field takes, the one who invites counted', async () => {
@@ -1608,3 +1621,74 @@ describe.each([
     })
   },
 )
+
+describe.each([
+  {
+    language: 'nl',
+    enter: 'Kom binnen',
+    form: 'Een spel beginnen',
+    big: /^Groter/,
+    on: 'Aan',
+    send: 'Nodig uit',
+    said: 'Met bom en gum',
+  },
+  {
+    language: 'en',
+    enter: 'Come in',
+    form: 'Start a game',
+    big: /^Big15/,
+    on: 'On',
+    send: 'Invite',
+    said: 'With bomb and eraser',
+  },
+  {
+    language: 'fy',
+    enter: 'Kom deryn',
+    form: 'In spul begjinne',
+    big: /^Grut15/,
+    on: 'Oan',
+    send: 'Noegje út',
+    said: 'Mei bom en gom',
+  },
+] as const)('bom en gum in the house in $language', (text) => {
+  it('invites with it and says so to the inviter and the invited', async () => {
+    setLanguage(text.language)
+    setName('Anna')
+    const { sockets } = setup()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: text.enter }))
+    const socket = await connected(sockets)
+    const members = [
+      { id: 'a', name: 'Anna', shape: 'heart', status: 'free' },
+      { id: 'b', name: 'Bas', shape: 'star', status: 'free' },
+    ] satisfies HouseState['members']
+    socket.receive(house(members))
+    const form = within(screen.getByRole('form', { name: text.form }))
+    await user.click(form.getByRole('button', { name: text.big }))
+    await user.click(form.getByRole('button', { name: text.on }))
+    await user.click(form.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(form.getByRole('button', { name: text.send }))
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'invite', tools: true })
+
+    const invitation = {
+      from: 'b',
+      field: { width: 15, height: 15, winLength: 5 },
+      tools: true as const,
+      people: [
+        { id: 'b', answer: 'yes' as const },
+        { id: 'a', answer: 'open' as const },
+      ],
+    }
+    socket.receive({ ...house(members), invitation })
+    expect(screen.getByText(text.said)).toBeVisible()
+    socket.receive({
+      ...house(members),
+      invitation: {
+        ...invitation,
+        people: invitation.people.map((person) => ({ ...person, answer: 'yes' as const })),
+      },
+    })
+    expect(screen.getByText(text.said)).toBeVisible()
+    if (text.language !== 'nl') expect(dutchLeaks(text.language)).toEqual([])
+  })
+})

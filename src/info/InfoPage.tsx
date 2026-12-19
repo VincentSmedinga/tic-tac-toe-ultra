@@ -30,6 +30,12 @@ const SUBJECTS: readonly Subject[] = [
     links: [{ to: '/', label: 'info.toStart' }],
   },
   {
+    id: 'tools',
+    title: 'info.tools.title',
+    body: 'info.tools.body',
+    links: [{ to: '/', label: 'info.toStart' }],
+  },
+  {
     id: 'together',
     title: 'info.together.title',
     body: 'info.together.body',

@@ -35,6 +35,9 @@ export const en: Dictionary = {
   'info.fields.title': 'Bigger fields and more players',
   'info.fields.body':
     'Two to twelve players can play. A smaller field takes fewer: 3\u00a0×\u00a03 at most three, 7\u00a0×\u00a07 at most nine. Everybody chooses one of the thirty-six shapes. The classic field is 3\u00a0×\u00a03, with three in a row. Bigger fields are 7\u00a0×\u00a07 and 15\u00a0×\u00a015, a pyramid and a plus, with five in a row. On a field of your own, up to 19\u00a0×\u00a019, you choose how many in a row, from three to nine. For a new room you choose the field and the number of players under Change on the start screen. On one screen, against a bot and in a house you choose the field before the game begins.',
+  'info.tools.title': 'Bomb and eraser',
+  'info.tools.body':
+    'On a field of more than 36 cells you can turn on Bomb and eraser. Then everybody has one eraser and one bomb. The eraser takes away one mark of somebody else. The bomb drops on a mark and takes it away, with the marks above, below and beside it, your own too. Using one is your turn.',
   'info.together.title': 'Playing together',
   'info.together.body':
     'On one screen you take turns on the same device. In a room everybody plays on their own device: you make a room and give the code or the link to the others. In a house you see who of the family is there. You invite them to a game, and whoever says yes plays along in a room. You make a room or a house on the start screen.',
@@ -126,6 +129,12 @@ export const en: Dictionary = {
   'player.disconnected': 'not connected',
   'player.someone': 'someone else',
   'player.somePlayer': 'a player',
+  'tools.setting': 'Bomb and eraser',
+  'tools.off': 'Off',
+  'tools.on': 'On',
+  'tools.explain': 'Everybody has one eraser and one bomb. Using one is your turn.',
+  'tools.tooSmall': 'On a field of more than 36 cells.',
+  'tools.game': 'With bomb and eraser',
   'tools.players': 'Players',
   'tools.toPlay': 'To play',
   'tools.erase': 'Eraser',

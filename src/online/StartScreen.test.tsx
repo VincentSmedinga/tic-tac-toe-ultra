@@ -11,6 +11,7 @@ import {
   getLastHouse,
   getLastRoom,
   getRoomChoice,
+  setRoomChoice,
   setLastHouse,
   setLastRoom,
   setName,
@@ -204,6 +205,53 @@ describe('StartScreen', () => {
       render(<StartScreen api={api} />)
       await userEvent.setup().click(screen.getByRole('button', { name: 'Nieuwe kamer' }))
       expect(api.createRoom).toHaveBeenCalledWith({ width: 3, height: 3, winLength: 3, players: 2 })
+    })
+
+    it('makes a room with bom en gum, says so and remembers it', async () => {
+      const api = fakeApi()
+      const user = userEvent.setup()
+      render(<StartScreen api={api} />)
+      await openOptions(user)
+      await user.click(screen.getByRole('button', { name: /Groter/ }))
+      await user.click(screen.getByRole('button', { name: 'Aan' }))
+      expect(
+        screen.getByRole('button', { name: /vijf op een rij · met bom en gum · Aanpassen/ }),
+      ).toBeVisible()
+      expect(getRoomChoice()).toMatchObject({ tools: true })
+      await user.click(screen.getByRole('button', { name: 'Nieuwe kamer' }))
+      expect(api.createRoom).toHaveBeenCalledWith({
+        width: 7,
+        height: 7,
+        winLength: 5,
+        players: 2,
+        tools: true,
+      })
+    })
+
+    it.each([
+      ['en', /five in a row · with bomb and eraser · Change/],
+      ['fy', /fiif op in rige · mei bom en gom · Oanpasse/],
+    ] as const)('says a room will have bom en gum in %s', (language, line) => {
+      setLanguage(language)
+      setRoomChoice({ players: 2, field: { width: 7, height: 7, winLength: 5 }, tools: true })
+      render(<StartScreen api={fakeApi()} />)
+      expect(screen.getByRole('button', { name: line })).toBeVisible()
+      expect(dutchLeaks(language)).toEqual([])
+    })
+
+    it('keeps bom en gum for a bigger field, and offers none for a world', async () => {
+      const api = fakeApi()
+      const user = userEvent.setup()
+      render(<StartScreen api={api} />)
+      await openOptions(user)
+      await user.click(screen.getByRole('button', { name: /Groter/ }))
+      await user.click(screen.getByRole('button', { name: 'Aan' }))
+      await user.click(screen.getByRole('button', { name: /Klassiek/ }))
+      expect(screen.queryByRole('button', { name: /met bom en gum/ })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Wereld' }))
+      expect(screen.queryByRole('group', { name: 'Bom en gum' })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Eén spel' }))
+      expect(screen.getByRole('button', { name: 'Aan' })).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('makes a room for a world: on a field a world takes, with at most eight players', async () => {

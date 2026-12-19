@@ -17,14 +17,23 @@ const cell = (page: Page, row: number, col: number) =>
   page.getByRole('button', { name: new RegExp(`^Rij ${row.toString()}, kolom ${col.toString()}:`) })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-test('two players use the eraser and the bomb in a room', async ({ browser, request }) => {
-  // No screen offers the setting yet (#232): the room is asked for as that screen will.
-  const made = await request.post('/api/rooms', {
-    data: { width: 7, height: 7, winLength: 5, tools: true },
+test('two players choose bom en gum and use the eraser and the bomb', async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    locale: 'nl-NL',
   })
-  const { code } = (await made.json()) as { code: string }
-  const anna = await join(browser, code, 'kruis')
-  const bo = await join(browser, code, 'cirkel')
+  const anna = await context.newPage()
+  await anna.goto('/')
+  await anna.getByRole('button', { name: /Aanpassen/ }).click()
+  await anna.getByRole('button', { name: /^Groter/ }).click()
+  await button(anna, 'Aan').click()
+  await button(anna, 'Nieuwe kamer').click()
+  await anna.waitForURL(/\/kamer\/[A-Z]+$/)
+  await expect(anna.getByText('Met bom en gum')).toBeVisible()
+  await button(anna, 'kruis').click()
+
+  const bo = await join(browser, anna.url().split('/').at(-1) ?? '', 'cirkel')
+  await expect(bo.getByRole('button', { name: /^Rij 1, kolom 1:/ })).toBeVisible()
 
   await cell(anna, 1, 1).click()
   await cell(bo, 2, 2).click()

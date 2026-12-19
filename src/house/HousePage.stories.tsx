@@ -110,6 +110,23 @@ export const Waiting: Story = {
   ),
 }
 
+export const WaitingWithTools: Story = {
+  name: 'Wachten, met bom en gum',
+  render: () => (
+    <HouseView
+      state={{
+        ...invited,
+        invitation: {
+          ...invitation,
+          tools: true,
+          people: invitation.people.map((person) => ({ ...person, answer: 'yes' as const })),
+        },
+      }}
+      send={nothing}
+    />
+  ),
+}
+
 /** You invited the others: those who haven't answered are "uitgenodigd". */
 export const Inviting: Story = {
   name: 'Je nodigt uit',
@@ -232,6 +249,13 @@ export const InviteWorldInAsia: Story = {
   play: async ({ canvasElement }) => {
     await clickAll(canvasElement, worldMode, '.house-invite .map-tile:nth-child(2)', box(1), box(2))
   },
+}
+
+export const InvitedWithTools: Story = {
+  name: 'Uitgenodigd met bom en gum',
+  render: () => (
+    <HouseView state={{ ...invited, invitation: { ...invitation, tools: true } }} send={nothing} />
+  ),
 }
 
 /** Opa invites to a world in Europe: "nodigt je uit voor een wereld in Europa". */

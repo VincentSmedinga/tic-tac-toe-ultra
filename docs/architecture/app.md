@@ -9,7 +9,7 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - The addresses stay Dutch in every language.
 - A new address goes in the router, in `PAGE_PATHS` and in `runWorkerFirst`, see [pwa.md](pwa.md).
 - An old address stays in all three and in `OLD_PATHS` (`route.ts`), which puts the address of today in its place without a new history entry (`App.test.tsx`).
-- `StartScreen.tsx` is about one thing: "Nieuwe kamer", a room made with what the last one was made with (`getRoomChoice` in `identity.ts`, a classic room for two the first time). A line "2 spelers · 3 × 3, drie op een rij · Aanpassen" opens the number of players and the field picker. Joining with a code is one row, "Samen op één scherm" and "Tegen een bot" buttons, a line says whose name is used and links to the settings, and the last line links to Info.
+- `StartScreen.tsx` is about one thing: "Nieuwe kamer", a room made with what the last one was made with (`getRoomChoice` in `identity.ts`, a classic room for two the first time). A line "2 spelers · 3 × 3, drie op een rij · Aanpassen" opens the number of players, the field picker and "Bom en gum". Joining with a code is one row, "Samen op één scherm" and "Tegen een bot" buttons, a line says whose name is used and links to the settings, and the last line links to Info.
 - "Aantal spelers" on the start screen and on `/samen` is `PlayerCount.tsx`: from two up to what the field takes (`maxPlayers`), with "Op dit veld kunnen hooguit {count} spelers." under it when that is fewer than twelve.
 - A field that takes fewer players than are chosen makes the number its most (`Game.test.tsx`, `StartScreen.test.tsx`).
 - `src/info/InfoPage.tsx` (`/info`) explains the game: a section per subject with links to where it is done, and Over (the version, the fonts, the credit for the map, the code).
@@ -33,6 +33,8 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - `play/FieldPicker.tsx` and `field.ts` choose and describe the field: presets, the fields with an outline, an own field with odd sides and any row that fits (3 to 9), a suggested row.
 - A field with an outline is called by its name, never by the size of its box (`fieldLabel`), and a field of your own is always a rectangle (`FieldPicker.test.tsx`).
 - The tests drive the room page with a fake socket (`RoomPage.test.tsx`).
+- `play/ToolsChoice.tsx` is the card "Bom en gum" under the field picker: on the start screen, one screen, against a bot and the house's invitation, never for a world; `allowsTools` says whether it can be on (`ToolsChoice.test.tsx`).
+- `play/ToolsSaid.tsx` says "Met bom en gum" in the lobby and the invitation.
 - A game with tools shows `PlayerTools` (`src/play/`) above the field, in the place of the row of the players, on one screen, in a room and in the play mode.
 - What a card says comes from the engine (`toolsLeft`), never from the screen's own count (`PlayerTools.test.tsx`).
 - The turn is marked on a card with shadows and weight, which take no room, and a name stays on one line, so the board never moves when the turn does.

@@ -1227,3 +1227,18 @@ describe('the room of a world', () => {
     window.history.replaceState(null, '', '/')
   })
 })
+
+describe('the lobby of a room with bom en gum', () => {
+  it.each([
+    ['nl', 'Met bom en gum'],
+    ['en', 'With bomb and eraser'],
+    ['fy', 'Mei bom en gom'],
+  ] as const)('says so before the start in %s', async (language, said) => {
+    setLanguage(language)
+    const { socket } = await connected()
+    const anna = { id: 'X', name: 'Anna', connected: true } as const
+    socket.receive({ ...state([anna], 'X', { width: 7, height: 7, winLength: 5 }), tools: true })
+    expect(await screen.findByText(said)).toBeVisible()
+    if (language !== 'nl') expect(dutchLeaks(language)).toEqual([])
+  })
+})

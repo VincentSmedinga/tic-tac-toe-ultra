@@ -138,3 +138,8 @@ export const BotThinking: Story = {
     )
   },
 }
+
+export const WithTools: Story = {
+  name: 'Met bom en gum',
+  render: () => <Room state={{ ...lobby([anna, bram], 2), tools: true }} />,
+}

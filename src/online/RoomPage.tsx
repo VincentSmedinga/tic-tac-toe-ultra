@@ -27,6 +27,7 @@ import { Link } from './Link.tsx'
 import { OnlineGame } from './OnlineGame.tsx'
 import { isGuest } from './guest-state.ts'
 import { housePath, navigate, replaceWith, roomPath, worldPath } from './route.ts'
+import { ToolsSaid } from '../play/ToolsSaid.tsx'
 import { WorldLobby } from './WorldLobby.tsx'
 import { useScrollToTop } from './scroll.ts'
 import { isStarted } from './started.ts'
@@ -274,6 +275,7 @@ export function Lobby({
           ? t('room.fieldSeats', { field: fieldLabel(t, state.field), seats: state.seats })
           : t('room.field', { field: fieldLabel(t, state.field) })}
       </p>
+      {state.tools && <ToolsSaid />}
       {free > 0 && <ShareLink code={state.code} several={state.seats > 2} />}
       <Players state={state} send={isHost ? send : null} canAdd={canAdd} />
       {isHost && bots >= MAX_BOTS && <p className="field-tip">{t('bots.most')}</p>}
