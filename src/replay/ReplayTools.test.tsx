@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { analyseGame } from '../../shared/game/index.ts'
@@ -90,11 +90,19 @@ describe('the replay of a game with bom en gum', () => {
     expect(cell(2, 2).querySelector('.shape-arriving')).toBeNull()
   })
 
-  it('shows the ghosts of a step it is dragged or jumped to, without the animation', async () => {
+  it('shows the ghosts of a step it is jumped to, without the animation', async () => {
     const user = show()
     await user.click(button('Naar het einde'))
     expect(cell(1, 1)).toHaveAccessibleName('Rij 1, kolom 1: leeg, net weg: kruis')
     expect(layer()).toBeNull()
+  })
+
+  it('plays the removal when the slider is dragged one step on', async () => {
+    const user = show()
+    await step(user, 2)
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '3' } })
+    expect(cell(2, 2)).toHaveAccessibleName('Rij 2, kolom 2: leeg, net weg: cirkel')
+    expect(layer()).toHaveAttribute('data-variant', 'erase')
   })
 
   it('has no ranks, no list of judged moves and no summary', async () => {
