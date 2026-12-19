@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import type { Bot, Cell, GameState, PlayerId } from '../../shared/game/index.ts'
+import type { Bot, BotMove, GameState, PlayerId } from '../../shared/game/index.ts'
 import { thinkHere } from './think.ts'
 
 /** What the page asks of the worker, and what the worker answers: one move of the computer. */
@@ -13,7 +13,7 @@ export interface BotRequest {
 
 export interface BotReply {
   id: number
-  cell: Cell | null
+  cell: BotMove | null
 }
 
 // A move on a big field takes a moment: here it holds nothing else up.
