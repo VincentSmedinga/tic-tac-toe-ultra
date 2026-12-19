@@ -18,6 +18,8 @@ Read this before changing a workflow, a deploy or how a pull request shows scree
 - Its minor and patch updates come in a `production` and a `development` pull request (and `actions` for the workflows), and a major update in its own, except that the majors of Storybook, typescript-eslint and React are grouped.
 - Titles read `chore(deps): …` or `chore(deps-dev): …`, so they pass the title check; a new release waits three days (`cooldown`) before it is proposed.
 - The Operator squash-merges the minor and patch updates one at a time when the plugin's Dependabot procedure allows it, and follows the deploy of each; the owner merges the rest (the Dependabot line in `AGENTS.md`).
+- `pnpm-workspace.yaml` overrides `adm-zip` to `^0.6.1`, because the pinned `mapshaper` asks for a version with security alerts.
+  Remove the override once `mapshaper` asks for 0.6.1 or newer itself, and run `pnpm world-map` then (docs/plan.md, Architecture).
 - A new check that must pass is added to the ruleset by name.
 
 ## Deploys
