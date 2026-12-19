@@ -2,7 +2,7 @@ import { useImperativeHandle, useRef, useState } from 'react'
 import type { Ref, SyntheticEvent } from 'react'
 import type { HouseClientMessage, HouseState } from '../../shared/house-protocol.ts'
 import { MAX_BOTS } from '../../shared/bots.ts'
-import { CLASSIC_FIELD, maxPlayers, PLAYER_LIMITS } from '../../shared/room.ts'
+import { allowsTools, CLASSIC_FIELD, maxPlayers, PLAYER_LIMITS } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import { DEFAULT_MAP } from '../../shared/protocol.ts'
 import type { MapId } from '../../shared/world/maps.ts'
@@ -13,6 +13,8 @@ import { Link } from '../online/Link.tsx'
 import { roomPath } from '../online/route.ts'
 import { Choices } from '../play/Choices.tsx'
 import { FieldPicker } from '../play/FieldPicker.tsx'
+import { ToolsChoice } from '../play/ToolsChoice.tsx'
+import { ToolsSaid } from '../play/ToolsSaid.tsx'
 import { fieldLabel } from '../play/field.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import type { ShapeId } from '../shapes/shapes.ts'
@@ -65,6 +67,8 @@ export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteF
   const [field, setField] = useState<FieldSettings>(() => getRoomChoice()?.field ?? CLASSIC_FIELD)
   // One game, or a world the invited play together: a world is never played on a small field.
   const [world, setWorld] = useState(false)
+  // The eraser and the bomb: what the last room of this browser was made with.
+  const [tools, setTools] = useState(() => getRoomChoice()?.tools === true)
   // The map of that world: Europa first, as in Nieuwe wereld (#181).
   const [map, setMap] = useState<MapId>(DEFAULT_MAP)
   // Bots play along in one game, never in a world (the countries are its bots).
@@ -133,6 +137,7 @@ export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteF
       people,
       field,
       ...(world ? { world: true as const, map } : {}),
+      ...(tools && !world && allowsTools(field) ? { tools: true as const } : {}),
       ...(bots.length === 0
         ? {}
         : { bots: bots.map(({ level, character, shape }) => ({ level, character, shape })) }),
@@ -216,6 +221,7 @@ export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteF
             }}
             {...(world ? { allowed: isWorldField } : {})}
           />
+          {!world && <ToolsChoice value={tools} field={field} onChange={setTools} />}
           {problem !== null && (
             <p className="message" role="alert">
               {problem === 'missing'
@@ -256,9 +262,12 @@ export function InvitationCard({ state, send }: InviteProps) {
 
   if (mine?.answer !== 'open') {
     return (
-      <p className="house-waiting" role="status">
-        {t(invitation.world === true ? 'house.waitingWorld' : 'house.waiting')}
-      </p>
+      <>
+        <p className="house-waiting" role="status">
+          {t(invitation.world === true ? 'house.waitingWorld' : 'house.waiting')}
+        </p>
+        {invitation.tools && <ToolsSaid />}
+      </>
     )
   }
 
@@ -279,6 +288,7 @@ export function InvitationCard({ state, send }: InviteProps) {
               { field },
             )}
       </p>
+      {invitation.tools && <ToolsSaid />}
       <div className="actions">
         <button
           type="button"

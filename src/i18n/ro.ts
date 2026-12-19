@@ -37,6 +37,9 @@ export const ro: Dictionary = {
   'info.fields.title': 'Table mai mari și mai mulți jucători',
   'info.fields.body':
     'Pot juca între doi și doisprezece jucători. O tablă mai mică primește mai puțini: 3\u00a0×\u00a03 cel mult trei, 7\u00a0×\u00a07 cel mult nouă. Fiecare alege una din cele treizeci și șase de forme. Tabla clasică e de 3\u00a0×\u00a03, cu trei la rând. Table mai mari sunt 7\u00a0×\u00a07 și 15\u00a0×\u00a015, o piramidă și un plus, cu cinci la rând. Pe o tablă proprie de până la 19\u00a0×\u00a019 alegi câte la rând, de la trei la nouă. Pentru o cameră nouă alegi tabla și numărul de jucători la Schimbă pe ecranul de start. Pe un singur ecran, împotriva unui bot și într-o casă alegi tabla înainte să înceapă jocul.',
+  'info.tools.title': 'Bombă și radieră',
+  'info.tools.body':
+    'Pe o tablă cu mai mult de 36 de căsuțe poți porni Bombă și radieră. Atunci fiecare are o radieră și o bombă. Radiera ia un semn al altcuiva. Bomba cade pe un semn și îl ia, împreună cu semnele de deasupra, de dedesubt și de alături, și pe ale tale. Când folosești una, ăsta e rândul tău.',
   'info.together.title': 'Împreună',
   'info.together.body':
     'Pe un singur ecran jucați pe rând pe același dispozitiv. Într-o cameră fiecare joacă pe dispozitivul lui: faci o cameră și dai codul sau linkul celorlalți. Într-o casă vezi cine din familie e acolo. Îi inviți la un joc, și cine spune da joacă într-o cameră. O cameră sau o casă faci pe ecranul de start.',
@@ -129,6 +132,12 @@ export const ro: Dictionary = {
   'player.disconnected': 'neconectat',
   'player.someone': 'altcineva',
   'player.somePlayer': 'un jucător',
+  'tools.setting': 'Bombă și radieră',
+  'tools.off': 'Oprit',
+  'tools.on': 'Pornit',
+  'tools.explain': 'Fiecare are o radieră și o bombă. Când folosești una, ăsta e rândul tău.',
+  'tools.tooSmall': 'Pe o tablă cu mai mult de 36 de căsuțe.',
+  'tools.game': 'Cu bombă și radieră',
   'tools.players': 'Jucători',
   'tools.toPlay': 'La rând',
   'tools.erase': 'Radieră',

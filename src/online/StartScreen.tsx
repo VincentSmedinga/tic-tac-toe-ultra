@@ -4,6 +4,7 @@ import { HOUSE_CODE_LENGTH } from '../../shared/house.ts'
 import { houseCodeSchema } from '../../shared/house-protocol.ts'
 import { DEFAULT_MAP, roomCodeSchema } from '../../shared/protocol.ts'
 import {
+  allowsTools,
   CLASSIC_FIELD,
   DEFAULT_PLAYERS,
   maxPlayers,
@@ -19,6 +20,7 @@ import type { PlainKey } from '../i18n/types.ts'
 import { Choices } from '../play/Choices.tsx'
 import { FieldPicker } from '../play/FieldPicker.tsx'
 import { PlayerCount } from '../play/PlayerCount.tsx'
+import { ToolsChoice } from '../play/ToolsChoice.tsx'
 import { loadWorldMap } from '../world/loadMap.ts'
 import type { LoadMap } from '../world/loadMap.ts'
 import { MapPicker } from '../world/MapPicker.tsx'
@@ -89,6 +91,9 @@ export function StartScreen({
   const [players, setPlayersState] = useState(last?.players ?? DEFAULT_PLAYERS)
   // One game in the room, or a world its people play together: the choice of "Tegen een bot".
   const [world, setWorldState] = useState(last?.world === true)
+  // The eraser and the bomb, which a world never has and a small field doesn't use.
+  const [tools, setTools] = useState(last?.tools === true)
+  const withTools = tools && !world && allowsTools(field)
   // The map of that world: Europa first, every time, as in Nieuwe wereld (#181).
   const [map, setMap] = useState<MapId>(DEFAULT_MAP)
   // The way to change them is behind a line that says what they are.
@@ -140,7 +145,12 @@ export function StartScreen({
   const most = (of: FieldSettings, inWorld: boolean) =>
     inWorld ? Math.min(maxPlayers(of), WORLD_PLAYERS.max) : maxPlayers(of)
 
-  function choose(next: { field?: FieldSettings; players?: number; world?: boolean }) {
+  function choose(next: {
+    field?: FieldSettings
+    players?: number
+    world?: boolean
+    tools?: boolean
+  }) {
     const inWorld = next.world ?? world
     // A world is never played on a small field: 7 × 7 with five in a row when it was one.
     const wanted = next.field ?? field
@@ -150,14 +160,26 @@ export function StartScreen({
     setWorldState(inWorld)
     setFieldState(nextField)
     setPlayersState(fits)
-    setRoomChoice({ players: fits, field: nextField, ...(inWorld ? { world: true } : {}) })
+    const keepTools = next.tools ?? tools
+    setTools(keepTools)
+    setRoomChoice({
+      players: fits,
+      field: nextField,
+      ...(inWorld ? { world: true } : {}),
+      ...(keepTools ? { tools: true } : {}),
+    })
   }
 
   async function createRoom() {
     setBusy(true)
     setMessage(null)
     try {
-      const settings = { ...field, players, ...(world ? { world: true as const, map } : {}) }
+      const settings = {
+        ...field,
+        players,
+        ...(world ? { world: true as const, map } : {}),
+        ...(withTools ? { tools: true as const } : {}),
+      }
       navigate(roomPath(await api.createRoom(settings)))
     } catch {
       setMessage({ card: 'create', key: 'common.createRoomFailed' })
@@ -265,8 +287,8 @@ export function StartScreen({
                 count: players,
                 field: fieldLabel(t, field),
               })
-            : t('start.create.summary', { count: players, field: fieldLabel(t, field) })}{' '}
-          · {t('start.create.adjust')}
+            : t('start.create.summary', { count: players, field: fieldLabel(t, field) })}
+          {withTools && ` · ${t('gamePage.tools')}`} · {t('start.create.adjust')}
         </button>
         {adjusting && (
           <div id="create-options" className="create-options">
@@ -301,6 +323,15 @@ export function StartScreen({
               }}
               {...(world ? { allowed: isWorldField } : {})}
             />
+            {!world && (
+              <ToolsChoice
+                value={tools}
+                field={field}
+                onChange={(on) => {
+                  choose({ tools: on })
+                }}
+              />
+            )}
           </div>
         )}
         {alert('create')}

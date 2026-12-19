@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CLASSIC_FIELD, DEFAULT_PLAYERS, maxPlayers } from '../../shared/room.ts'
+import { allowsTools, CLASSIC_FIELD, DEFAULT_PLAYERS, maxPlayers } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import { useText } from '../i18n/store.ts'
 import { SHAPES } from '../shapes/shapes.ts'
@@ -9,6 +9,7 @@ import { FieldPicker } from './FieldPicker.tsx'
 import { LocalPlay } from './LocalPlay.tsx'
 import { PlayerCount } from './PlayerCount.tsx'
 import { ShapePicker } from './ShapePicker.tsx'
+import { ToolsChoice } from './ToolsChoice.tsx'
 import './Game.css'
 
 /** The shapes of a game on one screen, in the order of the players: the first one starts. */
@@ -16,12 +17,16 @@ type Shapes = readonly ShapeId[]
 
 /** Two players take turns on one screen: first they choose a shape each and the field, then they play. */
 export function Game() {
-  const [chosen, setChosen] = useState<{ shapes: Shapes; field: FieldSettings } | null>(null)
+  const [chosen, setChosen] = useState<{
+    shapes: Shapes
+    field: FieldSettings
+    tools?: true
+  } | null>(null)
   if (!chosen) {
     return (
       <ChooseShapes
-        onStart={(shapes, field) => {
-          setChosen({ shapes, field })
+        onStart={(shapes, field, tools) => {
+          setChosen({ shapes, field, ...(tools ? { tools } : {}) })
         }}
       />
     )
@@ -30,6 +35,7 @@ export function Game() {
     <LocalPlay
       shapes={chosen.shapes}
       field={chosen.field}
+      {...(chosen.tools ? { tools: chosen.tools } : {})}
       onChooseAgain={() => {
         setChosen(null)
       }}
@@ -43,10 +49,15 @@ function defaultShapes(count: number): ShapeId[] {
 }
 
 /** Everybody chooses a shape, the cross and the circle being ready for the first two players. */
-function ChooseShapes({ onStart }: { onStart: (shapes: Shapes, field: FieldSettings) => void }) {
+function ChooseShapes({
+  onStart,
+}: {
+  onStart: (shapes: Shapes, field: FieldSettings, tools?: true) => void
+}) {
   const t = useText()
   const [shapes, setShapes] = useState<ShapeId[]>(defaultShapes(DEFAULT_PLAYERS))
   const [field, setField] = useState<FieldSettings>(CLASSIC_FIELD)
+  const [tools, setTools] = useState(false)
   // The page was scrolled to the button that leads to the board (or comes back from it).
   useScrollToTop('choose')
 
@@ -85,11 +96,12 @@ function ChooseShapes({ onStart }: { onStart: (shapes: Shapes, field: FieldSetti
         />
       ))}
       <FieldPicker value={field} onChange={changeField} />
+      <ToolsChoice value={tools} field={field} onChange={setTools} />
       <button
         type="button"
         className="rematch"
         onClick={() => {
-          onStart(shapes, field)
+          onStart(shapes, field, tools && allowsTools(field) ? true : undefined)
         }}
       >
         {t('play.start')}

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { Bot } from '../../shared/game/index.ts'
 import type { StoredGame } from '../../shared/protocol.ts'
-import type { FieldSettings } from '../../shared/room.ts'
 import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
 import { CopyLink } from '../online/CopyLink.tsx'
 import { roomApi } from '../online/api.ts'
-import type { RoomApi } from '../online/api.ts'
+import type { RoomApi, RoomSettings } from '../online/api.ts'
 import { Link } from '../online/Link.tsx'
 import { gamePath, navigate, roomPath, worldPath } from '../online/route.ts'
 import { hasCharacters } from '../../shared/bots.ts'
@@ -52,12 +51,12 @@ export function GamePage({ id, api = gamesApi, rooms = roomApi }: GamePageProps)
     }
   }, [api, id, attempt])
 
-  // A new room for a new game, on the same field: the players choose their shapes again, which
+  // A new room for a new game, on the same field and with the tools this one had: the players choose their shapes again, which
   // they do in every room.
-  async function playAgain(field: FieldSettings) {
+  async function playAgain(settings: RoomSettings) {
     setAgain('busy')
     try {
-      navigate(roomPath(await rooms.createRoom(field)))
+      navigate(roomPath(await rooms.createRoom(settings)))
     } catch {
       setAgain('failed')
     }
@@ -125,12 +124,13 @@ export function GamePage({ id, api = gamesApi, rooms = roomApi }: GamePageProps)
             className="button button-primary"
             disabled={again === 'busy'}
             onClick={() => {
-              const { width, height, winLength, outline } = loaded.game.config
+              const { width, height, winLength, outline, tools } = loaded.game.config
               void playAgain({
                 width,
                 height,
                 winLength,
                 ...(outline === undefined ? {} : { outline }),
+                ...(tools ? { tools } : {}),
               })
             }}
           >

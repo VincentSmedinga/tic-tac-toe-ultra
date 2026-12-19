@@ -35,6 +35,9 @@ export const nl = {
   'info.fields.title': 'Grotere velden en meer spelers',
   'info.fields.body':
     'Er kunnen twee tot twaalf spelers meedoen. Een kleiner veld neemt er minder: 3\u00a0×\u00a03 hooguit drie, 7\u00a0×\u00a07 hooguit negen. Iedereen kiest een van de zesendertig vormen. Het klassieke veld is 3\u00a0×\u00a03, met drie op een rij. Grotere velden zijn 7\u00a0×\u00a07 en 15\u00a0×\u00a015, een piramide en een plus, met vijf op een rij. Op een eigen veld tot 19\u00a0×\u00a019 kies je zelf hoeveel er op een rij moeten, van drie tot negen. Voor een nieuwe kamer kies je het veld en het aantal spelers bij Aanpassen op de start. Op één scherm, tegen een bot en in een huis kies je het veld voordat het spel begint.',
+  'info.tools.title': 'Bom en gum',
+  'info.tools.body':
+    'Op een veld met meer dan 36 vakjes kun je Bom en gum aanzetten. Dan heeft iedereen één gum en één bom. De gum haalt één pion van een ander weg. De bom valt op een pion en haalt die weg, met de pionnen erboven, eronder en ernaast, ook die van jezelf. Gebruik je er een, dan is dat je beurt.',
   'info.together.title': 'Samen spelen',
   'info.together.body':
     'Op één scherm speel je om de beurt op hetzelfde apparaat. In een kamer speelt iedereen op een eigen apparaat: je maakt een kamer en geeft de code of de link aan de anderen. In een huis zie je wie van de familie er is. Je nodigt ze uit voor een spel, en wie ja zegt, speelt mee in een kamer. Een kamer of een huis maak je op de start.',
@@ -129,6 +132,12 @@ export const nl = {
   'player.disconnected': 'niet verbonden',
   'player.someone': 'een ander',
   'player.somePlayer': 'een speler',
+  'tools.setting': 'Bom en gum',
+  'tools.off': 'Uit',
+  'tools.on': 'Aan',
+  'tools.explain': 'Iedereen heeft één gum en één bom. Gebruik je er een, dan is dat je beurt.',
+  'tools.tooSmall': 'Op een veld met meer dan 36 vakjes.',
+  'tools.game': 'Met bom en gum',
   'tools.players': 'Spelers',
   'tools.toPlay': 'Aan de beurt',
   'tools.erase': 'Gum',

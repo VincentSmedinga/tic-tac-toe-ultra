@@ -498,3 +498,35 @@ describe('a game against bots', () => {
     })
   })
 })
+
+describe('bom en gum against a bot', () => {
+  it('uses the tool a bot answers with, and keeps both for a rematch', async () => {
+    let turn = 0
+    // The bot erases your first mark, and then plays on the second row.
+    const think = vi.fn<Thinker>(() => {
+      turn += 1
+      return Promise.resolve(
+        turn === 1 ? { x: 0, y: 0, kind: 'erase' as const } : { x: turn - 2, y: 2 },
+      )
+    })
+    const user = userEvent.setup()
+    render(<ComputerGame think={think} pause={atOnce} />)
+    await user.click(button(/^Groter/))
+    await user.click(button('Aan'))
+    await user.click(button('Start'))
+
+    await user.click(cell(1, 1))
+    await vi.waitFor(() => {
+      expect(cell(1, 1)).toHaveAccessibleName('Rij 1, kolom 1: leeg, net weg: kruis')
+    })
+    // Five on the second row, while the bot plays on the third.
+    for (let x = 1; x <= 5; x++) {
+      await vi.waitFor(() => {
+        expect(status()).toHaveTextContent(/jij bent aan de beurt|Jij bent aan de beurt/)
+      })
+      await user.click(cell(2, x))
+    }
+    await user.click(await screen.findByRole('button', { name: 'Nog een keer' }))
+    expect(screen.getByRole('button', { name: /^Bom/ })).toBeInTheDocument()
+  })
+})

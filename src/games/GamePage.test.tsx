@@ -240,6 +240,18 @@ describe('GamePage', () => {
       expect(rooms.createRoom).toHaveBeenCalledWith({ width: 7, height: 5, winLength: 5 })
     })
 
+    it('keeps bom en gum', async () => {
+      const { games, rooms } = apis(WITH_TOOLS)
+      render(<GamePage id={GAME.id} api={games} rooms={rooms} />)
+      await userEvent.setup().click(await screen.findByRole('button', { name: 'Speel opnieuw' }))
+      expect(rooms.createRoom).toHaveBeenCalledWith({
+        width: 7,
+        height: 7,
+        winLength: 5,
+        tools: true,
+      })
+    })
+
     it('makes it on the same outline too', async () => {
       const field = { width: 9, height: 9, winLength: 5, outline: 'plus' as const }
       const onPlus: StoredGame = {

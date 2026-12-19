@@ -560,3 +560,37 @@ describe.each([
     expect(dutchLeaks(language)).toEqual([])
   })
 })
+
+describe('bom en gum on one screen', () => {
+  const on = () => screen.getByRole('button', { name: 'Aan' })
+  const eraser = () => screen.getAllByRole('button', { name: 'Gum gebruiken' })
+
+  it('is chosen with the field, kept for a bigger one, and stays on at a rematch', async () => {
+    const user = userEvent.setup()
+    render(<Game />)
+    expect(on()).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /^Groter/ }))
+    await user.click(on())
+    await user.click(screen.getByRole('button', { name: /^Klassiek/ }))
+    expect(on()).toHaveAttribute('aria-pressed', 'false')
+    await user.click(screen.getByRole('button', { name: /^Groter/ }))
+    expect(on()).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Start' }))
+    expect(eraser().length).toBeGreaterThan(0)
+
+    // The cross wins on the top row, while the circle wastes no tool.
+    await tap([1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 3], [1, 4], [2, 4], [1, 5])
+    await user.click(screen.getByRole('button', { name: 'Nog een keer' }))
+    expect(eraser().length).toBeGreaterThan(0)
+  })
+
+  it('is not played on a small field, however it was chosen before', async () => {
+    const user = userEvent.setup()
+    render(<Game />)
+    await user.click(screen.getByRole('button', { name: /^Groter/ }))
+    await user.click(on())
+    await user.click(screen.getByRole('button', { name: /^Klassiek/ }))
+    await user.click(screen.getByRole('button', { name: 'Start' }))
+    expect(screen.queryByRole('button', { name: 'Gum gebruiken' })).toBeNull()
+  })
+})

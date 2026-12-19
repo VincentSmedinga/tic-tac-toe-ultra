@@ -35,6 +35,9 @@ export const fy: Dictionary = {
   'info.fields.title': 'Gruttere fjilden en mear spilers',
   'info.fields.body':
     'Der kinne twa oant tolve spilers meidwaan. In lytser fjild nimt der minder: 3\u00a0×\u00a03 op syn meast trije, 7\u00a0×\u00a07 op syn meast njoggen. Elkenien kiest ien fan de seisentritich foarmen. It klassike fjild is 3\u00a0×\u00a03, mei trije op in rige. Gruttere fjilden binne 7\u00a0×\u00a07 en 15\u00a0×\u00a015, in piramide en in plus, mei fiif op in rige. Op in eigen fjild oant 19\u00a0×\u00a019 kiest do sels hoefolle der op in rige moatte, fan trije oant njoggen. Foar in nije keamer kiest do it fjild en it tal spilers by Oanpasse op it begjin. Op ien skerm, tsjin in bot en yn in hûs kiest do it fjild foardat it spul begjint.',
+  'info.tools.title': 'Bom en gom',
+  'info.tools.body':
+    'Op in fjild mei mear as 36 fakjes kinst Bom en gom oansette. Dan hat elkenien ien gom en ien bom. De gom hellet ien pion fan in oar fuort. De bom falt op in pion en hellet dy fuort, mei de pionnen derboppe, derûnder en dernjonken, ek dy fan dysels. Brûkst ien, dan is dat dyn beurt.',
   'info.together.title': 'Tegearre spylje',
   'info.together.body':
     'Op ien skerm spylje jim om bar op itselde apparaat. Yn in keamer spilet elkenien op in eigen apparaat: do makkest in keamer en joust de koade of de keppeling oan de oaren. Yn in hûs sjochst wa’t der fan de famylje is. Do noegest se út foar in spul, en wa’t ja seit, spilet mei yn in keamer. Do makkest in keamer of in hûs op it begjin.',
@@ -126,6 +129,12 @@ export const fy: Dictionary = {
   'player.disconnected': 'net ferbûn',
   'player.someone': 'in oar',
   'player.somePlayer': 'in spiler',
+  'tools.setting': 'Bom en gom',
+  'tools.off': 'Ut',
+  'tools.on': 'Oan',
+  'tools.explain': 'Elkenien hat ien gom en ien bom. Brûkst ien, dan is dat dyn beurt.',
+  'tools.tooSmall': 'Op in fjild mei mear as 36 fakjes.',
+  'tools.game': 'Mei bom en gom',
   'tools.players': 'Spilers',
   'tools.toPlay': 'Oan de beurt',
   'tools.erase': 'Gom',

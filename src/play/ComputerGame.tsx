@@ -10,12 +10,14 @@ import { botRoom, FIRST_CHOICE, takeShape, turnOrder } from './bots.ts'
 import type { BotsChoice } from './bots.ts'
 import { Choices } from './Choices.tsx'
 import { botPause, hasCharacters } from '../../shared/bots.ts'
+import { allowsTools } from '../../shared/room.ts'
 import { botName, opponentLabel } from './computer.ts'
 import type { Bots } from './computer.ts'
 import { FieldPicker } from './FieldPicker.tsx'
 import { LocalPlay } from './LocalPlay.tsx'
 import { ShapePicker } from './ShapePicker.tsx'
 import { thinkOffThread } from './think.ts'
+import { ToolsChoice } from './ToolsChoice.tsx'
 import './Game.css'
 import '../online/Online.css'
 
@@ -62,6 +64,7 @@ export function ComputerGame({
     )
   }
   const { field, bots } = choice
+  const tools = choice.tools === true && allowsTools(field)
   const players = bots.map((seat, index) => {
     // On a field without a choice of character a bot is an even-handed one.
     const bot = {
@@ -75,6 +78,7 @@ export function ComputerGame({
     <LocalPlay
       shapes={turnOrder(choice)}
       field={field}
+      {...(tools ? { tools } : {})}
       bots={{ players, think, pause }}
       onChooseAgain={() => {
         setPlaying(false)
@@ -125,6 +129,13 @@ function ComputerSetup({
             value={value.field}
             onChange={(field) => {
               change({ field })
+            }}
+          />
+          <ToolsChoice
+            value={value.tools === true}
+            field={value.field}
+            onChange={(tools) => {
+              change({ tools })
             }}
           />
           <BotList value={value} onChange={onChange} noteRef={note} />

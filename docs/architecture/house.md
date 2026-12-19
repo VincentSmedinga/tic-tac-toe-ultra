@@ -99,7 +99,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - The shape chosen in the house is the shape of last time for the next room or house (`setShape`).
 - `identity.ts` remembers the last house (`getLastHouse`); the start screen offers "Terug naar huis …" while it exists, and forgets it when it is gone.
 - The start screen's "Maak een huis" makes one; its code field takes four letters or, once a digit is typed, six digits.
-- "Een spel beginnen" (`Invite.tsx`) is for somebody free with a shape: the free people with a shape as checkboxes, the `FieldPicker` (starting from the field of the last room), and "Nodig uit".
+- "Een spel beginnen" (`Invite.tsx`) is for somebody free with a shape: the free people with a shape as checkboxes, the `FieldPicker` (starting from the field of the last room), in one game the `ToolsChoice` (starting from the last room's too), and "Nodig uit".
 - The checkboxes stop at what the field takes; people ticked for a bigger field stay ticked, and "Nodig uit" then says "Op dit veld kunnen hooguit {count} spelers." where it says "Kies wie er meespeelt." when nobody is ticked, and sends nothing.
 - The part "Bots" of "Een spel beginnen" (`InviteBots.tsx`) has a row per bot (`BotRow`, as on the screen against bots), each of which can go, and "+ Bot erbij", which says how many more can come, or "Vier bots is het meeste.", "Twaalf spelers is het meeste. Haal iemand of een bot weg." or "Op dit veld kunnen hooguit {count} spelers."
 - A new bot gets the first shape nobody in the house or among the bots has, and copies the last bot's level and character (`invite-bots.ts`); a bot whose shape somebody takes meanwhile moves on to the first free one.

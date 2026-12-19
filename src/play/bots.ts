@@ -17,6 +17,8 @@ export interface BotSeat {
 /** What is chosen for a game against bots. */
 export interface BotsChoice {
   readonly field: FieldSettings
+  /** With the eraser and the bomb, when the field is big enough for them. */
+  readonly tools?: boolean
   /** You, or the first bot of the list. */
   readonly starts: 'you' | 'bots'
   readonly yours: ShapeId

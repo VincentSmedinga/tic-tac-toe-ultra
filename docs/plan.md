@@ -479,6 +479,12 @@ These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
   Why: a removal is a turn but no move on a cell, and ranks that are missing without a word look like a fault.
   The replay's slider and buttons keep the word "Zet", which counts the steps.
 
+- **The card "Bom en gum" sits under the field wherever one is chosen, except for a world** (2026-12-19, #232): a new room, one screen, against a bot and an invitation in a house.
+  On a field of 36 cells or fewer it is shown off and disabled, with the reason; what was chosen is kept for a bigger field.
+  A new room remembers it with the field and the number of players, the line that says what a room is made with names it, and "Speel opnieuw" on a played game keeps it.
+  Why: nobody should be surprised by the tools, so the line, the lobby and the invitation say it.
+  Alternatives: hiding the card on a small field, which hides that the tools exist, or leaving it off "Tegen een bot" until the design shows it there.
+
 ## Style guide
 
 The people who make the game need to see its design in one place: all the shapes (and every pair that can play against each other), the tokens, the three looks in light and dark, and the parts of the game in each of their states. It is not for the people who play, so it is **not part of the game's build**. Run it with `pnpm storybook`.

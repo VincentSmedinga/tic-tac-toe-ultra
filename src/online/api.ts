@@ -3,10 +3,10 @@ import { roomCodeSchema } from '../../shared/protocol.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 
 /**
- * What a room is made with: the field, how many people may play (two when it is left out), and
- * whether it is for a world they play together.
+ * What a room is made with: the field, how many people may play (two when it is left out),
+ * whether it is for a world they play together, and whether with the eraser and the bomb.
  */
-export type RoomSettings = FieldSettings & { players?: number; world?: true }
+export type RoomSettings = FieldSettings & { players?: number; world?: true; tools?: true }
 
 /** The HTTP side of the rooms: making one and asking whether one exists. */
 export interface RoomApi {
