@@ -22,6 +22,8 @@ interface ShapeIconProps {
    * is told apart without a colour of its own (docs/architecture/board.md, A helper's marks).
    */
   helper?: boolean
+  /** A pawn that was just removed: dashed, in the shape's own colour. */
+  ghost?: boolean
 }
 
 /** How much of its room a helper's mark takes, and the dots it is drawn through (viewBox units). */
@@ -36,6 +38,7 @@ export function ShapeIcon({
   decorative = false,
   arrival,
   helper = false,
+  ghost = false,
 }: ShapeIconProps) {
   const name = useShapeNames().name(shape)
   const svg = useRef<SVGSVGElement>(null)
@@ -57,12 +60,15 @@ export function ShapeIcon({
       height={size}
       viewBox="0 0 64 64"
       fill="none"
-      strokeWidth={6.5}
+      strokeWidth={ghost ? 5 : 6.5}
+      // In the units of the picture, which a `pathLength` would replace: a ghost's paths have none.
+      strokeDasharray={ghost ? '3 8' : undefined}
       strokeLinecap="round"
       strokeLinejoin="round"
       style={{ stroke: `var(--shape-${shape})` }}
       data-arrival={plan?.variant}
       data-helper={helper || undefined}
+      data-ghost={ghost || undefined}
     >
       {helper ? (
         <>
@@ -98,7 +104,7 @@ export function ShapeIcon({
           </g>
         </>
       ) : (
-        PATHS[shape].map((d) => <path key={d} d={d} pathLength={1} />)
+        PATHS[shape].map((d) => <path key={d} d={d} pathLength={ghost ? undefined : 1} />)
       )}
     </svg>
   )

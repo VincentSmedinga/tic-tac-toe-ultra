@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { hasCell, helperCells } from '../../shared/game/index.ts'
+import { blastCells, hasCell, helperCells } from '../../shared/game/index.ts'
 import type { Cell, GameState, PlayerId } from '../../shared/game/index.ts'
 import { useText } from '../i18n/store.ts'
 import { arrivalEnd } from '../motion/arrival.ts'
@@ -10,8 +10,10 @@ import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import { useShapeNames } from '../shapes/names.ts'
 import { boardLines } from './lines.ts'
 import { shapeOf } from './players.ts'
+import { RemovalLayer } from './RemovalLayer.tsx'
 import { surfaceShape } from './surface.ts'
 import { useArrival } from './useArrival.ts'
+import { useRemoval } from './useRemoval.ts'
 import type { BoardAim } from './useTools.ts'
 
 /**
@@ -53,7 +55,8 @@ interface BoardProps {
  * Tab goes in and out, the arrow keys, Home and End move over the cells (a field of 19 × 19 would
  * be 361 stops otherwise). A shape that has just been placed is written on the field as with a
  * marker (`useArrival`): the move has counted already, and the writing of an earlier shape carries on
- * while the next one is placed. A field with an outline shows only the cells it has, in their places
+ * while the next one is placed. After a removal the pawns that went are ghosts until the next turn,
+ * with the removal played over the cells (`RemovalLayer`). A field with an outline shows only the cells it has, in their places
  * in the box around it, and the keys step over the places without one.
  */
 export function Board({
@@ -90,9 +93,18 @@ export function Board({
   const [ownSeed] = useState(newSeed)
   const motion = useMotion()
   const arrivals = useArrival(game, seed ?? ownSeed)
+  const removal = useRemoval(game, motion)
+  // What the last turn removed, seen until the next one: the pawns by their cell, and every cell
+  // that was emptied, which for the bomb is all it reached.
+  const last = game.moves.at(-1)
+  const gone = new Map((game.removed ?? []).map((pawn) => [pawn.y * width + pawn.x, pawn.player]))
+  const emptied = new Set(
+    last?.kind === 'bomb'
+      ? blastCells(game.config, last).map(({ x, y }) => y * width + x)
+      : gone.keys(),
+  )
   // The win colour waits until the winning shape is written, or it is there before the shape is.
-  const lastPlayed = game.moves.at(-1)
-  const lastPlan = lastPlayed ? arrivals.get(lastPlayed.y * width + lastPlayed.x) : undefined
+  const lastPlan = last ? arrivals.get(last.y * width + last.x) : undefined
   const winDelay =
     winning.size > 0 && lastPlan && motion !== 'off'
       ? motion === 'gentle'
@@ -159,9 +171,15 @@ export function Board({
         className="board"
         data-outline={outline}
         style={
-          outline === undefined
-            ? undefined
-            : ({ '--surface-shape': surfaceShape(game.config) } as React.CSSProperties)
+          {
+            ...(outline === undefined ? {} : { '--surface-shape': surfaceShape(game.config) }),
+            // The times of the removal that plays, for the layer and the ghosts under it.
+            ...(removal && {
+              '--enter': `${removal.plan.enter.toString()}ms`,
+              '--act': `${removal.plan.act.toString()}ms`,
+              '--leave': `${removal.plan.leave.toString()}ms`,
+            }),
+          } as React.CSSProperties
         }
         role="group"
         aria-label={t('board.label')}
@@ -201,7 +219,14 @@ export function Board({
           }
           const open = playing && (aim ? aim.open({ x, y }) : player === null)
           const plan = arrivals.get(index)
-          const content = player === null ? t('board.empty') : shapes.name(shapeOf(player))
+          const ghost = player === null ? gone.get(index) : undefined
+          const cleared = player === null && emptied.has(index)
+          const content =
+            player !== null
+              ? shapes.name(shapeOf(player))
+              : ghost === undefined
+                ? t('board.empty')
+                : t('board.emptyGone', { shape: shapes.name(shapeOf(ghost)) })
           const made = player !== null && helped.has(index)
           const helper = made ? squire?.(player) : undefined
           const said =
@@ -230,6 +255,8 @@ export function Board({
               data-index={index}
               aria-label={label}
               data-helper={made || undefined}
+              data-emptied={cleared || undefined}
+              data-ghost-late={(cleared && removal !== null) || undefined}
               aria-disabled={!open}
               data-tool-mark={aim?.mark({ x, y })}
               tabIndex={focusable && index === active ? 0 : -1}
@@ -261,9 +288,21 @@ export function Board({
                   arrival={plan && motion !== 'off' ? { plan, mode: motion } : undefined}
                 />
               )}
+              {ghost !== undefined && (
+                <ShapeIcon shape={shapeOf(ghost)} size="100%" decorative ghost />
+              )}
             </button>
           )
         })}
+        {removal && last && (
+          <RemovalLayer
+            key={removal.turn}
+            game={game}
+            at={last}
+            pawns={game.removed ?? []}
+            plan={removal.plan}
+          />
+        )}
       </div>
     </div>
   )

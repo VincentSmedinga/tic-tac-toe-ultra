@@ -89,7 +89,7 @@ describe('the eraser and the bomb on one screen', () => {
     expect(marks()).toEqual([[index(2, 4), 'blast']])
 
     await user.click(confirm)
-    expect(cell(2, 4)).toHaveAccessibleName('Rij 2, kolom 4: leeg')
+    expect(cell(2, 4)).toHaveAccessibleName('Rij 2, kolom 4: leeg, net weg: cirkel')
     expect(cell(2, 2)).toHaveAccessibleName('Rij 2, kolom 2: cirkel')
     expect(status()).toHaveTextContent('Na de gum: Cirkel is aan de beurt')
     expect(status()).toHaveTextContent('Kruis gumde uit: cirkel, rij 2, kolom 4.')
@@ -121,7 +121,7 @@ describe('the eraser and the bomb on one screen', () => {
       [1, 2],
       [2, 1],
     ] as const) {
-      expect(cell(row, column)).toHaveAccessibleName(/: leeg$/)
+      expect(cell(row, column)).toHaveAccessibleName(/: leeg, net weg: (kruis|cirkel)$/)
     }
     expect(status()).toHaveTextContent(
       'Kruis liet de bom vallen op rij 1, kolom 1. Weg: kruis, rij 1, kolom 1; cirkel, rij 1, kolom 2; kruis, rij 2, kolom 1.',
@@ -219,7 +219,7 @@ describe('the eraser and the bomb on one screen', () => {
     await vi.waitFor(() => {
       expect(status()).toHaveTextContent('Na de gum: jij bent aan de beurt')
     })
-    expect(cell(1, 1)).toHaveAccessibleName(/leeg$/)
+    expect(cell(1, 1)).toHaveAccessibleName(/leeg, net weg: kruis$/)
     expect(status()).toHaveTextContent('Bot gumde uit: kruis van jou, rij 1, kolom 1.')
   })
 

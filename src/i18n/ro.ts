@@ -244,6 +244,7 @@ export const ro: Dictionary = {
   'board.cellSquire': 'Rândul {row}, coloana {column}: {content}, {name}, scutierul lui {leader}',
   'board.cellSquireYours': 'Rândul {row}, coloana {column}: {content}, {name}, scutierul tău',
   'board.empty': 'gol',
+  'board.emptyGone': 'gol, tocmai dispărut: {shape}',
 
   'field.legend': 'Tablă',
   'field.preset.classic': 'Clasică',

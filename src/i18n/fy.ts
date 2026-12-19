@@ -233,6 +233,7 @@ export const fy: Dictionary = {
   'board.cellSquire': 'Rige {row}, kolom {column}: {content}, {name}, skyldknaap fan {leader}',
   'board.cellSquireYours': 'Rige {row}, kolom {column}: {content}, {name}, dyn skyldknaap',
   'board.empty': 'leech',
+  'board.emptyGone': 'leech, krekt fuort: {shape}',
 
   'field.legend': 'Fjild',
   'field.preset.classic': 'Klassyk',

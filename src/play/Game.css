@@ -202,6 +202,30 @@
   background: color-mix(in srgb, var(--text) 14%, transparent);
 }
 
+/* Until the next move, what a removal took is still seen (ghosts, docs/architecture/board.md):
+   the pawn dashed and a little smaller, and a dashed edge round every cell it emptied. */
+.cell[data-emptied]::before {
+  outline: 2px dashed color-mix(in srgb, var(--text) 60%, transparent);
+  outline-offset: -2px;
+}
+
+.cell svg[data-ghost] {
+  width: 71%;
+  height: 71%;
+}
+
+/* While the removal plays over them (Removal.css), the ghosts and edges fade in at its end. */
+.cell[data-ghost-late]::before,
+.cell[data-ghost-late] svg[data-ghost] {
+  animation: ghost-in var(--leave) calc(var(--enter) + var(--act)) backwards;
+}
+
+@keyframes ghost-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Every cell of a winning line (several lines at once mark all of theirs, a corner once) gets the
    win colour behind its shape, light enough for the shape to keep its contrast; the cells of a
    line touch, so together they are one band. The patch is drawn inside the cell, so marking it

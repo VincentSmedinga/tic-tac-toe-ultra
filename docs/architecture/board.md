@@ -23,6 +23,12 @@ The decision and its reasons are in [docs/plan.md](../plan.md), Decisions, "The 
 - The winning cells fade in after the winning shape is written (`data-win-late`), see [motion.md](motion.md).
 - The full screen layout of the board is in [play-mode.md](play-mode.md).
 
+## After a removal
+
+- Until the next turn each removed pawn is a ghost (`ShapeIcon`'s `ghost`: dashed, thinner, a little smaller, in its own colour) and each emptied cell has a dashed edge (`data-emptied`), from `GameState.removed`, also on a board opened on such a position.
+- For the bomb every cell it reached counts as emptied, also one that had no pawn; only a cell that lost a pawn is named for it ("leeg, net weg: kruis").
+- The dashed edge is an `outline` on the cell's `::before`, never a border.
+
 ## A helper's marks
 
 - A side's helper (a schildknaap, see [game-engine.md](game-engine.md)) marks in its side's shape and colour: the board reads the cells from the engine (`helperCells(game)`) and draws them with `ShapeIcon`'s `helper`, 84 % of the size and through a mask of dots (`HELPER_SCALE`).
