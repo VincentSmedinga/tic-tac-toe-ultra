@@ -156,6 +156,8 @@ html[data-look='drawn'] .tool-button {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  /* Room inside the cut for the tails of letters. */
+  line-height: 1.5;
 }
 
 .tool-icon {
@@ -298,6 +300,11 @@ html[data-look='calm'] .tool-card[aria-current] {
   .game[data-tools][data-play-mode] {
     grid-template-columns: minmax(0, 1fr) minmax(14rem, 21.25rem);
     grid-template-rows: minmax(0, auto) auto minmax(0, 1fr);
+  }
+
+  /* The bar can scroll: room for the shadow under its last button. */
+  .game[data-tools][data-play-mode] .game-info {
+    padding-bottom: 0.5rem;
   }
 
   .game[data-play-mode] .tool-actions {
