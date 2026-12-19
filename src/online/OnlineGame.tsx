@@ -365,16 +365,18 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
           >
             {t('play.replay')}
           </button>
-          <button
-            type="button"
-            className="rematch rematch-quiet"
-            onClick={() => {
-              closeMode()
-              setReplay({ round: state.round, summary: true })
-            }}
-          >
-            {t('summary.show')}
-          </button>
+          {!game.config.tools && (
+            <button
+              type="button"
+              className="rematch rematch-quiet"
+              onClick={() => {
+                closeMode()
+                setReplay({ round: state.round, summary: true })
+              }}
+            >
+              {t('summary.show')}
+            </button>
+          )}
           {guest ? (
             stopWatching
           ) : (

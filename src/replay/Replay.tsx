@@ -6,6 +6,7 @@ import { Board } from '../play/Board.tsx'
 import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
 import type { KeptPlayer } from '../play/players.ts'
 import { Sides } from '../play/Sides.tsx'
+import { toolSaid } from '../play/toolText.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import { useShapeNames } from '../shapes/names.ts'
 import { analyseOffThread } from './analyse.ts'
@@ -59,7 +60,9 @@ export function Replay({
   const analysis = useAnalysis(config, moves, analyse)
   const slider = useRef<HTMLInputElement>(null)
   const summaryHeading = useRef<HTMLHeadingElement>(null)
-  const ready = analysis.status === 'ready'
+  // A game with the eraser and the bomb is not judged: no ranks, no list and no summary.
+  const judges = config.tools !== true
+  const ready = judges && analysis.status === 'ready'
 
   // Coming from "Bekijk samenvatting": take the summary into view as soon as there is one.
   useEffect(() => {
@@ -179,13 +182,30 @@ export function Replay({
         ? t('replay.beginsPlain')
         : t('replay.begins', { name: who(icon) })
   }
+  // A step with a tool says what was used, and in full, for who can't see the field, what went.
+  const used = last?.kind
+  const toolNames = {
+    shapes,
+    nameOf: (player: string) => names.get(player) ?? shapes.title(shapeOf(player)),
+  }
+  const said = used === undefined ? null : toolSaid(t, game, toolNames)
+  if (last && used !== undefined) {
+    const values = { step, name: toolNames.nameOf(last.player) }
+    const line =
+      used === 'bomb'
+        ? t('replay.bomb', { ...values, count: game.removed?.length ?? 0 })
+        : t('replay.erase', values)
+    icon = null
+    // Above a result, as the last move of a battle is; on its own otherwise.
+    if (step === total && game.status.kind === 'draw') made = line
+    else text = line
+  }
   const position = t('replay.position', { step, total })
-  const judged = analysis.status === 'ready' ? analysis.analysis.moves[step - 1] : undefined
+  const judged = ready ? analysis.analysis.moves[step - 1] : undefined
   const rank = judged?.rank ?? null
   const better =
     rank === 'mistake' || rank === 'blunder' ? (judged?.better.slice(0, MOST_BETTER) ?? []) : []
-  const rankOf = (index: number) =>
-    analysis.status === 'ready' ? (analysis.analysis.moves[index]?.rank ?? null) : null
+  const rankOf = (index: number) => (ready ? (analysis.analysis.moves[index]?.rank ?? null) : null)
 
   return (
     <section className="game replay" aria-label={t('replay.label')}>
@@ -195,6 +215,7 @@ export function Replay({
       <p className={team ? 'game-status replay-team-status' : 'game-status'} role="status">
         {icon !== null && <ShapeIcon shape={shapeOf(icon)} size={32} decorative helper={dotted} />}
         <span>
+          {said !== null && <span className="sr-only">{said} </span>}
           {made !== null && <span className="replay-move">{made} </span>}
           {text}
         </span>
@@ -205,7 +226,8 @@ export function Replay({
         onPlay={noop}
         interactive={false}
         focusable={false}
-        lastMove={last}
+        // The cell a tool was aimed at holds no move to point out.
+        {...(last && used === undefined ? { lastMove: last } : {})}
         better={better}
         {...(team ? { squire: (side: string) => squireOf(team, side) } : {})}
       />
@@ -225,10 +247,10 @@ export function Replay({
           }}
         />
         <p className="replay-rank" aria-live="polite">
-          {analysis.status === 'working' && (
+          {judges && analysis.status === 'working' && (
             <span className="replay-rank-note">{t('replay.working')}</span>
           )}
-          {analysis.status === 'failed' && (
+          {judges && analysis.status === 'failed' && (
             <span className="replay-rank-note">{t('replay.workingFailed')}</span>
           )}
           {rank !== null && last && (
@@ -310,11 +332,11 @@ export function Replay({
         </button>
       </div>
 
-      {analysis.status === 'ready' && (
+      {ready && (
         <RankList moves={moves} maker={maker} step={step} rankOf={rankOf} onJump={jumpTo} />
       )}
 
-      {analysis.status === 'ready' && (
+      {ready && (
         <Summary
           ref={summaryHeading}
           summary={summariseGame(config, moves, analysis.analysis)}

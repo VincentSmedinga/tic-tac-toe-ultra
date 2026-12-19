@@ -19,6 +19,19 @@ The decisions are in [docs/plan.md](../plan.md), Decisions (games can be watched
 - "Speel opnieuw" makes a new room, since every game is still the classic one; once the field and shapes can be chosen it should start a room with the same config.
 - A link to a game that doesn't exist, or can't be read, says so.
 
+## Games with bom en gum
+
+A game whose `config` has `tools` (the eraser and the bomb); every other game reads as it did.
+
+- A step with a tool shows the ghosts and, on a single step forward, the animation of the game screen: the replay draws the same `Board`.
+  A step back or a jump over several steps animates nothing.
+- The status line of such a step is "Zet 12: bom van Sanne, 3 weg" or "Zet 12: gum van Sanne", with a full sentence for a screen reader that names every pawn that went (`toolSaid`).
+  The cell the tool was aimed at is not marked as the move just made.
+- No ranks, list of judged moves or summary, and no "Bekijk samenvatting" at the end of a game, on one screen or in a room.
+- The page of a played game says "met bom en gum", counts "beurten" (a tool turn is a turn) and says why nothing is judged.
+- Stories: "Met bom en gum" in `Replay.stories.tsx`, "Potje met bom en gum" in `GamePage.stories.tsx`.
+- Checked by `ReplayTools.test.tsx`, `GamePage.test.tsx` and `useTools.test.tsx`.
+
 ## Battles with squires
 
 A battle of a world in which a side had a helper (a schildknaap): `config.helpers` names the sides, and the helper's moves carry `helper: true` (see [game-engine.md](game-engine.md)).
@@ -55,7 +68,7 @@ The reasons are in [docs/plan.md](../plan.md), Squires.
 
 Read this before changing how a game is judged or shown; the rules and the reasons are in [docs/plan.md](../plan.md), Decisions (the moves of a finished game are ranked), and the engine part is in [game-engine.md](game-engine.md).
 
-- `Replay` ranks the moves of the game it shows, always: it only ever shows a finished game. Nothing about ranks is shown while a game is played.
+- `Replay` ranks the moves of the game it shows, always (except a game with bom en gum, above): it only ever shows a finished game. Nothing about ranks is shown while a game is played.
 - The analysis is never stored or sent: no field in `StoredGame`, no endpoint, and the page of a game asks for the game only (`GamePage.test.tsx`).
 - `useAnalysis` runs an `Analyser` (`analyse.ts`): the real one, `analyseOffThread`, uses one Web Worker (`analysis.worker.ts`) for every game, and does the work on the page only when there is no worker or it fails. A test or a story passes its own `analyse` prop; `analyse.test.ts` fakes the worker.
 - `keptSolver.ts` keeps one `Solver` per field (size and winning length) where the analysis runs, so a 3 × 3 is solved once.

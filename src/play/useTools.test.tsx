@@ -319,6 +319,18 @@ describe('the eraser and the bomb on one screen', () => {
   )
 })
 
+describe('the end of a game with the eraser and the bomb', () => {
+  it('offers the replay and no summary, since its moves are not judged', async () => {
+    const user = local()
+    for (let column = 1; column <= 5; column++) {
+      await user.click(cell(1, column))
+      if (column < 5) await user.click(cell(3, column))
+    }
+    expect(button('Kijk terug')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Bekijk samenvatting' })).not.toBeInTheDocument()
+  })
+})
+
 describe('the eraser and the bomb in a room', () => {
   const config = roomConfig(0, [...SHAPES], FIELD, true)
   const moves: Move[] = [
@@ -359,6 +371,16 @@ describe('the eraser and the bomb in a room', () => {
     await user.click(button('Gum uit'))
     expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'move', x: 1, y: 1, kind: 'erase' })
     expect(button('Gum gebruiken')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('offers the replay and no summary at the end of a game', () => {
+    const won = [0, 1, 2, 3, 4].flatMap((x): Move[] => [
+      { player: 'cross', x, y: 0 },
+      ...(x < 4 ? [{ player: 'circle', x, y: 2 }] : []),
+    ])
+    render(<OnlineGame state={state(won)} send={vi.fn()} />)
+    expect(button('Kijk terug')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Bekijk samenvatting' })).not.toBeInTheDocument()
   })
 
   it('has no buttons on another player’s turn', () => {

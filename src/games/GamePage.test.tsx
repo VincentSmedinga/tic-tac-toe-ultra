@@ -435,3 +435,63 @@ describe.each([
     fetch.mockRestore()
   })
 })
+
+/** Anna and Cirkel on 7 × 7 with the eraser and the bomb: Anna wins the top row after a tool turn. */
+const WITH_TOOLS: StoredGame = {
+  ...GAME,
+  config: { width: 7, height: 7, winLength: 5, players: ['cross', 'circle'], tools: true },
+  moves: [
+    { player: 'cross', x: 0, y: 0 },
+    { player: 'circle', x: 0, y: 2 },
+    { player: 'cross', x: 0, y: 2, kind: 'erase' },
+    ...[0, 1, 2, 3].flatMap((x) => [
+      { player: 'circle', x, y: 4 },
+      { player: 'cross', x: x + 1, y: 0 },
+    ]),
+  ],
+  players: [{ id: 'cross', name: 'Anna' }, { id: 'circle' }],
+  result: { kind: 'won', winner: 'cross' },
+}
+
+describe('the page of a game with bom en gum', () => {
+  it.each([
+    [
+      'nl',
+      '7 × 7, vijf op een rij · met bom en gum',
+      '11 beurten',
+      'Bij een spel met bom en gum worden de zetten niet beoordeeld.',
+    ],
+    [
+      'en',
+      '7 × 7, five in a row · with bomb and eraser',
+      '11 turns',
+      'In a game with bomb and eraser the moves are not judged.',
+    ],
+    [
+      'fy',
+      '7 × 7, fiif op in rige · mei bom en gom',
+      '11 beurten',
+      'By in spultsje mei bom en gom wurde de sets net beoardiele.',
+    ],
+  ] as const)(
+    'says so, counts turns and judges nothing, in %s',
+    async (language, field, turns, unjudged) => {
+      setLanguage(language)
+      const { games, rooms } = apis(WITH_TOOLS)
+      render(<GamePage id={WITH_TOOLS.id} api={games} rooms={rooms} />)
+      expect(await screen.findByText(field)).toBeVisible()
+      expect(screen.getByText(turns)).toBeVisible()
+      expect(screen.getByText(unjudged)).toBeVisible()
+      expect(document.querySelector('.replay-ranks, .summary')).toBeNull()
+      expect(dutchLeaks(language)).toEqual([])
+    },
+  )
+
+  it('says nothing of the sort of a game without tools', async () => {
+    setLanguage('nl')
+    const { games, rooms } = apis()
+    render(<GamePage id={GAME.id} api={games} rooms={rooms} />)
+    await screen.findByRole('region', { name: 'Spel terugkijken' })
+    expect(screen.queryByText(/met bom en gum|beurt|beoordeeld\./)).not.toBeInTheDocument()
+  })
+})

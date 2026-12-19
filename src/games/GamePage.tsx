@@ -94,8 +94,20 @@ export function GamePage({ id, api = gamesApi, rooms = roomApi }: GamePageProps)
       {loaded.status === 'ready' && (
         <>
           <h2>{t('gamePage.title', { date: dateTime(loaded.game.finishedAt, 'long') })}</h2>
-          {loaded.game.config.outline !== undefined && (
-            <p className="field-label">{fieldLabel(t, loaded.game.config)}</p>
+          {loaded.game.config.tools ? (
+            <>
+              <p className="field-label">
+                {fieldLabel(t, loaded.game.config)} · {t('gamePage.tools')}
+              </p>
+              {/* A turn with the eraser or the bomb is no move, so the game is counted in turns. */}
+              <p className="field-label">
+                {t('gamePage.turns', { count: loaded.game.moves.length })}
+              </p>
+            </>
+          ) : (
+            loaded.game.config.outline !== undefined && (
+              <p className="field-label">{fieldLabel(t, loaded.game.config)}</p>
+            )
           )}
           {/* The sides of a game with helpers, in the replay, say who played and how. */}
           {!loaded.game.config.helpers?.length &&
@@ -107,6 +119,7 @@ export function GamePage({ id, api = gamesApi, rooms = roomApi }: GamePageProps)
             moves={loaded.game.moves}
             players={loaded.game.players}
           />
+          {loaded.game.config.tools && <p className="field-label">{t('gamePage.unjudged')}</p>}
           <button
             type="button"
             className="button button-primary"

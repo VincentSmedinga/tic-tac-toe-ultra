@@ -99,6 +99,21 @@ const rooms: RoomApi = {
   roomExists: () => Promise.resolve(false),
 }
 
+/** A game with bom en gum on 7 × 7: the cross erases one pawn and wins along the top. */
+const WITH_TOOLS: StoredGame = {
+  ...BATTLE,
+  id: 'tools-tools-tool',
+  config: { width: 7, height: 7, winLength: 5, players: ['cross', 'circle'], tools: true },
+  moves: [
+    at('cross', 0, 0),
+    at('circle', 0, 2),
+    { ...at('cross', 0, 2), kind: 'erase' },
+    ...[0, 1, 2, 3].flatMap((x) => [at('circle', x, 4), at('cross', x + 1, 0)]),
+  ],
+  players: [{ id: 'cross', name: 'Anna' }, { id: 'circle' }],
+  worldId: undefined,
+}
+
 const meta = {
   title: 'Onderdelen/Gespeeld spel',
   component: GamePage,
@@ -143,4 +158,10 @@ export const TeamBattleDark: Story = {
   ...TeamBattle,
   name: 'Potje met schildknapen, donker',
   globals: { scheme: 'dark' },
+}
+
+/** A game with bom en gum says so, counts turns, and says why no move is judged. */
+export const WithTools: Story = {
+  name: 'Potje met bom en gum',
+  args: { id: WITH_TOOLS.id, api: { ...api, getGame: () => Promise.resolve(WITH_TOOLS) } },
 }
