@@ -57,6 +57,14 @@ async function back() {
   })
 }
 
+/** The browser is in full screen with this element, or in none, and says so. */
+function fullscreenChanges(element: Element | null) {
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: element })
+  act(() => {
+    document.dispatchEvent(new Event('fullscreenchange'))
+  })
+}
+
 afterEach(() => {
   window.history.replaceState(null, '', '/')
   document.documentElement.removeAttribute('data-play-mode')
@@ -207,16 +215,48 @@ describe('the play mode', () => {
       await startGame()
       await userEvent.click(opener())
       expect(request).toHaveBeenCalledOnce()
+      fullscreenChanges(layer())
       // The browser's own Escape ends the full screen, and tells the page; then the mode ends too.
-      act(() => {
-        document.dispatchEvent(new Event('fullscreenchange'))
-      })
+      fullscreenChanges(null)
       await waitFor(() => {
         expect(opener()).toHaveAttribute('aria-pressed', 'false')
       })
     } finally {
       Reflect.deleteProperty(document, 'fullscreenEnabled')
+      Reflect.deleteProperty(document, 'fullscreenElement')
       Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen')
+    }
+  })
+
+  it('stays on when the news of leaving the full screen arrives after it was opened again', async () => {
+    Object.assign(document, { fullscreenEnabled: true })
+    HTMLElement.prototype.requestFullscreen = vi.fn(() => Promise.resolve())
+    HTMLDocument.prototype.exitFullscreen = vi.fn(() => Promise.resolve())
+    try {
+      await startGame()
+      await userEvent.click(opener())
+      fullscreenChanges(layer())
+      await userEvent.click(closer())
+      await waitFor(() => {
+        expect(layer()).not.toHaveAttribute('data-play-mode')
+      })
+      await userEvent.click(opener())
+      // The browser has left the first full screen only now.
+      fullscreenChanges(null)
+      // Going back, which would close the mode, takes a moment.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+      expect(layer()).toHaveAttribute('data-play-mode')
+      // The full screen asked for the second time comes, and ends the mode as before.
+      fullscreenChanges(layer())
+      fullscreenChanges(null)
+      await waitFor(() => {
+        expect(layer()).not.toHaveAttribute('data-play-mode')
+      })
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenEnabled')
+      Reflect.deleteProperty(document, 'fullscreenElement')
+      Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen')
+      Reflect.deleteProperty(HTMLDocument.prototype, 'exitFullscreen')
     }
   })
 
