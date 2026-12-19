@@ -176,8 +176,11 @@ describe('the removal that plays', () => {
   })
 
   it('moves only transforms, opacity and strokes', () => {
-    const frames = [...`${removalCss}\n${gameCss}`.matchAll(/@keyframes removal-[\s\S]*?\n}/g)]
+    const frames = [
+      ...`${removalCss}\n${gameCss}`.matchAll(/@keyframes (?:removal-|ghost-in)[\s\S]*?\n}/g),
+    ]
     expect(frames.length).toBeGreaterThan(4)
+    expect(frames.some(([keyframes]) => keyframes.startsWith('@keyframes ghost-in'))).toBe(true)
     for (const [keyframes] of frames) {
       for (const [, property] of keyframes.matchAll(/^\s+([a-z-]+):/gm)) {
         expect(['transform', 'opacity', 'stroke-dasharray', 'stroke-dashoffset']).toContain(

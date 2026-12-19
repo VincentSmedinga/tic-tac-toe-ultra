@@ -7,7 +7,7 @@ import './Removal.css'
 
 /**
  * What is seen while pawns go: a layer over the cells, which have changed already, so the game
- * goes on meanwhile. A cell that gets a mark again shows nothing of the removal any more.
+ * goes on meanwhile. The next turn takes the whole layer away (`useRemoval`).
  */
 export function RemovalLayer({
   game,
@@ -22,7 +22,6 @@ export function RemovalLayer({
   plan: RemovalPlan
 }) {
   const { width, height } = game.config
-  const free = ({ x, y }: Cell) => game.cells[y * width + x] === null
   // A box of `span` cells each way, centred on a cell, in the units of the board.
   const place = ({ x, y }: Cell, span = 1) => ({
     left: `${(((x - (span - 1) / 2) / width) * 100).toString()}%`,
@@ -33,7 +32,7 @@ export function RemovalLayer({
 
   return (
     <div className="removal" data-variant={plan.variant} aria-hidden="true">
-      {pawns.filter(free).map((pawn) => (
+      {pawns.map((pawn) => (
         <span
           key={`${pawn.x.toString()},${pawn.y.toString()}`}
           className="removal-piece removal-pawn"
@@ -48,7 +47,7 @@ export function RemovalLayer({
           <ShapeIcon shape={shapeOf(pawn.player)} size="100%" decorative />
         </span>
       ))}
-      {plan.variant === 'bomb' && free(at) && (
+      {plan.variant === 'bomb' && (
         <>
           <svg className="removal-piece removal-ring" style={place(at, 3)} viewBox="0 0 150 150">
             <circle cx={75} cy={75} r={36} />
@@ -58,7 +57,7 @@ export function RemovalLayer({
           </span>
         </>
       )}
-      {plan.variant === 'erase' && free(at) && (
+      {plan.variant === 'erase' && (
         <span className="removal-piece removal-tool" style={place(at)}>
           <ToolIcon tool="erase" />
         </span>

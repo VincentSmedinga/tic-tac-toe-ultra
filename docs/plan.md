@@ -473,6 +473,7 @@ These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
   Alternatives: blast marks on the empty cells, or only a tint.
 - **A removal still fades with less motion or the animations off** (2026-12-18, #230).
   Why: it is something that happened to the field, not decoration.
+  Alternative: no fade at all with the animations off, as for a shape that is written, where the pawns would just be ghosts at once.
 
 ## Style guide
 
