@@ -526,7 +526,20 @@ describe('bom en gum against a bot', () => {
       })
       await user.click(cell(2, x))
     }
-    await user.click(await screen.findByRole('button', { name: 'Nog een keer' }))
+    await screen.findByRole('button', { name: 'Nog een keer' })
+
+    // The replay shows the bot's eraser turn.
+    await user.click(button('Kijk terug'))
+    await user.click(button('Een zet verder'))
+    await user.click(button('Een zet verder'))
+    expect(status()).toHaveTextContent('Zet 2: gum van Cirkel')
+    await user.click(button('Terug'))
+
+    await user.click(button('Nog een keer'))
     expect(screen.getByRole('button', { name: /^Bom/ })).toBeInTheDocument()
+
+    // The full screen mode keeps the cards with the tools.
+    await user.click(button('Volledig scherm'))
+    expect(screen.getByRole('button', { name: 'Bom gebruiken' })).toBeInTheDocument()
   })
 })

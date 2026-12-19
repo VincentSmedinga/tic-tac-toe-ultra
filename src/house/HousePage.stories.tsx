@@ -110,6 +110,23 @@ export const Waiting: Story = {
   ),
 }
 
+export const WaitingWithTools: Story = {
+  name: 'Wachten, met bom en gum',
+  render: () => (
+    <HouseView
+      state={{
+        ...invited,
+        invitation: {
+          ...invitation,
+          tools: true,
+          people: invitation.people.map((person) => ({ ...person, answer: 'yes' as const })),
+        },
+      }}
+      send={nothing}
+    />
+  ),
+}
+
 /** You invited the others: those who haven't answered are "uitgenodigd". */
 export const Inviting: Story = {
   name: 'Je nodigt uit',

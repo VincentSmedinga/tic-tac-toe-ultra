@@ -51,8 +51,8 @@ export function GamePage({ id, api = gamesApi, rooms = roomApi }: GamePageProps)
     }
   }, [api, id, attempt])
 
-  // A new room for a new game, on the same field and with the tools this one had: the players choose their shapes again, which
-  // they do in every room.
+  // A new room for a new game, on the same field and with the tools this one had: the players
+  // choose their shapes again, which they do in every room.
   async function playAgain(settings: RoomSettings) {
     setAgain('busy')
     try {

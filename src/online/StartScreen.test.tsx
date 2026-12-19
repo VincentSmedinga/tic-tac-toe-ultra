@@ -11,6 +11,7 @@ import {
   getLastHouse,
   getLastRoom,
   getRoomChoice,
+  setRoomChoice,
   setLastHouse,
   setLastRoom,
   setName,
@@ -225,6 +226,17 @@ describe('StartScreen', () => {
         players: 2,
         tools: true,
       })
+    })
+
+    it.each([
+      ['en', /five in a row · with bomb and eraser · Change/],
+      ['fy', /fiif op in rige · mei bom en gom · Oanpasse/],
+    ] as const)('says a room will have bom en gum in %s', (language, line) => {
+      setLanguage(language)
+      setRoomChoice({ players: 2, field: { width: 7, height: 7, winLength: 5 }, tools: true })
+      render(<StartScreen api={fakeApi()} />)
+      expect(screen.getByRole('button', { name: line })).toBeVisible()
+      expect(dutchLeaks(language)).toEqual([])
     })
 
     it('keeps bom en gum for a bigger field, and offers none for a world', async () => {
