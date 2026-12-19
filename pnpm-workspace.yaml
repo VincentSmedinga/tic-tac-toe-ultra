@@ -5,3 +5,8 @@ allowBuilds:
   esbuild: true
   workerd: true
   msgpackr-extract: false
+
+# mapshaper (pinned, see docs/architecture/world.md) asks for adm-zip ^0.5.9, which has security
+# alerts that are fixed in 0.6.1. Remove this once mapshaper asks for 0.6.1 or newer itself.
+overrides:
+  adm-zip: ^0.6.1

@@ -71,6 +71,12 @@ A game where many players play noughts and crosses together on one big field, ea
 - **`dependabot.yml` waits, groups and names (2026-12-01).** A cooldown of three days, one group of minor and patch updates for production and one for development, `chore` titles.
   Why: smaller pull requests that are merged one by one, and a broken release is usually pulled before it is proposed.
   Alternative: the single `dependencies` group, so one failing update holds back the rest.
+- **`adm-zip` is overridden under the pinned `mapshaper` (2026-12-19, #243).** `pnpm-workspace.yaml` asks for `^0.6.1`.
+  Why: the map files come out identical and nothing else changes.
+  Alternatives: update `mapshaper` to 0.8 (asks for the fixed `adm-zip` itself, but draws the maps differently and brings an install script), run `mapshaper` on demand outside the dependencies (loses the pinned, locked install), or dismiss the alerts (leaves a known fix unused).
+- **An old version in the lock file is refreshed or dropped there, not overridden, when its parent allows it (2026-12-19, #243).** So went the old `minimatch` and the unused docgen plugin of Storybook, which brought the old `glob`.
+  Why: nothing is forced past what a parent asks for, and nothing has to be kept up later.
+  Alternative: override `glob` to 14.0.6 or newer, a version its parent didn't ask for.
 - **Players can type an optional name.** It is kept in the room, not in an account; the shape is what identifies a player.
 - **A room has two to twelve seats.** Whoever makes the room says how many (two when nobody says), together with the field (`players` in the body of `POST /api/rooms`, validated with the field).
   The first to join is the one who made it and holds the first seat; the seats are named `X`, `O`, `3`, `4`, … in order.
