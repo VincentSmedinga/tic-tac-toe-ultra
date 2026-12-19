@@ -414,10 +414,11 @@ describe('OnlineGame with the eraser and the bomb', () => {
       moves,
     }
   }
+  // What each card says it has: a picture of the tool, or a button on your own turn.
   const slots = () =>
-    within(screen.getByRole('list', { name: 'Spelers' }))
-      .getAllByRole('img')
-      .map((slot) => slot.getAttribute('aria-label'))
+    [...screen.getByRole('list', { name: 'Spelers' }).querySelectorAll('.tool-slot')].map((slot) =>
+      slot.getAttribute('aria-label'),
+    )
 
   it('shows the cards in place of the row of players, and gives the tools back in a new round', () => {
     const { rerender } = render(
@@ -426,7 +427,7 @@ describe('OnlineGame with the eraser and the bomb', () => {
     expect(document.querySelector('.players-row')).toBeNull()
     expect(screen.getByText('Cirkel')).toBeVisible()
     expect(screen.getByText('Anna (jij)')).toBeVisible()
-    expect(slots()).toEqual(['Gum', 'Bom', 'Gum, al gebruikt', 'Bom'])
+    expect(slots()).toEqual(['Gum gebruiken', 'Bom gebruiken', 'Gum, al gebruikt', 'Bom'])
     expect(document.querySelectorAll('.tool-card[data-you]')).toHaveLength(1)
     expect(document.querySelector('.tool-card[data-you]')).toHaveTextContent('Anna (jij)')
 

@@ -12,6 +12,7 @@ import { boardLines } from './lines.ts'
 import { shapeOf } from './players.ts'
 import { surfaceShape } from './surface.ts'
 import { useArrival } from './useArrival.ts'
+import type { BoardAim } from './useTools.ts'
 
 /**
  * Who a side's helper is, for the words of its marks: its name, and whose helper it is (`null` is
@@ -25,6 +26,8 @@ export interface Squire {
 interface BoardProps {
   game: GameState
   onPlay: (cell: Cell) => void
+  /** Set while the eraser or the bomb is held: taps aim it, and place no mark. */
+  aim?: BoardAim | undefined
   /** False when it is not for this player to move (online): no cell can be played. */
   interactive?: boolean
   /** The cell played last, marked so it can be found at a glance (the replay). */
@@ -56,6 +59,7 @@ interface BoardProps {
 export function Board({
   game,
   onPlay,
+  aim,
   interactive = true,
   lastMove,
   better = [],
@@ -195,12 +199,12 @@ export function Board({
           if (!hasCell(game.config, x, y)) {
             return <span key={index} className="board-hole" aria-hidden="true" />
           }
-          const open = playing && player === null
+          const open = playing && (aim ? aim.open({ x, y }) : player === null)
           const plan = arrivals.get(index)
           const content = player === null ? t('board.empty') : shapes.name(shapeOf(player))
           const made = player !== null && helped.has(index)
           const helper = made ? squire?.(player) : undefined
-          const label =
+          const said =
             helper === undefined
               ? t('board.cell', { row: y + 1, column: x + 1, content })
               : helper.leader === null
@@ -217,6 +221,7 @@ export function Board({
                     name: helper.name,
                     leader: helper.leader,
                   })
+          const label = aim?.going({ x, y }) === true ? t('board.going', { cell: said }) : said
           return (
             <button
               key={index}
@@ -226,6 +231,7 @@ export function Board({
               aria-label={label}
               data-helper={made || undefined}
               aria-disabled={!open}
+              data-tool-mark={aim?.mark({ x, y })}
               tabIndex={focusable && index === active ? 0 : -1}
               data-winning={winning.has(`${x.toString()},${y.toString()}`) || undefined}
               data-last={(lastMove?.x === x && lastMove.y === y) || undefined}
@@ -241,7 +247,9 @@ export function Board({
               }
               onClick={() => {
                 setActive(index)
-                if (open) onPlay({ x, y })
+                if (!open) return
+                if (aim) aim.pick({ x, y })
+                else onPlay({ x, y })
               }}
             >
               {player !== null && (

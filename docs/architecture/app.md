@@ -37,6 +37,10 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - What a card says comes from the engine (`toolsLeft`), never from the screen's own count (`PlayerTools.test.tsx`).
 - The turn is marked on a card with shadows and weight, which take no room, and a name stays on one line, so the board never moves when the turn does.
 - With five players or more the card below the strip keeps its room, unseen, once nobody is to play.
+- The tools are buttons only in the card of whoever may use them on this screen: the person to move, and in a room your own card on your turn while the room can be reached.
+- `useTools` (`src/play/`) holds the tool that is picked up and what it is aimed at, and both screens use it; what can be aimed at and what goes comes from the engine's `removedBy` and `blastCells` (`useTools.test.tsx`).
+- A tool is used only with the confirm button below the board (`ToolActions`), whose room is kept while no tool is held.
+- A turn that passes, a lost connection and the end of the game put a held tool down, and Escape does so before it closes the play mode (in the browser's real full screen Escape is the browser's).
 
 ## Scrolling between screens
 

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
-import { replayGame } from '../../shared/game/index.ts'
+import { createGame, replayGame } from '../../shared/game/index.ts'
 import type { GameState } from '../../shared/game/index.ts'
 import type { ClientMessage, StateMessage } from '../../shared/protocol.ts'
 import { Wallpaper } from '../appearance/Wallpaper.tsx'
@@ -12,6 +12,10 @@ import { fieldLabel } from '../play/field.ts'
 import { usePlayMode } from '../play/playMode.ts'
 import { PlayModeButton } from '../play/PlayModeButton.tsx'
 import { PlayerTools } from '../play/PlayerTools.tsx'
+import { ToolActions } from '../play/ToolActions.tsx'
+import { afterTool, toolSaid, toolStatus } from '../play/toolText.ts'
+import { useTools } from '../play/useTools.ts'
+import { useShapeNames } from '../shapes/names.ts'
 import { opponentLabel } from '../play/computer.ts'
 import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
 import type { KeptPlayer, PlayerNames } from '../play/players.ts'
@@ -74,6 +78,9 @@ function myShapeOf(state: StateMessage): string | undefined {
   return state.players.find((player) => player.id === state.you)?.shape
 }
 
+/** Stands in for a message that doesn't replay, which has no tools to use. */
+const NO_GAME = createGame({ width: 3, height: 3, winLength: 3, players: ['cross', 'circle'] })
+
 /** What the status line says, from the point of view of the player who reads it. */
 function statusText(t: Text, names: PlayerNames, state: StateMessage, game: GameState): string {
   const { status } = game
@@ -83,8 +90,14 @@ function statusText(t: Text, names: PlayerNames, state: StateMessage, game: Game
       ? t('status.youWon')
       : t('status.won', { name: displayName(t, state, names, status.winner) })
   }
+  const yours = status.next === myShapeOf(state)
+  if (game.config.tools) {
+    const whose = yours ? 'yours' : isBotShape(state, status.next) ? 'thinking' : 'turn'
+    const after = afterTool(t, game, whose, displayName(t, state, names, status.next))
+    if (after !== null) return after
+  }
   const starts = game.moveCount === 0
-  if (status.next === myShapeOf(state)) return t(starts ? 'status.youStart' : 'status.yourTurn')
+  if (yours) return t(starts ? 'status.youStart' : 'status.yourTurn')
   const name = displayName(t, state, names, status.next)
   // A bot's turn is the room thinking for it, as on the screen against bots.
   if (isBotShape(state, status.next)) return t('computer.thinking', { name })
@@ -113,9 +126,25 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
   const focusStay = useCallback((node: HTMLButtonElement | null) => {
     node?.focus()
   }, [])
+  const shapeNames = useShapeNames()
   // The game and its replay are two views of the room, each starting at the top.
   useScrollToTop(replayRound === state.round ? 'replay' : 'game')
   const replayed = replayGame(state.config, state.moves)
+  // Whose tools this screen may use: your own, on your turn and while the room can be reached.
+  const mine = myShapeOf(state)
+  const tools = useTools(
+    replayed.ok ? replayed.state : NO_GAME,
+    replayed.ok &&
+      connected &&
+      state.lost === undefined &&
+      replayed.state.status.kind === 'playing' &&
+      replayed.state.status.next === mine
+      ? replayed.state.status.next
+      : null,
+    ({ x, y, kind }) => {
+      send({ type: 'move', x, y, kind })
+    },
+  )
   if (!replayed.ok) {
     // The room only sends moves that replay, so this is a message that came out wrong.
     return (
@@ -205,6 +234,12 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
     ]
   })
 
+  const toolNames = {
+    shapes: shapeNames,
+    nameOf: (side: string) => displayName(t, state, names, side),
+  }
+  const said = game.config.tools && tools.held === null ? toolSaid(t, game, toolNames) : null
+
   return (
     <section
       ref={attachLayer}
@@ -222,6 +257,7 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
           <PlayerTools
             game={game}
             players={inRound.map(({ shape, name, you }) => ({ id: shape, name, you }))}
+            use={tools}
           />
         ) : (
           <div className="players players-row">
@@ -268,7 +304,10 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
               decorative
             />
           )}
-          <span>{statusText(t, names, state, game)}</span>
+          <span>
+            {said !== null && <span className="sr-only">{said} </span>}
+            {toolStatus(t, toolNames, tools) ?? statusText(t, names, state, game)}
+          </span>
         </p>
 
         {guest && <p className="field-label">{t('guests.you')}</p>}
@@ -284,10 +323,15 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
       <Board
         game={game}
         interactive={myTurn}
+        aim={tools.board}
         onPlay={(cell) => {
           send({ type: 'move', x: cell.x, y: cell.y })
         }}
       />
+
+      {game.config.tools && !guest && game.status.kind === 'playing' && !forfeited && (
+        <ToolActions tools={tools} />
+      )}
 
       {battle && (game.status.kind !== 'playing' || forfeited) && battle.end}
 

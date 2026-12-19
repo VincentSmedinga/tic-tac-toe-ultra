@@ -154,6 +154,14 @@ describe('a game on one screen', () => {
     await play([[1, 5]])
     await userEvent.setup().click(screen.getByRole('button', { name: 'Nog een keer' }))
     expect(cards()).toHaveLength(2)
-    for (const card of cards()) expect(toolsOf(card)).toEqual(['Gum', 'Bom'])
+    // The circle starts the new round: its tools are buttons again, the cross's are shown.
+    const [cross, circle] = cards()
+    if (!cross || !circle) throw new Error('two cards')
+    expect(toolsOf(cross)).toEqual(['Gum', 'Bom'])
+    expect(
+      within(circle)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Gum gebruiken', 'Bom gebruiken'])
   })
 })
