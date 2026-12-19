@@ -157,6 +157,8 @@ export const en: Dictionary = {
   'tools.afterBombThinking': 'After the bomb: {name} is thinking…',
   'tools.saidErase': '{name} erased: {pawns}.',
   'tools.saidBomb': '{name} dropped the bomb on row {row}, column {column}. Gone: {pawns}.',
+  'tools.saidEraseYours': 'You erased: {pawns}.',
+  'tools.saidBombYours': 'You dropped the bomb on row {row}, column {column}. Gone: {pawns}.',
   'tools.pawn': '{shape} of {name}, row {row}, column {column}',
   'tools.pawnYours': 'your {shape}, row {row}, column {column}',
   'tools.pawnShape': '{shape}, row {row}, column {column}',

@@ -160,6 +160,8 @@ export const nl = {
   'tools.afterBombThinking': 'Na de bom: {name} denkt na…',
   'tools.saidErase': '{name} gumde uit: {pawns}.',
   'tools.saidBomb': '{name} liet de bom vallen op rij {row}, kolom {column}. Weg: {pawns}.',
+  'tools.saidEraseYours': 'Jij gumde uit: {pawns}.',
+  'tools.saidBombYours': 'Jij liet de bom vallen op rij {row}, kolom {column}. Weg: {pawns}.',
   'tools.pawn': '{shape} van {name}, rij {row}, kolom {column}',
   'tools.pawnYours': '{shape} van jou, rij {row}, kolom {column}',
   'tools.pawnShape': '{shape}, rij {row}, kolom {column}',

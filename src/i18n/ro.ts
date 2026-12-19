@@ -163,6 +163,9 @@ export const ro: Dictionary = {
   'tools.saidErase': '{name} a șters: {pawns}.',
   'tools.saidBomb':
     '{name} a aruncat bomba pe rândul {row}, coloana {column}. Au dispărut: {pawns}.',
+  'tools.saidEraseYours': 'Ai șters: {pawns}.',
+  'tools.saidBombYours':
+    'Ai aruncat bomba pe rândul {row}, coloana {column}. Au dispărut: {pawns}.',
   'tools.pawn': '{shape} a lui {name}, rândul {row}, coloana {column}',
   'tools.pawnYours': '{shape} a ta, rândul {row}, coloana {column}',
   'tools.pawnShape': '{shape}, rândul {row}, coloana {column}',

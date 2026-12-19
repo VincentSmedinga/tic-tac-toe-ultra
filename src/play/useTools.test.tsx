@@ -224,6 +224,55 @@ describe('the eraser and the bomb on one screen', () => {
   })
 
   it.each([
+    ['nl', 'Bom gebruiken', 'Laat vallen', 'Jij liet de bom vallen op rij 1, kolom 1.'],
+    ['fy', 'Bom brûke', 'Lit falle', 'Do lietst de bom falle op rige 1, kolom 1.'],
+  ] as const)(
+    'tells you what you did yourself against a bot, in %s',
+    async (language, use, drop, said) => {
+      setLanguage(language)
+      // The bot answers once; after the bomb it is left thinking, so your turn stays said.
+      const think = vi
+        .fn()
+        .mockResolvedValueOnce({ x: 6, y: 6 })
+        .mockReturnValue(new Promise(() => undefined))
+      render(
+        <LocalPlay
+          shapes={SHAPES}
+          field={FIELD}
+          tools
+          bots={{
+            players: [
+              {
+                shape: 'circle',
+                bot: { level: 'medium', character: 'balanced' },
+                name: 'Bot',
+                label: 'Bot',
+              },
+            ],
+            think,
+            pause: () => 0,
+          }}
+          onChooseAgain={vi.fn()}
+        />,
+      )
+      const user = userEvent.setup()
+      const at = (place: number) => {
+        const found = document.querySelector<HTMLElement>(`.cell[data-index="${place.toString()}"]`)
+        if (!found) throw new Error('no cell')
+        return found
+      }
+      await user.click(at(0))
+      await vi.waitFor(() => {
+        expect(at(48).querySelector('svg')).not.toBeNull()
+      })
+      await user.click(button(use))
+      await user.click(at(0))
+      await user.click(button(drop))
+      expect(status()).toHaveTextContent(said)
+    },
+  )
+
+  it.each([
     ['en', 'Use the bomb', 'Never mind', 'Drop it', '2 pieces go, 1 of yours', 'After the bomb:'],
     [
       'fy',

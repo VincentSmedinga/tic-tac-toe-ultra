@@ -157,6 +157,8 @@ export const fy: Dictionary = {
   'tools.afterBombThinking': 'Nei de bom: {name} tinkt nei…',
   'tools.saidErase': '{name} gomde út: {pawns}.',
   'tools.saidBomb': '{name} liet de bom falle op rige {row}, kolom {column}. Fuort: {pawns}.',
+  'tools.saidEraseYours': 'Do gomdest út: {pawns}.',
+  'tools.saidBombYours': 'Do lietst de bom falle op rige {row}, kolom {column}. Fuort: {pawns}.',
   'tools.pawn': '{shape} fan {name}, rige {row}, kolom {column}',
   'tools.pawnYours': '{shape} fan dy, rige {row}, kolom {column}',
   'tools.pawnShape': '{shape}, rige {row}, kolom {column}',

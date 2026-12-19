@@ -68,8 +68,15 @@ export function toolSaid(t: Text, game: GameState, names: ToolNames): string | n
         : t('tools.pawn', { shape, name, ...at })
     })
     .join('; ')
+  const at = { row: last.y + 1, column: last.x + 1, pawns }
+  // Against bots "you" takes a sentence of its own, since the verb changes with it.
+  if (last.player === names.you) {
+    return last.kind === 'erase'
+      ? t('tools.saidEraseYours', { pawns })
+      : t('tools.saidBombYours', at)
+  }
   const name = names.nameOf(last.player)
   return last.kind === 'erase'
     ? t('tools.saidErase', { name, pawns })
-    : t('tools.saidBomb', { name, row: last.y + 1, column: last.x + 1, pawns })
+    : t('tools.saidBomb', { name, ...at })
 }
