@@ -11,7 +11,7 @@ The decision and its reasons are in [docs/plan.md](../plan.md), Full screen (iss
 - Anything that has to stay visible in the mode goes inside the section. The end-of-game actions are inside it too, so "Stoppen" is reachable in the mode and closes it. The room's connection notice is passed in as `banner`.
 - While the mode is on, the siblings of the layer and of its ancestors are `inert`, and `html[data-play-mode]` locks the page.
 - The real Fullscreen API is asked for where `document.fullscreenEnabled`. An iPhone has none, so there the mode is the layer alone.
-- A state `{ playMode: true }` in the history makes back close the mode. Escape, F on the board and leaving the game close it too.
+- A state `{ playMode: true }` in the history makes back close the mode. Escape, F on the board and leaving the game close it too, except that with a tool of bom en gum held Escape first puts the tool down (`useTools.test.tsx`).
 - The focus goes into the board and comes back to the button.
 - The Wake Lock keeps the screen on while the mode is on.
 - The board measures itself against its frame in container units, keeps the 2.75 rem cell minimum and scrolls what doesn't fit. Landscape puts the bar beside it.

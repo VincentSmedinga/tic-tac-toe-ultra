@@ -70,7 +70,6 @@ const PROBLEMS: Record<Exclude<RoomProblem, 'you-left'>, PlainKey> = {
   'not-your-turn': 'problem.generic',
   'out-of-bounds': 'problem.generic',
   'cell-taken': 'problem.generic',
-  // No screen sends a tool move yet.
   'no-tools': 'problem.generic',
   'tool-used': 'problem.generic',
   'bad-target': 'problem.generic',

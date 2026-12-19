@@ -173,10 +173,6 @@
   background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 
-/* Every cell of a winning line (several lines at once mark all of theirs, a corner once) gets the
-   win colour behind its shape, light enough for the shape to keep its contrast; the cells of a
-   line touch, so together they are one band. The patch is drawn inside the cell, so marking it
-   doesn't move anything. */
 /* While the eraser or the bomb is held (useTools.ts): a ring round a pawn that can be taken, and
    on what an aimed tool reaches a ring with hatching, heavier on the cell the bomb is aimed at.
    Drawn over the cell, which takes no room. */
@@ -206,6 +202,10 @@
   background: color-mix(in srgb, var(--text) 14%, transparent);
 }
 
+/* Every cell of a winning line (several lines at once mark all of theirs, a corner once) gets the
+   win colour behind its shape, light enough for the shape to keep its contrast; the cells of a
+   line touch, so together they are one band. The patch is drawn inside the cell, so marking it
+   doesn't move anything. */
 .cell[data-winning]::before {
   background: color-mix(in srgb, var(--win) 50%, var(--page));
 }
