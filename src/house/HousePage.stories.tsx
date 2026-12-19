@@ -251,7 +251,6 @@ export const InviteWorldInAsia: Story = {
   },
 }
 
-/** Opa invites to a world in Europe: "nodigt je uit voor een wereld in Europa". */
 export const InvitedWithTools: Story = {
   name: 'Uitgenodigd met bom en gum',
   render: () => (
@@ -259,6 +258,7 @@ export const InvitedWithTools: Story = {
   ),
 }
 
+/** Opa invites to a world in Europe: "nodigt je uit voor een wereld in Europa". */
 export const InvitedToWorld: Story = {
   name: 'Uitgenodigd voor een wereld',
   render: () => (

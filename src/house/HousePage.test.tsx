@@ -12,6 +12,7 @@ import {
   getToken,
   setLastHouse,
   setName,
+  setRoomChoice,
   setShape,
 } from '../online/identity.ts'
 import { HousePage } from './HousePage.tsx'
@@ -345,6 +346,18 @@ describe('inviting in the house', () => {
       people: ['b'],
       field: { width: 7, height: 7, winLength: 5 },
     })
+  })
+
+  it('starts with bom en gum on when the last room had it', async () => {
+    setRoomChoice({ players: 2, field: { width: 7, height: 7, winLength: 5 }, tools: true })
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(house([free('a', 'Anna', 'heart'), free('b', 'Bas', 'star')]))
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    await user.click(form.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'invite', tools: true })
   })
 
   it('ticks no more people than the field takes, the one who invites counted', async () => {
