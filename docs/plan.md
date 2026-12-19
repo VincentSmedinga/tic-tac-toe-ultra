@@ -460,6 +460,9 @@ These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
   Why: it would read an erase as a mark and show a wrong board.
   It says in `join` that it can; the server can't show an app from before a new sentence, so the server goes live before the screens that can play.
   Alternative: letting it watch or play with the wrong board.
+- **Aim, then a separate confirm button** (2026-12-18, #229).
+  Why: a mis-tap can't be undone.
+  Alternative: a second tap on the same pawn, where a double tap would drop the bomb.
 - **The tools sit in your own name card, and everybody sees everybody's** (2026-12-18, #228).
   Why: who still has a bomb is part of the game.
   With five or more players the cards become a small strip with one bigger card for the player to move, so the buttons stay big enough to tap.

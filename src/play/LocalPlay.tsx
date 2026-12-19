@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useReducer, useState } from 'react'
 import type { ReactNode } from 'react'
 import { applyMove, createGame, mover } from '../../shared/game/index.ts'
-import type { Cell, GameState } from '../../shared/game/index.ts'
+import type { BotMove, GameState, PlayerId } from '../../shared/game/index.ts'
 import { roomConfig } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import { Wallpaper } from '../appearance/Wallpaper.tsx'
@@ -23,6 +23,10 @@ import { PlayModeButton } from './PlayModeButton.tsx'
 import { PlayerTools } from './PlayerTools.tsx'
 import { Sides } from './Sides.tsx'
 import type { SideOf } from './Sides.tsx'
+import { useShapeNames } from '../shapes/names.ts'
+import { ToolActions } from './ToolActions.tsx'
+import { afterTool, toolSaid, toolStatus } from './toolText.ts'
+import { useTools } from './useTools.ts'
 import { usePlayerNames, shapeOf } from './players.ts'
 import type { PlayerNames } from './players.ts'
 import { useComputerMove } from './useComputerMove.ts'
@@ -39,7 +43,7 @@ interface State {
 }
 
 type Action =
-  | { type: 'play'; cell: Cell }
+  | { type: 'play'; cell: BotMove }
   | { type: 'rematch'; shapes: Shapes; field: FieldSettings; helpers: Shapes; tools?: true }
 
 /**
@@ -250,6 +254,28 @@ export function LocalPlay({ shapes, field, tools, bots, battle, onChooseAgain }:
     toggle: toggleMode,
     close: closeMode,
   } = usePlayMode()
+  // The eraser and the bomb are used by the person to move; a bot's turn is its own.
+  const held = useTools(game, over || botTurn ? null : (seat?.side ?? null), (cell) => {
+    dispatch({ type: 'play', cell })
+  })
+  const shapeNames = useShapeNames()
+  const toolNames = {
+    shapes: shapeNames,
+    nameOf: (side: PlayerId) => rowName(shapeOf(side)),
+    ...(bots ? { you: shapes.find((shape) => botAt(bots, shape, false) === undefined) } : {}),
+  }
+  const after =
+    game.config.tools && player !== null
+      ? afterTool(
+          t,
+          game,
+          !bots ? 'turn' : botTurn ? 'thinking' : 'yours',
+          rowName(shapeOf(player)),
+        )
+      : null
+  const toolTurn = game.config.tools ? toolSaid(t, game, toolNames) : null
+  const line = toolStatus(t, toolNames, held) ?? after ?? text
+  const spoken = toolTurn ?? moved
   const openReplay = (to: 'replay' | 'summary') => {
     // The replay is a screen of its own, not part of the mode.
     closeMode()
@@ -288,6 +314,7 @@ export function LocalPlay({ shapes, field, tools, bots, battle, onChooseAgain }:
           <PlayerTools
             game={game}
             players={shapes.map((shape) => ({ id: shape, name: rowName(shape) }))}
+            use={held}
           />
         )}
         {modeOn && sides.length === 0 && !game.config.tools && (
@@ -306,8 +333,8 @@ export function LocalPlay({ shapes, field, tools, bots, battle, onChooseAgain }:
             <ShapeIcon shape={shapeOf(player)} size={32} decorative helper={helper} />
           )}
           <span>
-            {moved !== null && <span className="sr-only">{moved} </span>}
-            {text}
+            {spoken !== null && held.held === null && <span className="sr-only">{spoken} </span>}
+            {line}
           </span>
         </p>
         <p className="field-label">{fieldLabel(t, field)}</p>
@@ -337,11 +364,13 @@ export function LocalPlay({ shapes, field, tools, bots, battle, onChooseAgain }:
       <Board
         game={game}
         interactive={!botTurn}
+        aim={held.board}
         squire={(side) => squireOf(bots, side)}
         onPlay={(cell) => {
           dispatch({ type: 'play', cell })
         }}
       />
+      {game.config.tools && !over && <ToolActions tools={held} />}
       {over &&
         battle?.end({
           replay: () => {

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from 'react'
 import { mover } from '../../shared/game/index.ts'
-import type { Cell, GameState } from '../../shared/game/index.ts'
+import type { BotMove, GameState } from '../../shared/game/index.ts'
 import { newSeed } from '../motion/random.ts'
 import { botAt } from './computer.ts'
 import type { Bots } from './computer.ts'
@@ -15,7 +15,7 @@ import type { Bots } from './computer.ts'
 export function useComputerMove(
   game: GameState,
   bots: Bots | undefined,
-  play: (cell: Cell) => void,
+  play: (cell: BotMove) => void,
 ): void {
   const move = useEffectEvent((signal: AbortSignal) => {
     const seat = mover(game)

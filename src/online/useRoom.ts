@@ -176,6 +176,8 @@ export function useRoom(
         const join: ClientMessage = {
           type: 'join',
           token,
+          // This app can play with the eraser and the bomb.
+          tools: true,
           ...(name === '' ? {} : { name }),
           // The shape this browser had last time: the room takes it when it is free.
           ...(shape ? { shape } : {}),

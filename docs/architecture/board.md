@@ -14,6 +14,7 @@ The decision and its reasons are in [docs/plan.md](../plan.md), Decisions, "The 
 - Getekend draws by hand in ink, Speels thick and round in the edge's colour (the line token in dark), Rustig thin and straight.
 - A cell is marked on `.cell::before`, a patch a little smaller than the cell that keeps away from the lines: the hover tint, `data-last` (tint and ring), `data-winning` (orange-yellow).
 - The focus ring is inside the patch too, never a border.
+- While the eraser or the bomb is held, `.cell::after` draws what can be taken or goes (`data-tool-mark`: a ring, hatching, a heavy ring), so it takes no room either.
 - The field is a see-through `--page` surface (`--board-surface`, 62 %, with a blur of what is behind it, drawn by `.board::before`), so the theme shows through and the shapes keep their contrast over a wallpaper.
 - `Board` is a frame (`.board-frame`) with the grid in it. The frame scrolls what doesn't fit; `--columns`, `--rows` and `--cell-min` size it in `Game.css`.
 - A cell is never smaller than `--cell-min` (2.75 rem, a finger).

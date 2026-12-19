@@ -127,20 +127,20 @@ describe('RoomPage', () => {
     expect(roomExists).toHaveBeenCalledWith('BCDF')
 
     sockets[0]?.open()
-    expect(sockets[0]?.sent).toEqual([{ type: 'join', token: getToken() }])
+    expect(sockets[0]?.sent).toEqual([{ type: 'join', token: getToken(), tools: true }])
   })
 
   it('joins with the name that was typed, without spaces around it', async () => {
     setName('  Anna ')
     const { socket } = await connected()
-    expect(socket.sent).toEqual([{ type: 'join', token: getToken(), name: 'Anna' }])
+    expect(socket.sent).toEqual([{ type: 'join', token: getToken(), tools: true, name: 'Anna' }])
   })
 
   it('cleans a name from storage that the room would refuse, instead of waiting for ever', async () => {
     window.localStorage.setItem('tic-tac-toe-ultra.name', 'An\u200Bna\u0007')
     window.localStorage.setItem('tic-tac-toe-ultra.token', 'short')
     const { socket } = await connected()
-    expect(socket.sent).toEqual([{ type: 'join', token: getToken(), name: 'Anna' }])
+    expect(socket.sent).toEqual([{ type: 'join', token: getToken(), tools: true, name: 'Anna' }])
     expect(getToken()).not.toBe('short')
   })
 
@@ -549,7 +549,7 @@ describe('RoomPage', () => {
     it('asks for the shape this browser had last time when it joins, and remembers the one it has', async () => {
       setShape('fort')
       const { socket } = await connected()
-      expect(socket.sent).toEqual([{ type: 'join', token: getToken(), shape: 'fort' }])
+      expect(socket.sent).toEqual([{ type: 'join', token: getToken(), tools: true, shape: 'fort' }])
 
       socket.receive(state([{ ...anna, shape: 'oval' }]))
       await screen.findByText('Wachten op een tweede speler…')
@@ -642,7 +642,7 @@ describe('RoomPage', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Opnieuw verbinden…')
 
       sockets[1]?.open()
-      expect(sockets[1]?.sent).toEqual([{ type: 'join', token: getToken() }])
+      expect(sockets[1]?.sent).toEqual([{ type: 'join', token: getToken(), tools: true }])
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 

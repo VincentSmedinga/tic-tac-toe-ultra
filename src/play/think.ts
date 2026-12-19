@@ -1,5 +1,5 @@
 import { chooseMove, Solver } from '../../shared/game/index.ts'
-import type { Bot, Cell, GameState, PlayerId } from '../../shared/game/index.ts'
+import type { Bot, BotMove, GameState, PlayerId } from '../../shared/game/index.ts'
 import { createRandom } from '../motion/random.ts'
 import type { BotReply, BotRequest } from './bot.worker.ts'
 
@@ -12,19 +12,24 @@ export type Thinker = (
   player: PlayerId,
   bot: Bot,
   seed: number,
-) => Promise<Cell | null>
+) => Promise<BotMove | null>
 
 /** The solver of the field that was played last, so that a position is solved once. */
 let kept: Solver | undefined
 
 /** The move itself, wherever it is worked out: here for a test or without a worker. */
-export function thinkHere(state: GameState, player: PlayerId, bot: Bot, seed: number): Cell | null {
+export function thinkHere(
+  state: GameState,
+  player: PlayerId,
+  bot: Bot,
+  seed: number,
+): BotMove | null {
   if (kept?.fits(state.config) !== true) kept = new Solver(state.config, 0)
   return chooseMove(state, player, bot, createRandom(seed), { solver: kept })
 }
 
 interface Pending {
-  resolve: (cell: Cell | null) => void
+  resolve: (cell: BotMove | null) => void
   reject: (error: unknown) => void
 }
 
@@ -68,7 +73,7 @@ export const thinkOffThread: Thinker = (state, player, bot, seed) => {
     return inline(state, player, bot, seed)
   }
   const id = ++counter
-  return new Promise<Cell | null>((resolve, reject) => {
+  return new Promise<BotMove | null>((resolve, reject) => {
     pending.set(id, { resolve, reject })
     started.postMessage({ id, state, player, bot, seed } satisfies BotRequest)
   }).catch(() => inline(state, player, bot, seed))
