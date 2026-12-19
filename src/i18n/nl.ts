@@ -236,6 +236,7 @@ export const nl = {
   'board.cellSquire': 'Rij {row}, kolom {column}: {content}, {name}, schildknaap van {leader}',
   'board.cellSquireYours': 'Rij {row}, kolom {column}: {content}, {name}, schildknaap van jou',
   'board.empty': 'leeg',
+  'board.emptyGone': 'leeg, net weg: {shape}',
 
   'field.legend': 'Veld',
   'field.preset.classic': 'Klassiek',

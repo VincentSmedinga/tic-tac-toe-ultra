@@ -233,6 +233,7 @@ export const en: Dictionary = {
   'board.cellSquire': 'Row {row}, column {column}: {content}, {name}, squire of {leader}',
   'board.cellSquireYours': 'Row {row}, column {column}: {content}, {name}, your squire',
   'board.empty': 'empty',
+  'board.emptyGone': 'empty, just gone: {shape}',
 
   'field.legend': 'Field',
   'field.preset.classic': 'Classic',

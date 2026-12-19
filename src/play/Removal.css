@@ -1,0 +1,149 @@
+/* A removal (RemovalLayer.tsx): pieces over the cells, moved with transforms, opacity and strokes
+   only. The times come from the plan (motion/removal.ts). The layer cuts off what would leave the
+   field, so that the frame round the board never gets scroll bars from it. */
+.removal {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.removal-piece {
+  position: absolute;
+}
+
+.removal-pawn svg {
+  position: absolute;
+  inset: 0;
+  width: 76%;
+  height: 76%;
+  margin: auto;
+}
+
+.removal-tool svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: var(--text);
+  fill: none;
+}
+
+/* The bomb: it drops in, fades as the ring goes out, and the pawns are thrown outward. */
+.removal[data-variant='bomb'] .removal-tool {
+  animation:
+    removal-drop var(--enter) ease-in backwards,
+    removal-burst var(--act) var(--enter) ease-out forwards;
+}
+
+.removal[data-variant='bomb'] .removal-tool svg {
+  transform: scale(1.25);
+}
+
+.removal-ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 26 9;
+  opacity: 0;
+  animation: removal-ring calc(var(--act) + var(--leave)) var(--enter) ease-out;
+}
+
+.removal[data-variant='bomb'] .removal-pawn {
+  animation: removal-thrown var(--leave) calc(var(--enter) + var(--act)) ease-out forwards;
+}
+
+/* The eraser: it comes in, wipes twice while the shape un-draws, and goes. */
+.removal[data-variant='erase'] .removal-tool {
+  animation:
+    removal-come var(--enter) ease-out backwards,
+    removal-wipe var(--act) var(--enter) ease-in-out,
+    removal-gone var(--leave) calc(var(--enter) + var(--act)) forwards;
+}
+
+.removal[data-variant='erase'] .removal-pawn path {
+  animation: removal-undraw var(--act) var(--enter) ease-in-out forwards;
+}
+
+.removal[data-variant='fade'] .removal-pawn {
+  animation: removal-gone var(--leave) ease-out forwards;
+}
+
+@keyframes removal-drop {
+  from {
+    transform: translateY(-90%);
+    opacity: 0;
+  }
+}
+
+@keyframes removal-burst {
+  from {
+    opacity: 0.6;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes removal-ring {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  to {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes removal-thrown {
+  to {
+    transform: translate(calc(var(--away-x) * 30%), calc(var(--away-y) * 30%));
+    opacity: 0;
+  }
+}
+
+@keyframes removal-come {
+  from {
+    transform: translate(-80%, -30%);
+    opacity: 0;
+  }
+}
+
+@keyframes removal-wipe {
+  20%,
+  60% {
+    transform: translateX(30%);
+  }
+
+  40%,
+  80% {
+    transform: translateX(-30%);
+  }
+}
+
+@keyframes removal-gone {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes removal-undraw {
+  from {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+
+  97% {
+    opacity: 1;
+  }
+
+  to {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+}

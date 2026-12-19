@@ -467,6 +467,12 @@ These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
   Why: who still has a bomb is part of the game.
   With five or more players the cards become a small strip with one bigger card for the player to move, so the buttons stay big enough to tap.
   Alternatives: two large buttons under the board (more room with many players), or tapping a pawn to open a choice.
+- **What a removal took stays as ghosts until the next move** (2026-12-18, #230).
+  Each removed pawn is a dashed ghost in its shape and colour, and each emptied cell has a dashed edge, for the bomb every cell it reached.
+  Why: everybody sees what went.
+  Alternatives: blast marks on the empty cells, or only a tint.
+- **A removal still fades with less motion or the animations off** (2026-12-18, #230).
+  Why: it is something that happened to the field, not decoration.
 
 ## Style guide
 

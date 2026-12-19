@@ -35,13 +35,13 @@ test('two players use the eraser and the bomb in a room', async ({ browser, requ
   // Aiming removes nothing.
   await expect(cell(bo, 2, 2)).toHaveAccessibleName('Rij 2, kolom 2: cirkel')
   await button(anna, 'Gum uit').click()
-  await expect(cell(bo, 2, 2)).toHaveAccessibleName('Rij 2, kolom 2: leeg')
+  await expect(cell(bo, 2, 2)).toHaveAccessibleName('Rij 2, kolom 2: leeg, net weg: cirkel')
   await expect(bo.getByText('Na de gum: jij bent aan de beurt')).toBeVisible()
 
   await button(bo, 'Bom gebruiken').click()
   await cell(bo, 1, 1).click()
   await button(bo, 'Laat vallen').click()
-  await expect(cell(anna, 1, 1)).toHaveAccessibleName('Rij 1, kolom 1: leeg')
+  await expect(cell(anna, 1, 1)).toHaveAccessibleName('Rij 1, kolom 1: leeg, net weg: kruis')
   await expect(anna.getByText('Na de bom: jij bent aan de beurt')).toBeVisible()
   await expect(anna.getByRole('img', { name: 'Gum, al gebruikt' })).toBeVisible()
 })

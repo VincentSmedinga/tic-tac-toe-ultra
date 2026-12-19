@@ -32,6 +32,15 @@ The decisions are in [docs/plan.md](../plan.md), Animations; the ideas are issue
 - Each arrived `ShapeIcon` gets `arrival`, which sets `data-arrival` to the variant and plays it before the first paint.
 - `seed` fixes the plan (tests, later the replay); otherwise a board has a seed of its own.
 
+## A removal (the eraser and the bomb)
+
+- `removal.ts` picks: `bomb` or `erase` with full motion, `fade` with less motion or the animations off (a removal is something that happened, so it still fades), with the milliseconds of its three stretches (`removal.test.ts`).
+- `play/RemovalLayer.tsx` draws it in a layer over the cells and `Removal.css` moves it, with transforms, opacity and strokes only (`Removal.test.tsx`).
+- The layer never takes a tap, and cuts off at the field so that the frame gets no scroll bars.
+- The cells have changed before it starts: the ghosts and dashed edges under it only fade in at its end.
+- It plays only for a turn with a tool added to a board already shown (`play/useRemoval.ts`); the next turn ends it.
+- A removal writes no shape, and neither does stepping back over one (`useArrival`).
+
 ## The map of the world (`src/world/`)
 
 - Panning and zooming the world's map only change a CSS transform while a gesture goes on; when it ends the view moves into the SVG's `viewBox` (see [world.md](world.md), Pan and zoom). Following a finger is direct manipulation, not an animation.
