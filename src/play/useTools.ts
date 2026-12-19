@@ -72,9 +72,18 @@ export function useTools(
       if (document.activeElement?.closest('.tool-actions')) focusBoard()
       setState(null)
     }
+    // In the browser's real full screen Escape is the browser's and no key reaches the page: it
+    // ends the full screen. That puts the tool down too, and the play mode stays.
+    const onFullscreenChange = (event: Event) => {
+      if (document.fullscreenElement) return
+      event.stopPropagation()
+      setState(null)
+    }
     window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('fullscreenchange', onFullscreenChange, true)
     return () => {
       window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('fullscreenchange', onFullscreenChange, true)
     }
   }, [holding])
 

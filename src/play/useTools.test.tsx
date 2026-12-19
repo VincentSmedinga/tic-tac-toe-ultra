@@ -167,6 +167,22 @@ describe('the eraser and the bomb on one screen', () => {
     })
   })
 
+  it('keeps the play mode when Escape ends the real full screen with a tool held', async () => {
+    const user = local()
+    await user.click(cell(1, 1))
+    await user.click(cell(1, 2))
+    await user.click(button('Volledig scherm'))
+    await user.click(button('Bom gebruiken'))
+    // What a browser does with Escape there: no key, only the end of the full screen.
+    act(() => {
+      document
+        .querySelector('.game')
+        ?.dispatchEvent(new Event('fullscreenchange', { bubbles: true }))
+    })
+    expect(button('Bom gebruiken')).toHaveAttribute('aria-pressed', 'false')
+    expect(document.querySelector('.game')).toHaveAttribute('data-play-mode')
+  })
+
   it('plays the tool move of a bot, and says what went', async () => {
     // A bot's answer is played as it is, kind and all.
     const moves = [

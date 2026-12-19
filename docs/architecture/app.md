@@ -40,7 +40,7 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - The tools are buttons only in the card of whoever may use them on this screen: the person to move, and in a room your own card on your turn while the room can be reached.
 - `useTools` (`src/play/`) holds the tool that is picked up and what it is aimed at, and both screens use it; what can be aimed at and what goes comes from the engine's `removedBy` and `blastCells` (`useTools.test.tsx`).
 - A tool is used only with the confirm button below the board (`ToolActions`), whose room is kept while no tool is held.
-- A turn that passes, a lost connection and the end of the game put a held tool down, and Escape does so before it closes the play mode (in the browser's real full screen Escape is the browser's).
+- A turn that passes, a lost connection and the end of the game put a held tool down, and Escape does so before it closes the play mode, also when it only ends the browser's real full screen.
 
 ## Scrolling between screens
 
