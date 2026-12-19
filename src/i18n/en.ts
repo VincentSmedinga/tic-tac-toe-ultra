@@ -126,6 +126,12 @@ export const en: Dictionary = {
   'player.disconnected': 'not connected',
   'player.someone': 'someone else',
   'player.somePlayer': 'a player',
+  'tools.players': 'Players',
+  'tools.toPlay': 'To play',
+  'tools.erase': 'Eraser',
+  'tools.eraseUsed': 'Eraser, already used',
+  'tools.bomb': 'Bomb',
+  'tools.bombUsed': 'Bomb, already used',
 
   'status.won': '{name} has won!',
   'status.youWon': 'You have won!',

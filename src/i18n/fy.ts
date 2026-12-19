@@ -126,6 +126,12 @@ export const fy: Dictionary = {
   'player.disconnected': 'net ferbûn',
   'player.someone': 'in oar',
   'player.somePlayer': 'in spiler',
+  'tools.players': 'Spilers',
+  'tools.toPlay': 'Oan de beurt',
+  'tools.erase': 'Gom',
+  'tools.eraseUsed': 'Gom, al brûkt',
+  'tools.bomb': 'Bom',
+  'tools.bombUsed': 'Bom, al brûkt',
 
   'status.won': '{name} hat wûn!',
   'status.youWon': 'Do hast wûn!',

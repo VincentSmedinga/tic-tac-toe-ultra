@@ -281,7 +281,10 @@ describe('the worlds on Spellen', () => {
     const failing = vi.fn(() => Promise.reject(new Error('offline')))
     render(<GamesPage api={fakeApi([{ games: [] }], [SOLO_GOING])} loadMap={failing} />)
     expect(await screen.findByRole('link', { name: /Jij vanuit Nederland/ })).toBeVisible()
-    expect(failing).toHaveBeenCalledOnce()
+    // The map is asked for in an effect, which may run after the card is on the screen.
+    await vi.waitFor(() => {
+      expect(failing).toHaveBeenCalledOnce()
+    })
   })
 
   it('names who a shared world is with, and where you began', async () => {

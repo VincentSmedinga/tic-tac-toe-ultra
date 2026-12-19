@@ -129,6 +129,12 @@ export const nl = {
   'player.disconnected': 'niet verbonden',
   'player.someone': 'een ander',
   'player.somePlayer': 'een speler',
+  'tools.players': 'Spelers',
+  'tools.toPlay': 'Aan de beurt',
+  'tools.erase': 'Gum',
+  'tools.eraseUsed': 'Gum, al gebruikt',
+  'tools.bomb': 'Bom',
+  'tools.bombUsed': 'Bom, al gebruikt',
 
   'status.won': '{name} heeft gewonnen!',
   'status.youWon': 'Je hebt gewonnen!',

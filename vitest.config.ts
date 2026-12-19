@@ -29,8 +29,8 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/**/*.test.{ts,tsx}'],
           setupFiles: ['src/test/setup.ts'],
-          // Vitest imports CSS as an empty string; the tokens and the styles of the board, the looks and the world's map are read as text, to check them.
-          css: { include: [/(tokens|Game|Sides|Squires|WorldScreen|look-\w+)\.css/] },
+          // Vitest imports CSS as an empty string; the tokens and the styles of the board, the looks, the player cards and the world's map are read as text, to check them.
+          css: { include: [/(tokens|Game|Sides|Squires|PlayerTools|WorldScreen|look-\w+)\.css/] },
         },
       },
     ],

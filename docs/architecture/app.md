@@ -33,6 +33,10 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - `play/FieldPicker.tsx` and `field.ts` choose and describe the field: presets, the fields with an outline, an own field with odd sides and any row that fits (3 to 9), a suggested row.
 - A field with an outline is called by its name, never by the size of its box (`fieldLabel`), and a field of your own is always a rectangle (`FieldPicker.test.tsx`).
 - The tests drive the room page with a fake socket (`RoomPage.test.tsx`).
+- A game with tools shows `PlayerTools` (`src/play/`) above the field, in the place of the row of the players, on one screen, in a room and in the play mode.
+- What a card says comes from the engine (`toolsLeft`), never from the screen's own count (`PlayerTools.test.tsx`).
+- The turn is marked on a card with shadows and weight, which take no room, and a name stays on one line, so the board never moves when the turn does.
+- With five players or more the card below the strip keeps its room, unseen, once nobody is to play.
 
 ## Scrolling between screens
 

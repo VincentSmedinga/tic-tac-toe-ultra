@@ -401,3 +401,42 @@ describe('OnlineGame', () => {
     })
   })
 })
+
+describe('OnlineGame with the eraser and the bomb', () => {
+  /** A room with tools on 7 × 7, as the cross sees it. */
+  const tools = (moves: Move[], round = 0): StartedState => {
+    const field = { width: 7, height: 7, winLength: 5 }
+    const config = roomConfig(round, ['cross', 'circle'], field, true)
+    return {
+      ...stateOf([], 'X', both, round),
+      field,
+      config: { ...config, players: [...config.players] },
+      moves,
+    }
+  }
+  const slots = () =>
+    within(screen.getByRole('list', { name: 'Spelers' }))
+      .getAllByRole('img')
+      .map((slot) => slot.getAttribute('aria-label'))
+
+  it('shows the cards in place of the row of players, and gives the tools back in a new round', () => {
+    const { rerender } = render(
+      <OnlineGame state={tools([x(0, 0), { ...o(0, 0), kind: 'erase' }])} send={vi.fn()} />,
+    )
+    expect(document.querySelector('.players-row')).toBeNull()
+    expect(screen.getByText('Cirkel')).toBeVisible()
+    expect(screen.getByText('Anna (jij)')).toBeVisible()
+    expect(slots()).toEqual(['Gum', 'Bom', 'Gum, al gebruikt', 'Bom'])
+    expect(document.querySelectorAll('.tool-card[data-you]')).toHaveLength(1)
+    expect(document.querySelector('.tool-card[data-you]')).toHaveTextContent('Anna (jij)')
+
+    rerender(<OnlineGame state={tools([], 1)} send={vi.fn()} />)
+    expect(slots()).toEqual(['Gum', 'Bom', 'Gum', 'Bom'])
+  })
+
+  it('has no cards in a game without tools', () => {
+    render(<OnlineGame state={stateOf([], 'X')} send={vi.fn()} />)
+    expect(screen.queryByRole('list', { name: 'Spelers' })).toBeNull()
+    expect(document.querySelectorAll('.players-row .player')).toHaveLength(2)
+  })
+})
