@@ -53,7 +53,8 @@ html[data-look='calm'] .choice {
 html[data-look='calm'] .game-item,
 html[data-look='calm'] .house-game,
 html[data-look='calm'] .message,
-html[data-look='calm'] .share {
+html[data-look='calm'] .share,
+html[data-look='calm'] .tools-choice {
   border: 0;
   border-radius: 1.25rem;
   background: color-mix(in srgb, var(--text) 7%, var(--page));
