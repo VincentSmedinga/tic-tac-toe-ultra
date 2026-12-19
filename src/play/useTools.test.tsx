@@ -373,6 +373,16 @@ describe('the eraser and the bomb in a room', () => {
     expect(button('Gum gebruiken')).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('offers the replay and no summary at the end of a game', () => {
+    const won = [0, 1, 2, 3, 4].flatMap((x): Move[] => [
+      { player: 'cross', x, y: 0 },
+      ...(x < 4 ? [{ player: 'circle', x, y: 2 }] : []),
+    ])
+    render(<OnlineGame state={state(won)} send={vi.fn()} />)
+    expect(button('Kijk terug')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Bekijk samenvatting' })).not.toBeInTheDocument()
+  })
+
   it('has no buttons on another player’s turn', () => {
     render(<OnlineGame state={state(moves, 'O')} send={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /gebruiken$/ })).toBeNull()

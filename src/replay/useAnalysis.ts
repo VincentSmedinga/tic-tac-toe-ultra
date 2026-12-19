@@ -27,7 +27,11 @@ export function useAnalysis(
 ): AnalysisState {
   const [done, setDone] = useState<Done | null>(null)
 
+  // A game with the eraser and the bomb is not judged, so the one shared worker is left alone.
+  const judges = config.tools !== true
+
   useEffect(() => {
+    if (!judges) return
     let current = true
     analyse(config, moves).then(
       (analysis) => {
@@ -40,7 +44,7 @@ export function useAnalysis(
     return () => {
       current = false
     }
-  }, [config, moves, analyse])
+  }, [judges, config, moves, analyse])
 
   if (done?.config !== config || done.moves !== moves || done.analyser !== analyse) {
     return { status: 'working' }

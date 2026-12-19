@@ -100,7 +100,7 @@ describe('the replay of a game with bom en gum', () => {
   it('has no ranks, no list of judged moves and no summary', async () => {
     const user = show()
     await user.click(button('Naar het einde'))
-    await Promise.resolve()
+    expect(analyse).not.toHaveBeenCalled()
     expect(screen.queryByText('Zetten beoordelen…')).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Beoordeelde zetten' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Samenvatting' })).not.toBeInTheDocument()
