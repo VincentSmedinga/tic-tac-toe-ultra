@@ -127,7 +127,7 @@ export const fy: Dictionary = {
   'player.someone': 'in oar',
   'player.somePlayer': 'in spiler',
   'tools.players': 'Spilers',
-  'tools.toPlay': 'Dyn beurt',
+  'tools.toPlay': 'Oan de beurt',
   'tools.erase': 'Gom',
   'tools.eraseUsed': 'Gom, al brûkt',
   'tools.bomb': 'Bom',

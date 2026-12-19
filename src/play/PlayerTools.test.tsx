@@ -95,7 +95,7 @@ describe('PlayerTools', () => {
 
   it.each([
     ['en', 'Players', 'To play', ['Eraser', 'Bomb, already used']],
-    ['fy', 'Spilers', 'Dyn beurt', ['Gom', 'Bom, al brûkt']],
+    ['fy', 'Spilers', 'Oan de beurt', ['Gom', 'Bom, al brûkt']],
   ] as const)('speaks %s in every look, light and dark', (language, list, turn, tools) => {
     setLanguage(language)
     const moves: Move[] = [
