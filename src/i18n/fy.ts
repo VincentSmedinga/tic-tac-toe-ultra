@@ -481,6 +481,8 @@ export const fy: Dictionary = {
   'replay.workingFailed': 'De sets binne no net te beoardieljen.',
   'replay.better': 'Better wie: {cells}',
   'replay.betterCell': 'rige {row}, kolom {column}',
+  'replay.bomb': 'Set {step}: bom fan {name}, {count} fuort',
+  'replay.erase': 'Set {step}: gom fan {name}',
   'replay.ranks': 'Beoardiele sets',
   'replay.rankJump': 'Set {step}: {name}, {rank}',
   'summary.title': 'Gearfetting',
@@ -532,6 +534,9 @@ export const fy: Dictionary = {
   'gamePage.bot': '{name} · {level} · {character}',
   'gamePage.botLevel': '{name} · {level}',
   'gamePage.toWorld': 'Nei de wrâld',
+  'gamePage.tools': 'mei bom en gom',
+  'gamePage.turns': { one: '{count} beurt', other: '{count} beurten' },
+  'gamePage.unjudged': 'By in spultsje mei bom en gom wurde de sets net beoardiele.',
   // The worlds of this browser on Spellen (docs/architecture/replay-and-games.md).
   'worlds.title': 'Wrâlden',
   'worlds.with': 'Mei {names}',

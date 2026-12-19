@@ -319,6 +319,18 @@ describe('the eraser and the bomb on one screen', () => {
   )
 })
 
+describe('the end of a game with the eraser and the bomb', () => {
+  it('offers the replay and no summary, since its moves are not judged', async () => {
+    const user = local()
+    for (let column = 1; column <= 5; column++) {
+      await user.click(cell(1, column))
+      if (column < 5) await user.click(cell(3, column))
+    }
+    expect(button('Kijk terug')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Bekijk samenvatting' })).not.toBeInTheDocument()
+  })
+})
+
 describe('the eraser and the bomb in a room', () => {
   const config = roomConfig(0, [...SHAPES], FIELD, true)
   const moves: Move[] = [

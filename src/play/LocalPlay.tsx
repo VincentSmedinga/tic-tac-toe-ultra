@@ -400,15 +400,17 @@ export function LocalPlay({ shapes, field, tools, bots, battle, onChooseAgain }:
           >
             {t('play.replay')}
           </button>
-          <button
-            type="button"
-            className="rematch rematch-quiet"
-            onClick={() => {
-              openReplay('summary')
-            }}
-          >
-            {t('summary.show')}
-          </button>
+          {!game.config.tools && (
+            <button
+              type="button"
+              className="rematch rematch-quiet"
+              onClick={() => {
+                openReplay('summary')
+              }}
+            >
+              {t('summary.show')}
+            </button>
+          )}
           <button
             type="button"
             className="rematch rematch-quiet"

@@ -474,6 +474,10 @@ These are the rules the engine keeps (#225); the decisions are of 2026-12-18.
 - **A removal still fades with less motion or the animations off** (2026-12-18, #230).
   Why: it is something that happened to the field, not decoration.
   Alternative: no fade at all with the animations off, as for a shape that is written, where the pawns would just be ghosts at once.
+- **The replay says which tool was used, and a played game counts turns** (2026-12-18, #231).
+  A step that removes reads "Zet 12: bom van Sanne, 3 weg" or "Zet 12: gum van Sanne", with every pawn that went for a screen reader; the page of the game says "met bom en gum", counts "beurten" and says why no move is judged.
+  Why: a removal is a turn but no move on a cell, and ranks that are missing without a word look like a fault.
+  The replay's slider and buttons keep the word "Zet", which counts the steps.
 
 ## Style guide
 

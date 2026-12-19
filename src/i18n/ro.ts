@@ -498,6 +498,8 @@ export const ro: Dictionary = {
   'replay.workingFailed': 'Mutările nu pot fi judecate acum.',
   'replay.better': 'Mai bine era: {cells}',
   'replay.betterCell': 'rândul {row}, coloana {column}',
+  'replay.bomb': 'Mutarea {step}: bomba lui {name}, dispărute: {count}',
+  'replay.erase': 'Mutarea {step}: radiera lui {name}',
   'replay.ranks': 'Mutările judecate',
   'replay.rankJump': 'Mutarea {step}: {name}, {rank}',
   'summary.title': 'Rezumat',
@@ -556,6 +558,13 @@ export const ro: Dictionary = {
   'gamePage.bot': '{name} · {level} · {character}',
   'gamePage.botLevel': '{name} · {level}',
   'gamePage.toWorld': 'Spre lume',
+  'gamePage.tools': 'cu bombă și radieră',
+  'gamePage.turns': {
+    one: '{count} tur',
+    few: '{count} tururi',
+    other: '{count} de tururi',
+  },
+  'gamePage.unjudged': 'La un joc cu bombă și radieră mutările nu sunt judecate.',
   // The worlds of this browser on Spellen (docs/architecture/replay-and-games.md).
   'worlds.title': 'Lumi',
   'worlds.with': 'Cu {names}',

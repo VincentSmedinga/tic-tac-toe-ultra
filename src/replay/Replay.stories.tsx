@@ -220,3 +220,35 @@ export const WithSquiresAfterAttack: Story = {
     },
   },
 }
+
+const toolMoves: Move[] = [
+  at('cross', 2, 3),
+  at('circle', 3, 3),
+  at('cross', 3, 2),
+  at('circle', 4, 3),
+  { ...at('cross', 4, 3), kind: 'erase' },
+  at('circle', 3, 4),
+  { ...at('cross', 3, 3), kind: 'bomb' },
+]
+
+/**
+ * A game with bom en gum: step 5 is the eraser and step 7 the bomb, each with its ghosts and
+ * animation. No move is judged.
+ */
+export const WithTools: Story = {
+  name: 'Met bom en gum',
+  args: {
+    config: { width: 7, height: 7, winLength: 5, players: ['cross', 'circle'], tools: true },
+    moves: toolMoves,
+    players: [
+      { id: 'cross', name: 'Sanne' },
+      { id: 'circle', name: 'Ties' },
+    ],
+  },
+}
+
+/** The same game at its end, on the step of the bomb. */
+export const AfterBomb: Story = {
+  name: 'Met bom en gum, na de bom',
+  args: { ...WithTools.args, startAtSummary: true },
+}

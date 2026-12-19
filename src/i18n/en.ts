@@ -475,6 +475,8 @@ export const en: Dictionary = {
   'replay.workingFailed': 'The moves cannot be judged right now.',
   'replay.better': 'Better was: {cells}',
   'replay.betterCell': 'row {row}, column {column}',
+  'replay.bomb': 'Move {step}: {name} used the bomb, {count} gone',
+  'replay.erase': 'Move {step}: {name} used the eraser',
   'replay.ranks': 'Judged moves',
   'replay.rankJump': 'Move {step}: {name}, {rank}',
   'summary.title': 'Summary',
@@ -526,6 +528,9 @@ export const en: Dictionary = {
   'gamePage.bot': '{name} · {level} · {character}',
   'gamePage.botLevel': '{name} · {level}',
   'gamePage.toWorld': 'To the world',
+  'gamePage.tools': 'with bomb and eraser',
+  'gamePage.turns': { one: '{count} turn', other: '{count} turns' },
+  'gamePage.unjudged': 'In a game with bomb and eraser the moves are not judged.',
   // The worlds of this browser on Spellen (docs/architecture/replay-and-games.md).
   'worlds.title': 'Worlds',
   'worlds.with': 'With {names}',

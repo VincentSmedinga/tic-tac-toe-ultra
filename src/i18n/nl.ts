@@ -485,6 +485,8 @@ export const nl = {
   'replay.workingFailed': 'De zetten zijn nu niet te beoordelen.',
   'replay.better': 'Beter was: {cells}',
   'replay.betterCell': 'rij {row}, kolom {column}',
+  'replay.bomb': 'Zet {step}: bom van {name}, {count} weg',
+  'replay.erase': 'Zet {step}: gum van {name}',
   'replay.ranks': 'Beoordeelde zetten',
   'replay.rankJump': 'Zet {step}: {name}, {rank}',
   'summary.title': 'Samenvatting',
@@ -536,6 +538,9 @@ export const nl = {
   'gamePage.bot': '{name} · {level} · {character}',
   'gamePage.botLevel': '{name} · {level}',
   'gamePage.toWorld': 'Naar de wereld',
+  'gamePage.tools': 'met bom en gum',
+  'gamePage.turns': { one: '{count} beurt', other: '{count} beurten' },
+  'gamePage.unjudged': 'Bij een spel met bom en gum worden de zetten niet beoordeeld.',
   // The worlds of this browser on Spellen (docs/architecture/replay-and-games.md).
   'worlds.title': 'Werelden',
   'worlds.with': 'Met {names}',
