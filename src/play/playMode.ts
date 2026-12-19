@@ -155,9 +155,13 @@ export function usePlayMode(): PlayMode {
     const onPopState = () => {
       if (!marked()) finish()
     }
-    // In the real full screen Escape is the browser's: it ends the full screen and tells us.
+    // In the real full screen Escape is the browser's: it ends the full screen and tells us. Only
+    // a full screen this mode has been in can end it: leaving is asynchronous, so the news of
+    // the last time can arrive when the mode is on again and not yet back in full screen.
+    let inFullscreen = false
     const onFullscreenChange = () => {
-      if (!document.fullscreenElement) close()
+      if (document.fullscreenElement) inFullscreen = true
+      else if (inFullscreen) close()
     }
     document.addEventListener('keydown', onKeyDown)
     window.addEventListener('popstate', onPopState)
