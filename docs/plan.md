@@ -1026,6 +1026,9 @@ Issue #158, part of #151. How it works is in [architecture/server.md](architectu
 - **Attacking and handing a battle in stay HTTP; who is there, the challenges and `defend` go over the world's WebSocket** (2026-12-09, #158).
   Why: a world played alone needs no socket (#154), and the challenge and the room's code have to reach a player without them asking.
   Alternative: everything over the socket.
+- **The open attack in the world's socket state is the whole attack that `POST .../attacks` answered** (2026-12-20, #250).
+  Why: the state can reach the page before that answer and is all a page loaded again has, so a battle built from half of it (without its helpers) was refused when handed in.
+  Alternative: the page preferring the HTTP answer, which leaves a battle taken up again incomplete.
 
 ### From a room (#159)
 

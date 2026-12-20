@@ -786,18 +786,17 @@ function stateFor(
             },
           ],
     ),
-    ...(attack === undefined
-      ? {}
-      : {
-          attack: {
-            id: attack.id,
-            country: attack.country,
-            defender: { ...attack.defender },
-            shapes: [...attack.shapes],
-          },
-        }),
+    ...(attack === undefined ? {} : { attack: attackOf(attack) }),
     ...(duel === undefined ? {} : { room: duel.room }),
   }
+}
+
+/**
+ * An open attack as `POST .../attacks` answered it: all but who began it. Never copied field by
+ * field, so a field `Attack` gets later is sent too: the page plays the battle from this (#250).
+ */
+function attackOf({ attacker: _attacker, ...attack }: OpenAttack): Attack {
+  return attack
 }
 
 /**
