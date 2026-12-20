@@ -388,6 +388,46 @@ describe('the computer player', () => {
     })
   })
 
+  describe('the builder', () => {
+    // Its own marks are on 3,3 and 4,3, the other's on 3,4 and 1,3; `a` is to move.
+    const block = position(
+      field(7, 5),
+      [
+        [3, 3],
+        [4, 3],
+      ],
+      [
+        [3, 4],
+        [1, 3],
+      ],
+    )
+    const touchesBoth = ({ x, y }: Cell): boolean =>
+      [3, 4].every((own) => Math.abs(own - x) <= 1 && Math.abs(3 - y) <= 1)
+
+    it('keeps its marks together, unlike the other characters', () => {
+      for (const character of BOT_CHARACTERS) {
+        const cell = choose(block, { level: 'medium', character })
+        expect(touchesBoth(cell), character).toBe(character === 'builder')
+      }
+    })
+
+    it(
+      'still wins games with three medium players',
+      () => {
+        let won = 0
+        for (let seed = 0; seed < 10; seed++) {
+          const bots = (['builder', 'balanced', 'defender'] as const).map((character) => ({
+            level: 'medium' as const,
+            character,
+          }))
+          if (game(field(15, 5, 3), bots, seeded(seed)).status.kind === 'won') won++
+        }
+        expect(won).toBeGreaterThan(0)
+      },
+      WHOLE_GAMES,
+    )
+  })
+
   describe('with three players or more', () => {
     // Four in a row, three players. `b` has two pairs that cross at 5,5: a mark there makes four
     // winning cells, more than the two others can block (a strike). `a` has a pair of its own.

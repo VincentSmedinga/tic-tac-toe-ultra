@@ -43,7 +43,7 @@ export const en: Dictionary = {
     'On one screen you take turns on the same device. In a room everybody plays on their own device: you make a room and give the code or the link to the others. In a house you see who of the family is there. You invite them to a game, and whoever says yes plays along in a room. You make a room or a house on the start screen.',
   'info.computer.title': 'Against a bot',
   'info.computer.body':
-    "Nobody around? Play against one to four bots. Each bot plays Easy, Medium or Hard. On 3\u00a0×\u00a03, Hard can't be beaten. On a bigger field you also choose a character: Even, Defender, Attacker or Daredevil. On a field of nine squares the character makes no difference. A game against bots is not kept.",
+    "Nobody around? Play against one to four bots. Each bot plays Easy, Medium or Hard. On 3\u00a0×\u00a03, Hard can't be beaten. On a bigger field you also choose a character: Even, Defender, Attacker, Daredevil or Builder. On a field of nine squares the character makes no difference. A game against bots is not kept.",
   'info.games.title': 'Games played and statistics',
   'info.games.body':
     "After every game you can watch it again, move by move. A game in a room is kept. Under Games you find the games you played on this device, and you can watch them again later. A game on one screen or against bots is not kept. Under Stats are numbers about everybody's games together.",
@@ -213,6 +213,8 @@ export const en: Dictionary = {
   'computer.character.attacker.hint': 'builds its own rows',
   'computer.character.wild': 'Daredevil',
   'computer.character.wild.hint': 'threatens and crowds you',
+  'computer.character.builder': 'Builder',
+  'computer.character.builder.hint': 'saves up and strikes late',
   'computer.character.bigger': 'On a bigger field you can pick a character too.',
   'computer.starts': 'Who starts?',
   'computer.starts.you': 'Me',

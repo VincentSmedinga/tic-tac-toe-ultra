@@ -7,7 +7,7 @@ import { hasCell } from './outline.ts'
 import { cellAt, DIRECTIONS } from './tactics.ts'
 
 /** What the computer likes to do, next to how well it does it (its level). */
-export const BOT_CHARACTERS = ['balanced', 'defender', 'attacker', 'wild'] as const
+export const BOT_CHARACTERS = ['balanced', 'defender', 'attacker', 'wild', 'builder'] as const
 
 export type BotCharacter = (typeof BOT_CHARACTERS)[number]
 
@@ -20,16 +20,21 @@ export interface Taste {
   readonly threat: number
   /** A bonus for every mark of somebody else right next to the cell. */
   readonly crowd: number
+  /** A bonus for every mark of its own right next to the cell. */
+  readonly company: number
+  /** A bonus for every line through the cell that already has marks of its own. */
+  readonly breadth: number
 }
 
 /** A line that is one mark short of winning, whatever `winLength` is. */
 const ALMOST = 12 ** 4
 
 export const TASTES: Readonly<Record<BotCharacter, Taste>> = {
-  balanced: { attack: 1.1, defend: 1, threat: 0, crowd: 0 },
-  defender: { attack: 0.3, defend: 1, threat: 0, crowd: 0 },
-  attacker: { attack: 1, defend: 0.3, threat: 0, crowd: 0 },
-  wild: { attack: 1, defend: 0.4, threat: ALMOST, crowd: 60 },
+  balanced: { attack: 1.1, defend: 1, threat: 0, crowd: 0, company: 0, breadth: 0 },
+  defender: { attack: 0.3, defend: 1, threat: 0, crowd: 0, company: 0, breadth: 0 },
+  attacker: { attack: 1, defend: 0.3, threat: 0, crowd: 0, company: 0, breadth: 0 },
+  wild: { attack: 1, defend: 0.4, threat: ALMOST, crowd: 60, company: 0, breadth: 0 },
+  builder: { attack: 1, defend: 0.8, threat: 0, crowd: 0, company: 250, breadth: 40 },
 }
 
 /** What a window with this many marks of one player is worth: twelve times more for every mark. */
@@ -101,10 +106,12 @@ export function cellValue(
   const me = players.indexOf(player)
   let value = 0
   let threatens = false
+  let joined = 0
   for (const window of windows.through[index] ?? []) {
     const line = ownerOf(cells, window)
     if (line === undefined) continue
     if (line.owner === null || line.owner === player) {
+      if (line.owner === player) joined++
       value += worth(line.marks, winLength) * taste.attack
       threatens ||= line.marks === winLength - 2
     } else {
@@ -113,25 +120,47 @@ export function cellValue(
     }
   }
   if (threatens) value += taste.threat
-  if (taste.crowd > 0) value += taste.crowd * neighbours(cells, cellAt(width, index), width, player)
-  return value
+  if (taste.crowd > 0) {
+    const { others } = neighbours(cells, cellAt(width, index), width, player)
+    value += taste.crowd * others
+  }
+  return value + clumpValue(cells, width, index, player, joined, taste)
 }
 
-/** How many marks of other players touch a cell, corners included. */
+/**
+ * What a character that keeps its marks together adds: for every own mark that touches the cell,
+ * and for each of the `joined` lines through it that already hold marks of its own.
+ */
+export function clumpValue(
+  cells: readonly (PlayerId | null)[],
+  width: number,
+  index: number,
+  player: PlayerId,
+  joined: number,
+  taste: Taste,
+): number {
+  if (taste.company === 0 && taste.breadth === 0) return 0
+  const { own } = neighbours(cells, cellAt(width, index), width, player)
+  return taste.company * own + taste.breadth * joined
+}
+
+/** How many marks of this player and of others touch a cell, corners included. */
 function neighbours(
   cells: readonly (PlayerId | null)[],
   { x, y }: { x: number; y: number },
   width: number,
   player: PlayerId,
-): number {
-  let count = 0
+): { own: number; others: number } {
+  let own = 0
+  let others = 0
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       const nx = x + dx
       if ((dx === 0 && dy === 0) || nx < 0 || nx >= width) continue
       const mark = cells[(y + dy) * width + nx]
-      if (mark !== undefined && mark !== null && mark !== player) count++
+      if (mark === player) own++
+      else if (mark !== undefined && mark !== null) others++
     }
   }
-  return count
+  return { own, others }
 }

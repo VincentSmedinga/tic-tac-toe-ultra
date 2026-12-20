@@ -43,7 +43,7 @@ export const nl = {
     'Op één scherm speel je om de beurt op hetzelfde apparaat. In een kamer speelt iedereen op een eigen apparaat: je maakt een kamer en geeft de code of de link aan de anderen. In een huis zie je wie van de familie er is. Je nodigt ze uit voor een spel, en wie ja zegt, speelt mee in een kamer. Een kamer of een huis maak je op de start.',
   'info.computer.title': 'Tegen een bot',
   'info.computer.body':
-    'Is er niemand? Speel dan tegen één tot vier bots. Elke bot speelt Makkelijk, Gemiddeld of Moeilijk. Op 3\u00a0×\u00a03 is Moeilijk niet te verslaan. Op een groter veld kies je ook een karakter: Gewoon, Verdediger, Aanvaller of Wildebras. Op een veld van negen vakken maakt het karakter niets uit. Een spel tegen bots wordt niet bewaard.',
+    'Is er niemand? Speel dan tegen één tot vier bots. Elke bot speelt Makkelijk, Gemiddeld of Moeilijk. Op 3\u00a0×\u00a03 is Moeilijk niet te verslaan. Op een groter veld kies je ook een karakter: Gewoon, Verdediger, Aanvaller, Wildebras of Bouwer. Op een veld van negen vakken maakt het karakter niets uit. Een spel tegen bots wordt niet bewaard.',
   'info.games.title': 'Gespeelde spellen en statistieken',
   'info.games.body':
     'Na elk spel kun je het terugkijken, zet voor zet. Een spel in een kamer wordt bewaard. Bij Spellen staan de spellen die je op dit apparaat speelde, en daar kijk je ze later nog eens terug. Een spel op één scherm of tegen bots wordt niet bewaard. Bij Statistieken staan cijfers over de spellen van iedereen samen.',
@@ -216,6 +216,8 @@ export const nl = {
   'computer.character.attacker.hint': 'bouwt aan eigen rijen',
   'computer.character.wild': 'Wildebras',
   'computer.character.wild.hint': 'dreigt en zit je op de huid',
+  'computer.character.builder': 'Bouwer',
+  'computer.character.builder.hint': 'spaart op en slaat laat toe',
   'computer.character.bigger': 'Op een groter veld kies je ook een karakter.',
   'computer.starts': 'Wie begint?',
   'computer.starts.you': 'Ik',
