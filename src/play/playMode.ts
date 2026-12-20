@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /** What the history entry of the mode holds, so back can tell it from the entries of the screens. */
 const MARK = 'playMode'
@@ -89,6 +89,8 @@ export function usePlayMode(): PlayMode {
   // The two elements, kept as they come and go (state, so that the effects follow them).
   const [layer, setLayer] = useState<HTMLElement | null>(null)
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
+  // Whether the mode is on or about to be, for what the browser answers later than it was asked.
+  const wanted = useRef(false)
 
   const finish = useCallback(() => {
     setOn(false)
@@ -106,9 +108,17 @@ export function usePlayMode(): PlayMode {
     if (on) return
     window.history.pushState({ [MARK]: true }, '')
     setOn(true)
+    wanted.current = true
     // The real full screen, only where the browser has it (not an iPhone) and has to be asked
     // for in the tap itself. When it is refused, the mode is the same without it.
-    if (document.fullscreenEnabled) layer?.requestFullscreen().catch(() => undefined)
+    if (!document.fullscreenEnabled) return
+    layer
+      ?.requestFullscreen()
+      .then(async () => {
+        // Granted only after the mode ended, when there was no full screen to leave yet.
+        if (!wanted.current && document.fullscreenElement === layer) await document.exitFullscreen()
+      })
+      .catch(() => undefined)
   }, [on, layer])
 
   const toggle = useCallback(() => {
@@ -179,6 +189,14 @@ export function usePlayMode(): PlayMode {
       returnTo?.focus()
     }
   }, [on, layer, trigger, close, finish])
+
+  // In the commit that ends the mode, so that opening it again always comes after this.
+  useLayoutEffect(() => {
+    if (!on) return
+    return () => {
+      wanted.current = false
+    }
+  }, [on])
 
   // The game screen goes away while the mode is on (a lost room, the shapes to choose again): the
   // entry in the history goes with it. When the mode ends by itself the entry is gone already, and a
