@@ -411,6 +411,28 @@ describe('the computer player', () => {
       }
     })
 
+    it('keeps its marks together with three players too', () => {
+      const three = position(
+        field(9, 5, 3),
+        [
+          [3, 3],
+          [4, 3],
+        ],
+        [
+          [3, 4],
+          [1, 3],
+        ],
+        [
+          [8, 8],
+          [8, 0],
+        ],
+      )
+      for (const character of BOT_CHARACTERS) {
+        const cell = choose(three, { level: 'medium', character })
+        expect(touchesBoth(cell), character).toBe(character === 'builder')
+      }
+    })
+
     it(
       'still wins games with three medium players',
       () => {
