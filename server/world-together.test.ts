@@ -735,4 +735,39 @@ describe('squires in a shared world', () => {
     expect(attack).not.toHaveProperty('helpers')
     expect(host.data?.world.fights[0]).not.toHaveProperty('helpers')
   })
+
+  it('sends the open attack over the socket as it was answered, with both helpers', async () => {
+    const world = await annaAndBas()
+    const { host, session } = world
+    const data = host.data
+    if (data === null) throw new Error('no world')
+    // By hand, as won battles would have it: Anna holds DDD, her squire, and the bot country BBB
+    // holds CCC, which makes CCC its squire.
+    host.data = {
+      ...data,
+      world: {
+        ...data.world,
+        owners: {
+          ...data.world.owners,
+          BBB: { kind: 'bot', country: 'BBB' },
+          CCC: { kind: 'bot', country: 'BBB' },
+          DDD: { kind: 'player', id: '1' },
+        },
+        squires: ['DDD'],
+      },
+    }
+    const begun = await session.attack(ANNA, 'BBB', 'DDD')
+    if (!begun.ok) throw new Error(begun.error)
+    const answer = attackSchema.parse(begun.answer)
+    expect(answer.helpers).toMatchObject({
+      attacker: { country: 'DDD' },
+      defender: { country: 'CCC' },
+    })
+    expect(host.lastState('anna').attack).toStrictEqual(answer)
+    // The same after loading the page again, on a new socket.
+    await join(world, 'again', ANNA)
+    expect(host.lastState('again').attack).toStrictEqual(answer)
+    // Bas is not attacking: nothing of it is his.
+    expect(host.lastState('bas')).not.toHaveProperty('attack')
+  })
 })

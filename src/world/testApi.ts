@@ -7,6 +7,7 @@ import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import { WorldSession } from '../../server/world-session.ts'
 import type { WorldData } from '../../server/world-session.ts'
 import type { WorldApi, WorldFailure, WorldResult } from './api.ts'
+import type { CreateWorldSocket } from './useWorldSocket.ts'
 
 /** The id of the world of the tests and stories. */
 export const WORLD_ID = 'world00000000001'
@@ -25,6 +26,10 @@ export interface FakeWorld {
   ) => void
   /** The world as the server keeps it now. */
   world: () => World
+  /** Opens a socket to the same server, for the page of a world played together. */
+  socket: CreateWorldSocket
+  /** Keeps back what the server sends over its sockets, until the function it answers is called. */
+  holdSockets: () => () => void
 }
 
 interface Options {
@@ -59,6 +64,8 @@ export function fakeWorld({
   let ids = 0
   const calls: string[] = []
   const failures = new Map<string, WorldFailure>()
+  const sockets = new Map<string, { player: string | null; joined: boolean; socket: WebSocket }>()
+  let held: (() => void)[] | null = null
 
   if (world !== undefined && token !== undefined) {
     data = {
@@ -80,11 +87,25 @@ export function fakeWorld({
       newId: () => `id${String((ids += 1)).padStart(14, '0')}`,
       archive: () => Promise.resolve(),
       summarise: () => undefined,
-      // A world played alone has no sockets, no wake-ups and no rooms.
-      sockets: () => [],
-      attach: () => undefined,
-      send: () => undefined,
-      close: () => undefined,
+      // A world played alone opens no socket; neither way has wake-ups or rooms.
+      sockets: () =>
+        [...sockets].map(([id, { player, joined }]) => ({ id, open: true, joined, player })),
+      attach: (id, player) => {
+        const found = sockets.get(id)
+        if (found) sockets.set(id, { ...found, player, joined: true })
+      },
+      send: (id, message) => {
+        const data = JSON.stringify(message)
+        const deliver = () => {
+          const socket = sockets.get(id)?.socket
+          socket?.onmessage?.(new MessageEvent('message', { data }))
+        }
+        if (held) held.push(deliver)
+        else deliver()
+      },
+      close: (id) => {
+        sockets.delete(id)
+      },
       wakeAt: () => undefined,
       makeRoom: () => Promise.resolve(null),
     },
@@ -151,6 +172,34 @@ export function fakeWorld({
     calls,
     failNext: (call, error) => {
       failures.set(call, error)
+    },
+    socket: () => {
+      const id = `socket${String((ids += 1))}`
+      // Enough of a WebSocket for `useWorldSocket`.
+      const socket = {
+        readyState: WebSocket.OPEN,
+        onopen: null as (() => void) | null,
+        onmessage: null,
+        onclose: null,
+        send: (data: string) => void session.message(id, data),
+        close: () => {
+          sockets.delete(id)
+        },
+      }
+      sockets.set(id, { player: null, joined: false, socket: socket as unknown as WebSocket })
+      // It opens once the page listens.
+      queueMicrotask(() => {
+        socket.onopen?.()
+      })
+      return socket as unknown as WebSocket
+    },
+    holdSockets: () => {
+      const queue: (() => void)[] = []
+      held = queue
+      return () => {
+        held = null
+        for (const deliver of queue) deliver()
+      }
     },
     world: () => {
       if (data === null) throw new Error('no world was made yet')

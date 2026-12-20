@@ -239,6 +239,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - What is done here is remembered (`done`), because the world may name a room or an attack a moment longer.
 - A battle that ended while you looked at the map, with a bot defending for you, is said on the map in words ("Sanne verovert België.", "Je houdt België!") until your next attack or battle.
 - A player who is out (no lives or no country) sees `WorldEnd` for themselves and can look on; the end of the world says who won.
+- `WorldTogetherSquire.test.tsx` plays a battle with squires with the socket and the api of the real `WorldSession` (`fakeWorld().socket`), in either order of arrival and after loading again.
 - Tests: `WorldTogether.test.tsx` drives the page with a fake socket in Dutch, English and Frisian; the stories are "Wereld samen".
 
 ### Starting a world
