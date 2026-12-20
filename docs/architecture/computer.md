@@ -62,11 +62,13 @@ The decisions are in [docs/plan.md](../plan.md), Against the computer.
 
 ## Characters: what it likes to do
 
-- A character is only weights on what a cell is worth (`TASTES` in `bot-value.ts`): its own lines, the lines of others, a threat, and the marks of others next to the cell.
+- A character is only weights on what a cell is worth (`TASTES` in `bot-value.ts`): its own lines, the lines of others, a threat, and the marks of others next to the cell; `company` counts its own marks next to the cell and `breadth` the lines through the cell that already have its marks, both 0 for all but the Bouwer.
 - `balanced` (Gewoon) weighs its own and other lines about evenly.
 - `defender` (Verdediger) cares most about cutting off other lines.
 - `attacker` (Aanvaller) cares most about its own lines.
 - `wild` (Wildebras) attacks, likes a move that threatens to win at once, and, with two players, likes to sit next to your marks.
+- `builder` (Bouwer) keeps its marks together and likes the cell that helps the most of its lines at once, so it builds a compact block, is in no hurry to threaten and wins late.
+- The weights count with three players or more too (`crowdValue`); the look-ahead of `hard` knows nothing of `company` and `breadth`, which decide there only which moves it tries first and between equal ones.
 - Taking and blocking a win belong to the level, so every character does what its level does there.
 - There is no choice of character on a field of nine cells or fewer (`hasCharacters`); the computer is `balanced` there.
 - A new character is a name in `BOT_CHARACTERS`, its weights, its texts, and a test with a position in which it picks the cell that suits it.
@@ -96,22 +98,32 @@ Computer against computer on 2026-11-28, each side starting half of the games; w
 | 7 × 7, five (40)   | 39 – 0 – 1    | 7 – 0 – 33    |
 | 15 × 15, five (20) | 20 – 0 – 0    | 19 – 0 – 1    |
 
+Characters against each other on 2026-12-20 (Node 26, Apple silicon), wins, losses and draws of the first named, each starting half of the games, with fixed seeds.
+
 | 15 × 15, five       | medium (100 games) | hard (12)  |
 | ------------------- | ------------------ | ---------- |
-| balanced – defender | 43 – 15 – 42       | 0 – 5 – 7  |
-| balanced – attacker | 54 – 44 – 2        | 10 – 2 – 0 |
-| balanced – wild     | 62 – 28 – 10       | 1 – 11 – 0 |
-| defender – attacker | 36 – 46 – 18       | 6 – 6 – 0  |
-| defender – wild     | 33 – 32 – 35       | 9 – 0 – 3  |
-| attacker – wild     | 47 – 52 – 1        | 6 – 6 – 0  |
+| balanced – defender | 37 – 19 – 44       | 0 – 4 – 8  |
+| balanced – attacker | 56 – 38 – 6        | 8 – 4 – 0  |
+| balanced – wild     | 58 – 34 – 8        | 3 – 9 – 0  |
+| balanced – builder  | 53 – 45 – 2        | 6 – 6 – 0  |
+| defender – attacker | 38 – 36 – 26       | 6 – 6 – 0  |
+| defender – wild     | 46 – 26 – 28       | 10 – 0 – 2 |
+| defender – builder  | 48 – 43 – 9        | 4 – 2 – 6  |
+| attacker – wild     | 56 – 42 – 2        | 6 – 6 – 0  |
+| attacker – builder  | 56 – 44 – 0        | 6 – 6 – 0  |
+| wild – builder      | 45 – 54 – 1        | 9 – 3 – 0  |
 
-- The levels stay in order with every character (`bot.test.ts`).
+- On 7 × 7 with five (`medium`, 100 games) the Bouwer's wins, losses and draws are 10 – 13 – 77 against `balanced`, 6 – 18 – 76 against `defender`, 9 – 16 – 75 against `attacker` and 4 – 12 – 84 against `wild`.
+- The levels stay in order with every character (`bot.test.ts`); with two Bouwers on 9 × 9 `medium` beat `easy` 12 – 0 and `hard` beat `medium` 9 – 0 with 3 draws.
 - The characters are not equally strong, and which is strongest changes with the level.
-- In positions where nobody has to win or block, two characters picked different cells in 32 to 55 % of them at `medium` and 15 to 43 % at `hard`; `attacker` and `wild` are the closest at `hard`.
+- With more players the Bouwer is stronger than `balanced`: one among two `medium balanced` bots on 15 × 15 won 40 of 100 games of three (`balanced` in that seat: 28), and 15 of 60 games of four (6).
+- In positions where nobody can win in one move (300 at `medium`, 60 at `hard`, out of games on 9 × 9 and 15 × 15, without chance), two characters picked different cells in 21 to 53 % at `medium` and 15 to 42 % at `hard`; the Bouwer differs from the others in 39 to 53 % at `medium` and 15 to 32 % at `hard`, least from `balanced` there.
 - A move of `hard` on 19 × 19 took about 0.1 second, at most 0.4, on an Apple silicon Mac; the slowest was 0.8, solving a 5 × 5. Phones were not measured.
 - Not measured: people playing against it.
 
 ### Three players or more (#135)
+
+Measured before the Bouwer, with four characters; `bot-games.ts` moves the characters round the seats, so its numbers differ with five.
 
 `node scripts/bot-games.ts` on 2026-12-08 (Node 24.16, Apple M5), 100 games a row with fixed seeds, the seats and characters moving round each game; before is `main` without #135, after is with it.
 "Person" is a `medium balanced` bot standing in for a person, against a `medium balanced` and a `medium defender`; the slowest move is the fastest of three timings of it.
@@ -158,6 +170,8 @@ Computer against computer on 2026-11-28, each side starting half of the games; w
 - On a busy computer a single move once took 13.5 ms; the same games alone took at most 1.0 ms.
 
 ### Teams: battles with squires (#202)
+
+Measured before the Bouwer: the Netherlands, Egypt and China play as it since, so the rows with the family's table have changed.
 
 `node scripts/bot-games.ts --teams` on 2026-12-12 (Node 24.16, Apple M5), 200 games a row on 7 × 7 with five in a row, with the engine's helpers (`GameConfig.helpers`, `mover`) and the way a squire plays (`helperBot` of `shared/world/rules.ts`), so the numbers are those of the real rules; it takes several minutes (`--only "medium against easy"` plays some of the rows, `--games` another number of games).
 Every number is the attacker's: games won – lost – drawn, out of 200; the margin (95 %) is about ±4 points for a share near 10 % and up to ±7 in the middle rows, so a difference of fewer than 5 points is nothing.
@@ -264,6 +278,8 @@ Proposals only; none of this is changed.
 - A bot country with a hard squire is much stronger than the same country alone (a medium country against a hard attacker: 72 wins of 200 for the attacker alone, 41 helped); if that is too strong when a bot takes your countries, the defender's helper could be capped at its leader's level, which a later issue could decide.
 
 ### Tools: the eraser and the bomb (#227)
+
+Measured before the Bouwer, with four characters.
 
 `node scripts/bot-games.ts --tools` on 2026-12-19 (Node 24.16, Apple M5), with fixed seeds.
 100 games a row, two `hard` 40 on 7 × 7 and 12 on 15 × 15, twelve players 20:
