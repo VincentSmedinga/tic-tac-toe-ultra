@@ -29,6 +29,7 @@ const CHARACTER_HINTS: Readonly<Record<BotCharacter, PlainKey>> = {
   defender: 'computer.character.defender.hint',
   attacker: 'computer.character.attacker.hint',
   wild: 'computer.character.wild.hint',
+  builder: 'computer.character.builder.hint',
 }
 
 interface BotListProps {

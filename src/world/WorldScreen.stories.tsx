@@ -107,6 +107,18 @@ export const CanAttack: Story = {
   ],
 }
 
+/** The card of a country that plays as the Bouwer. */
+export const CanAttackBuilder: Story = {
+  args: { ...playing, world: sampleWorld([], 0, 'BEL') },
+  decorators: [
+    (Story) => (
+      <Pressing find='path.world-target[data-code="NLD"]'>
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
 /** A country you don't border yet: what to conquer first, and no button. */
 export const FarAway: Story = {
   args: playing,

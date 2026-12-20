@@ -6,7 +6,7 @@
  * towards a strike instead of cutting off every line it sees, which made every such game a draw.
  * This is taste, not a rule: who wins is only ever asked of the engine.
  */
-import { ownerOf, worth } from './bot-value.ts'
+import { clumpValue, ownerOf, worth } from './bot-value.ts'
 import type { Taste, Windows } from './bot-value.ts'
 import type { GameState, PlayerId } from './game.ts'
 
@@ -76,11 +76,13 @@ export function crowdValue(
   const mine = potential.get(player)
   let value = 0
   let threatens = false
+  let joined = 0
   // The cells that get a new winning cell behind them, from lines this mark makes two short.
   const gained = new Map<number, Set<number>>()
   for (const window of windows.through[index] ?? []) {
     const line = ownerOf(cells, window)
     if (line === undefined || (line.owner !== null && line.owner !== player)) continue
+    if (line.owner === player) joined++
     const after = line.marks + 1
     if (after === winLength - 1) {
       threatens = true
@@ -111,5 +113,5 @@ export function crowdValue(
   // Sitting next to the marks of others (`taste.crowd`) is left out: here it cuts off so many lines
   // that games of four were won half as often.
   if (threatens) value += taste.threat
-  return value
+  return value + clumpValue(cells, config.width, index, player, joined, taste)
 }

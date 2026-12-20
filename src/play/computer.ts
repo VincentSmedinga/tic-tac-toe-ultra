@@ -55,6 +55,7 @@ export const CHARACTER_NAMES: Readonly<Record<BotCharacter, PlainKey>> = {
   defender: 'computer.character.defender',
   attacker: 'computer.character.attacker',
   wild: 'computer.character.wild',
+  builder: 'computer.character.builder',
 }
 
 /** What a bot is called: "Bot" when it is the only one, else "Bot 1", "Bot 2" … in list order. */

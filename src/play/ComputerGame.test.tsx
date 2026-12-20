@@ -107,7 +107,7 @@ describe('a game against bots', () => {
         group('Karakter')
           .getAllByRole('button')
           .map((choice) => choice.firstChild?.textContent),
-      ).toEqual(['Gewoon', 'Verdediger', 'Aanvaller', 'Wildebras'])
+      ).toEqual(['Gewoon', 'Verdediger', 'Aanvaller', 'Wildebras', 'Bouwer'])
 
       await user.click(add())
       await user.click(row('Bot 2'))
@@ -410,6 +410,34 @@ describe('a game against bots', () => {
     await user.click(cell(2, 2))
     expect(await screen.findByText('Jij bent aan de beurt', { exact: false })).toBeVisible()
     expect(screen.getAllByRole('button', { name: /: cirkel$/ })).toHaveLength(1)
+  })
+
+  it.each([
+    {
+      language: 'en',
+      big: /^Big15/,
+      row: 'Set up Bot',
+      name: /^Builder/,
+      hint: 'saves up and strikes late',
+    },
+    {
+      language: 'fy',
+      big: /^Grut15/,
+      row: 'Bot ynstelle',
+      name: /^Bouwer/,
+      hint: 'sparret op en slacht let ta',
+    },
+  ] as const)('offers the builder as a character in $language', async (words) => {
+    setLanguage(words.language)
+    const user = userEvent.setup()
+    render(<ComputerGame think={scripted()} pause={atOnce} />)
+    await user.click(button(words.big))
+    await user.click(button(words.row))
+    const builder = button(words.name)
+    expect(builder).toHaveTextContent(words.hint)
+    await user.click(builder)
+    expect(builder).toHaveAttribute('aria-pressed', 'true')
+    expect(dutchLeaks(words.language)).toEqual([])
   })
 
   describe.each([

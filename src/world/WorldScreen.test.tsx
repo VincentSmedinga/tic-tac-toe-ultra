@@ -451,6 +451,19 @@ describe.each([
   })
 })
 
+describe.each([
+  { id: 'en', name: 'Builder', hint: 'saves up and strikes late' },
+  { id: 'fy', name: 'Bouwer', hint: 'sparret op en slacht let ta' },
+] as const)('the card of a country that plays as the builder, in $id', ({ id, name, hint }) => {
+  it('says so, with what it likes to do', async () => {
+    setLanguage(id)
+    const { user } = await shown(playing({ world: sampleWorld([], 0, 'BEL') }))
+    await user.click(land('NLD'))
+    expect(card()).toHaveTextContent(name)
+    expect(card()).toHaveTextContent(hint)
+  })
+})
+
 /** You began in Japan and won South Korea and Taiwan: you can attack North Korea, the Philippines and China. */
 const asiaWorld = () => sampleWorld(['KOR', 'TWN'], 0, 'JPN', 'asia')
 const loadAsia = () => Promise.resolve(realGeometry('asia'))

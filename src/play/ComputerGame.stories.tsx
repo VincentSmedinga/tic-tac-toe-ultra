@@ -89,6 +89,20 @@ export const ThreeBots: Story = {
   render: () => <Pressing buttons={['Bot 2 instellen']} initial={bots(3, BIGGER)} />,
 }
 
+/** An open bot that plays as the Bouwer: the fifth of the characters. */
+export const Builder: Story = {
+  name: 'Karakter Bouwer',
+  render: () => (
+    <Pressing
+      buttons={['Bot instellen']}
+      initial={{
+        ...bots(1, BIGGER),
+        bots: [{ id: 1, shape: 'circle', level: 'medium', character: 'builder' }],
+      }}
+    />
+  ),
+}
+
 /** Four is the most: "+ Bot erbij" is off and says so. */
 export const FourBots: Story = {
   name: 'Vier bots',

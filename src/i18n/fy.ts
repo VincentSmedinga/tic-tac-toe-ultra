@@ -43,7 +43,7 @@ export const fy: Dictionary = {
     'Op ien skerm spylje jim om bar op itselde apparaat. Yn in keamer spilet elkenien op in eigen apparaat: do makkest in keamer en joust de koade of de keppeling oan de oaren. Yn in hûs sjochst wa’t der fan de famylje is. Do noegest se út foar in spul, en wa’t ja seit, spilet mei yn in keamer. Do makkest in keamer of in hûs op it begjin.',
   'info.computer.title': 'Tsjin in bot',
   'info.computer.body':
-    'Is der nimmen? Spylje dan tsjin ien oant fjouwer bots. Elke bot spilet Maklik, Gemiddeld of Dreech. Op 3\u00a0×\u00a03 is Dreech net te ferslaan. Op in grutter fjild kiest do ek in karakter: Gewoan, Ferdigener, Oanfaller of Wyldebras. Op in fjild fan njoggen fakken makket it karakter neat út. In spul tsjin bots wurdt net bewarre.',
+    'Is der nimmen? Spylje dan tsjin ien oant fjouwer bots. Elke bot spilet Maklik, Gemiddeld of Dreech. Op 3\u00a0×\u00a03 is Dreech net te ferslaan. Op in grutter fjild kiest do ek in karakter: Gewoan, Ferdigener, Oanfaller, Wyldebras of Bouwer. Op in fjild fan njoggen fakken makket it karakter neat út. In spul tsjin bots wurdt net bewarre.',
   'info.games.title': 'Spile spultsjes en statistiken',
   'info.games.body':
     'Nei elk spul kinst it werom sjen, set foar set. In spul yn in keamer wurdt bewarre. By Spultsjes steane de spultsjes dy’tst op dit apparaat spile hast, en dêr sjochst se letter nochris werom. In spul op ien skerm of tsjin bots wurdt net bewarre. By Statistiken steane sifers oer de spultsjes fan elkenien tegearre.',
@@ -213,6 +213,8 @@ export const fy: Dictionary = {
   'computer.character.attacker.hint': 'bout oan eigen rigen',
   'computer.character.wild': 'Wyldebras',
   'computer.character.wild.hint': "driget en sit dy op 'e hûd",
+  'computer.character.builder': 'Bouwer',
+  'computer.character.builder.hint': 'sparret op en slacht let ta',
   'computer.character.bigger': 'Op in grutter fjild kiest ek in karakter.',
   'computer.starts': 'Wa begjint?',
   'computer.starts.you': 'Ik',

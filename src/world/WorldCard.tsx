@@ -16,6 +16,7 @@ const HINTS = {
   defender: 'computer.character.defender.hint',
   attacker: 'computer.character.attacker.hint',
   wild: 'computer.character.wild.hint',
+  builder: 'computer.character.builder.hint',
 } as const satisfies Record<CountryState['character'], PlainKey>
 
 /** What the card of a chosen country says and offers. */

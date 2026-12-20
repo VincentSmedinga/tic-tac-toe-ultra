@@ -45,7 +45,7 @@ export const ro: Dictionary = {
     'Pe un singur ecran jucați pe rând pe același dispozitiv. Într-o cameră fiecare joacă pe dispozitivul lui: faci o cameră și dai codul sau linkul celorlalți. Într-o casă vezi cine din familie e acolo. Îi inviți la un joc, și cine spune da joacă într-o cameră. O cameră sau o casă faci pe ecranul de start.',
   'info.computer.title': 'Împotriva unui bot',
   'info.computer.body':
-    'Nu e nimeni? Joacă împotriva a unu până la patru boți. Fiecare bot joacă Ușor, Mediu sau Greu. Pe 3\u00a0×\u00a03, Greu nu poate fi învins. Pe o tablă mai mare alegi și un caracter: Echilibrat, Apărător, Atacant sau Năzdrăvan. Pe o tablă de nouă căsuțe caracterul nu contează. Un joc împotriva boților nu se păstrează.',
+    'Nu e nimeni? Joacă împotriva a unu până la patru boți. Fiecare bot joacă Ușor, Mediu sau Greu. Pe 3\u00a0×\u00a03, Greu nu poate fi învins. Pe o tablă mai mare alegi și un caracter: Echilibrat, Apărător, Atacant, Năzdrăvan sau Constructor. Pe o tablă de nouă căsuțe caracterul nu contează. Un joc împotriva boților nu se păstrează.',
   'info.games.title': 'Jocuri jucate și statistici',
   'info.games.body':
     'După fiecare joc îl poți revedea, mutare cu mutare. Un joc într-o cameră se păstrează. La Jocuri găsești jocurile jucate pe acest dispozitiv și le poți revedea mai târziu. Un joc pe un singur ecran sau împotriva boților nu se păstrează. La Statistici sunt cifre despre jocurile tuturor, împreună.',
@@ -220,6 +220,8 @@ export const ro: Dictionary = {
   'computer.character.attacker.hint': 'își construiește rândurile',
   'computer.character.wild': 'Năzdrăvan',
   'computer.character.wild.hint': 'amenință și se ține de tine',
+  'computer.character.builder': 'Constructor',
+  'computer.character.builder.hint': 'adună și lovește târziu',
   'computer.character.bigger': 'Pe o tablă mai mare poți alege și un caracter.',
   'computer.starts': 'Cine începe?',
   'computer.starts.you': 'Eu',

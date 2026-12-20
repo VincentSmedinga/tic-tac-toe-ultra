@@ -349,6 +349,17 @@ Issue #52, so that you can play when nobody else is there. The levels were in th
 - **Three levels:** Makkelijk, Gemiddeld and Moeilijk. Makkelijk takes and blocks a win only part of the time, so that a young child can beat it. Moeilijk can't be beaten on 3 × 3, and the choice says so.
 - **Four characters:** Gewoon, Verdediger, Aanvaller and Wildebras. The level is how well the computer plays, the character is what it likes to do. The Wildebras is the "aggressive" one: it threatens and sits right next to your marks, which sets it apart from the Aanvaller. To be tried by the family.
   _Later (2026-12-08, #135):_ with three or more players the Wildebras doesn't sit next to the others' marks (see The Wildebras doesn't sit next to the others' marks with three or more players). The rest stays.
+  _Later (2026-12-20, #253):_ there is a fifth character, the Bouwer (see A fifth character, the Bouwer). The rest stays.
+- **A fifth character, the Bouwer** (2026-12-20, #253).
+  It keeps its marks close together and likes the cell that helps the most of its lines, after the way one of the family won a game as Fort. Under its name: "spaart op en slaat laat toe".
+  Why: the name says what you see it do.
+  Alternatives: the names jager, spaarder and opper-wildebras; the lines "bouwt één stevig blok" and "kruipt dicht bij elkaar".
+- **The Bouwer is an even match for the other characters** (2026-12-20, #253), rather than as close as possible to the game it comes from.
+  Why: weights that clump harder picked the moves of that game more often, but lost about two games in three against the others on 15 × 15.
+  Alternative: the harder clumping.
+- **The Netherlands, Egypt and China play as the Bouwer** (2026-12-20, #253); the first two were Verdediger, China Aanvaller. A world that is going sees it from its next battle.
+  Why: polders, pyramids and the Great Wall.
+  Alternatives: no country yet; other countries.
 - **No character on a field of nine cells,** where it makes no difference.
 - **A fixed number of positions, not a time limit,** so that the same random numbers give the same game on every device.
 - **Nothing is kept:** like the game on one screen, it is not in the played games or the statistics.
@@ -750,6 +761,7 @@ Issue #151, milestone `7 · Wereld`. An idea from the family: you choose your co
   Why: the map shows area, so the size a child sees is the level; by population the Netherlands and Belgium would be Moeilijk and Norway Gemiddeld.
   Alternatives: by population; a table for both; new levels and characters dealt for every world.
   Later (2026-12-10, #177): every map has thresholds of its own, see Asia, a second map, below; these stay Europe's.
+  Later (2026-12-20, #253): the Netherlands, Egypt and China play as the Bouwer (Against the computer). The rest of the table stays.
 - **The field is chosen per world and is never small** (2026-12-08): only fields of more than 36 cells, 7 × 7 with five in a row by default.
   Why: the bot is perfect on smaller fields, so a country could never be won.
   Alternatives: a bigger field for a bigger country; always 3 × 3.
