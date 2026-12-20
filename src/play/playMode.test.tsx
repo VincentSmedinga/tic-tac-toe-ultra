@@ -65,6 +65,39 @@ function fullscreenChanges(element: Element | null) {
   })
 }
 
+/**
+ * A browser that has full screen and grants each request only when `grant` is called for it, as
+ * one that is slow to answer does.
+ */
+function slowFullscreen() {
+  const requests: (() => void)[] = []
+  const exit = vi.fn(() => Promise.resolve())
+  Object.assign(document, { fullscreenEnabled: true })
+  HTMLElement.prototype.requestFullscreen = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        requests.push(resolve)
+      }),
+  )
+  HTMLDocument.prototype.exitFullscreen = exit
+  return {
+    exit,
+    async grant(request: number) {
+      fullscreenChanges(layer())
+      await act(async () => {
+        requests[request]?.()
+        await Promise.resolve()
+      })
+    },
+    remove() {
+      Reflect.deleteProperty(document, 'fullscreenEnabled')
+      Reflect.deleteProperty(document, 'fullscreenElement')
+      Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen')
+      Reflect.deleteProperty(HTMLDocument.prototype, 'exitFullscreen')
+    },
+  }
+}
+
 afterEach(() => {
   window.history.replaceState(null, '', '/')
   document.documentElement.removeAttribute('data-play-mode')
@@ -257,6 +290,50 @@ describe('the play mode', () => {
       Reflect.deleteProperty(document, 'fullscreenElement')
       Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen')
       Reflect.deleteProperty(HTMLDocument.prototype, 'exitFullscreen')
+    }
+  })
+
+  it.each([
+    ['the button', () => userEvent.click(closer())],
+    ['F', () => userEvent.keyboard('f')],
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+    ['back', back],
+  ])(
+    'leaves a full screen that is granted after the mode was closed with %s',
+    async (_way, close) => {
+      const browser = slowFullscreen()
+      try {
+        await startGame()
+        await userEvent.click(opener())
+        await close()
+        await waitFor(() => {
+          expect(layer()).not.toHaveAttribute('data-play-mode')
+        })
+        expect(browser.exit).not.toHaveBeenCalled()
+        await browser.grant(0)
+        expect(browser.exit).toHaveBeenCalledOnce()
+      } finally {
+        browser.remove()
+      }
+    },
+  )
+
+  it('keeps the full screen when it was opened again before the first one was granted', async () => {
+    const browser = slowFullscreen()
+    try {
+      await startGame()
+      await userEvent.click(opener())
+      await userEvent.click(closer())
+      await waitFor(() => {
+        expect(layer()).not.toHaveAttribute('data-play-mode')
+      })
+      await userEvent.click(opener())
+      await browser.grant(0)
+      await browser.grant(1)
+      expect(layer()).toHaveAttribute('data-play-mode')
+      expect(browser.exit).not.toHaveBeenCalled()
+    } finally {
+      browser.remove()
     }
   })
 
