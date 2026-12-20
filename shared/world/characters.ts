@@ -49,13 +49,11 @@ export const COUNTRIES_BY_CHARACTER: Readonly<Record<BotCharacter, readonly stri
     'BLR', // Belarus
     'BIH', // Bosnia and Herzegovina
     'BGR', // Bulgaria
-    'EGY', // Egypt
     'FIN', // Finland
     'ISL', // Iceland
     'LUX', // Luxembourg
     'MLT', // Malta
     'MDA', // Moldova
-    'NLD', // Netherlands
     'SVN', // Slovenia
     'CHE', // Switzerland
     // Asia
@@ -86,7 +84,6 @@ export const COUNTRIES_BY_CHARACTER: Readonly<Record<BotCharacter, readonly stri
     'GBR', // United Kingdom
     // Asia
     'BGD', // Bangladesh
-    'CHN', // China
     'IND', // India
     'IDN', // Indonesia
     'IRN', // Iran
@@ -117,6 +114,13 @@ export const COUNTRIES_BY_CHARACTER: Readonly<Record<BotCharacter, readonly stri
     'TWN', // Taiwan
     'THA', // Thailand
     'VNM', // Vietnam
+  ],
+  // Bouwer
+  builder: [
+    'EGY', // Egypt
+    'NLD', // Netherlands
+    // Asia
+    'CHN', // China
   ],
 }
 

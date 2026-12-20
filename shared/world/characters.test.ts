@@ -23,15 +23,22 @@ describe('the characters of the countries', () => {
           codes.length,
         ]),
       ),
-    ).toEqual({ balanced: 16 + 14, defender: 13 + 12, attacker: 10 + 11, wild: 8 + 9 })
+    ).toEqual({
+      balanced: 16 + 14,
+      defender: 11 + 12,
+      attacker: 10 + 10,
+      wild: 8 + 9,
+      builder: 2 + 1,
+    })
     expect(CHARACTERS.FRA).toBe('wild')
-    expect(CHARACTERS.NLD).toBe('defender')
+    expect(CHARACTERS.NLD).toBe('builder')
+    expect(CHARACTERS.EGY).toBe('builder')
     expect(CHARACTERS.DEU).toBe('attacker')
     expect(CHARACTERS.KOS).toBe('balanced')
     // Asia, with Turkey and Cyprus keeping the character they have in Europe.
     expect(CHARACTERS.TUR).toBe('wild')
     expect(CHARACTERS.CYP).toBe('attacker')
-    expect(CHARACTERS.CHN).toBe('attacker')
+    expect(CHARACTERS.CHN).toBe('builder')
     expect(CHARACTERS.MNG).toBe('defender')
     expect(CHARACTERS.PSE).toBe('balanced')
     expect(CHARACTERS.TWN).toBe('wild')
