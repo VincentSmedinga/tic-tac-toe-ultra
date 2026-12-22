@@ -214,6 +214,32 @@ export function WorldPage({
     }
   }
 
+  // Whether the world has dropped the battle that is being played (it lapsed while you were away).
+  // A state that lacks the battle only says so when it is newer than the battle: the one that has
+  // been seen with it, or one of a connection made after the battle began (not one that was being
+  // made then, whose first state may have been built before the attack).
+  const battleId = stage.kind === 'battle' ? stage.attack.id : null
+  const [began, setBegan] = useState<{ id: string; generation: number; seen: boolean } | null>(null)
+  if (battleId !== null && told) {
+    if (began?.id !== battleId) {
+      setBegan({
+        id: battleId,
+        generation: socket.connection,
+        seen: told.attack?.id === battleId,
+      })
+    } else if (!began.seen && told.attack?.id === battleId) {
+      setBegan({ ...began, seen: true })
+    }
+  }
+  const dropped =
+    together &&
+    battleId !== null &&
+    told !== null &&
+    told.attack?.id !== battleId &&
+    began?.id === battleId &&
+    (began.seen || socket.generation > began.generation)
+  const lapsed = dropped && endedAt === null
+
   const attack = (country: string, helper?: string) => {
     // A second tap while the world is still answering asks for nothing more.
     if (stage.kind === 'asking') return
@@ -266,7 +292,8 @@ export function WorldPage({
     )
   }
 
-  if (stage.kind === 'battle' && view) {
+  // A world that ended meanwhile shows its end, not a battle it dropped.
+  if (stage.kind === 'battle' && view && !(dropped && endedAt !== null)) {
     return (
       <Battle
         view={view}
@@ -286,6 +313,8 @@ export function WorldPage({
         onAgain={again}
         onStale={reload}
         load={load}
+        lapsed={lapsed}
+        together={together}
       />
     )
   }

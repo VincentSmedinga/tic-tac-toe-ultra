@@ -69,6 +69,7 @@ async function winTheBattle(user: ReturnType<typeof userEvent.setup>, fake: Fake
   })
   expect(screen.getByRole('heading', { name: 'Frankrijk is van jou!' })).toBeVisible()
   expect(screen.queryByText(/De wereld liet deze aanval niet toe/)).toBeNull()
+  expect(screen.queryByText(/Je was te lang weg/)).toBeNull()
 }
 
 const land = (code: string) => {

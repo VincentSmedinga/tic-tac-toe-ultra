@@ -776,6 +776,7 @@ export const ro: Dictionary = {
   'world.battle.squire': 'scutier',
   'world.battle.stop': 'Oprește atacul',
   'world.battle.saving': 'Se salvează jocul…',
+  'world.battle.lapsed': 'Ai lipsit prea mult. Acest atac nu mai contează.',
   'world.battle.saveFailed': 'Jocul nu a putut fi salvat. Mutările tale sunt păstrate.',
   'world.result.won': '{country} e a ta!',
   'world.result.count': {

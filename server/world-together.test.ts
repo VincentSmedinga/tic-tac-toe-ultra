@@ -18,7 +18,7 @@ import type {
   WorldSummary,
 } from '../shared/world-protocol.ts'
 import type { Owner } from './archive-store.ts'
-import { AWAY_MS } from './room-logic.ts'
+import { AWAY_MS, STAND_IN_AWAY_MS } from './room-logic.ts'
 import type { Finished, HouseSeat } from './room-logic.ts'
 import {
   ANSWER_MS,
@@ -535,15 +535,19 @@ describe('the challenge', () => {
     expect(world.host.lastState('anna').room).toBeUndefined()
   })
 
-  it('lets a battle against a bot that stands in for a player lapse once its attacker is away a minute', async () => {
+  it('lets a battle against a bot that stands in for a player lapse once its attacker is away ten minutes', async () => {
     const world = await annaAndBas()
     const { host, session } = world
     const challenge = await challenged(world, ANNA, 'BBB')
     host.time = challenge.until
     session.wake()
     leave(world, 'anna')
-    expect(host.wake).toBe(host.time + AWAY_MS)
-    host.time += AWAY_MS - 1
+    expect(host.wake).toBe(host.time + STAND_IN_AWAY_MS)
+    // A minute away, what loses a battle in a room, is no longer enough.
+    host.time += AWAY_MS
+    session.wake()
+    expect(host.data?.attacks).toHaveLength(1)
+    host.time += STAND_IN_AWAY_MS - AWAY_MS - 1
     session.wake()
     expect(host.data?.attacks).toHaveLength(1)
     host.time += 1

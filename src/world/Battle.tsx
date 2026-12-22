@@ -47,6 +47,10 @@ interface BattleProps {
   onStale: () => void
   /** Gives the drawing of the world's map, for the end of a world you won. */
   load?: LoadMap
+  /** The world no longer has this battle (it lapsed while the player was away): nothing can be handed in. */
+  lapsed?: boolean
+  /** The world is played together: a hand-in it refuses means that the battle lapsed. */
+  together?: boolean
 }
 
 export type Saved =
@@ -71,6 +75,8 @@ export function Battle({
   onAgain,
   onStale,
   load,
+  lapsed = false,
+  together = false,
 }: BattleProps) {
   const t = useText()
   const [saved, setSaved] = useState<Saved | null>(null)
@@ -200,6 +206,12 @@ export function Battle({
     ),
   }
 
+  // A hand-in that is going on or went through decides: the world drops a battle as it takes it in.
+  const refused = saved?.kind === 'failed' && saved.error === 'no-battle' && together
+  if (refused || (lapsed && saved?.kind !== 'saving' && saved?.kind !== 'done')) {
+    return <BattleLapsed view={view} onBack={leave} />
+  }
+
   return (
     <LocalPlay
       key={attack.id}
@@ -208,6 +220,22 @@ export function Battle({
       bots={bots}
       battle={battle}
       onChooseAgain={leave}
+    />
+  )
+}
+
+/** The world dropped the battle while its attacker was away: said at once, with the way back. */
+export function BattleLapsed({ view, onBack }: { view: WorldView; onBack: () => void }) {
+  const t = useText()
+  return (
+    <Result
+      heading={t('world.battle.lapsed')}
+      view={view}
+      actions={
+        <button type="button" className="rematch" onClick={onBack}>
+          {t('world.result.toMap')}
+        </button>
+      }
     />
   )
 }
