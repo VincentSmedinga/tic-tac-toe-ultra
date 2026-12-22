@@ -40,7 +40,7 @@ import type {
 } from '../shared/world-protocol.ts'
 import type { Owner } from './archive-store.ts'
 import { EXPIRES_AFTER_MS } from './room-expiry.ts'
-import { AWAY_MS } from './room-logic.ts'
+import { STAND_IN_AWAY_MS } from './room-logic.ts'
 import type { Finished, HouseSeat } from './room-logic.ts'
 import type { RoomReport } from './room-session.ts'
 
@@ -500,7 +500,7 @@ export class WorldSession {
    * The world's alarm went off: a challenge nobody answered within the minute becomes a battle
    * against a bot, as does one answered whose room never came. Nothing keeps two players busy for
    * ever: a battle against a bot standing in for a player lapses once its attacker has been away for
-   * a minute, and a battle in a room the room never reported on lapses after `DUEL_MS`; both change
+   * ten minutes, and a battle in a room the room never reported on lapses after `DUEL_MS`; both change
    * nothing.
    */
   wake(): void {
@@ -518,7 +518,7 @@ export class WorldSession {
         (attack) =>
           standsIn(next, attack) &&
           !present.has(attack.attacker) &&
-          (next.away?.[attack.attacker] ?? now) + AWAY_MS <= now,
+          (next.away?.[attack.attacker] ?? now) + STAND_IN_AWAY_MS <= now,
       ),
       ...(next.duels ?? []).filter((duel) => duel.since + DUEL_MS <= now),
     ]
@@ -740,7 +740,7 @@ function standsIn(data: WorldData, attack: OpenAttack): boolean {
 /**
  * When the world has to wake next: when the first challenge's minute is up (or, answered, its time
  * to get a room), when the first attacker who is away of a battle that stands in for a player has
- * been away for a minute, or when the first battle in a room lapses.
+ * been away for ten minutes, or when the first battle in a room lapses.
  */
 export function nextWake(data: WorldData, present: ReadonlySet<string>): number | null {
   const times = [
@@ -751,7 +751,7 @@ export function nextWake(data: WorldData, present: ReadonlySet<string>): number 
     ...data.attacks.flatMap((attack) => {
       const since = data.away?.[attack.attacker]
       return standsIn(data, attack) && !present.has(attack.attacker) && since !== undefined
-        ? [since + AWAY_MS]
+        ? [since + STAND_IN_AWAY_MS]
         : []
     }),
   ]

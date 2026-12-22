@@ -238,6 +238,9 @@ export function newHouseLobbyRoom(
 /** How long a player of a world's battle may be away from its room before losing it. */
 export const AWAY_MS = 60 * 1000
 
+/** How long the attacker of a battle against a bot that stands in for a player may be away from the world before the battle lapses: a locked screen must not cost it. */
+export const STAND_IN_AWAY_MS = 10 * 60 * 1000
+
 /**
  * A room made by a world for a battle between two of its players, the attacker first, so that the
  * attacker makes the first move: both seats taken with their names and world shapes, and both away
