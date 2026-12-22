@@ -6,7 +6,7 @@ import { EUROPE } from '../../shared/world/europe.ts'
 import { ComputerGame } from '../play/ComputerGame.tsx'
 import { getToken, setLastWorld } from '../online/identity.ts'
 import { Screen } from '../styleguide/Screen.tsx'
-import { Battle, BattleEnd } from './Battle.tsx'
+import { Battle, BattleEnd, BattleLapsed } from './Battle.tsx'
 import { afterBattle, fakeWorld, viewOf, WORLD_ID, worldWith } from './testApi.ts'
 import { loadWorldMap } from './loadMap.ts'
 import { WorldEnd } from './WorldEnd.tsx'
@@ -151,6 +151,16 @@ export const Saving: Story = {
         onAgain={noop}
         onReplay={noop}
       />
+    </Under>
+  ),
+}
+
+/** The world dropped the battle while its attacker was away: said at once, with the way back. */
+export const Lapsed: Story = {
+  name: 'Aanval vervallen',
+  render: () => (
+    <Under>
+      <BattleLapsed view={viewOf(worldWith(['NLD']))} onBack={noop} />
     </Under>
   ),
 }

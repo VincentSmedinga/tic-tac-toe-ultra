@@ -733,6 +733,7 @@ export const en: Dictionary = {
   'world.battle.squire': 'squire',
   'world.battle.stop': 'Stop the attack',
   'world.battle.saving': 'Saving the game…',
+  'world.battle.lapsed': 'You were away too long. This attack no longer counts.',
   'world.battle.saveFailed': 'The game couldn’t be saved. Your moves are kept.',
   'world.result.won': '{country} is yours!',
   'world.result.count': {

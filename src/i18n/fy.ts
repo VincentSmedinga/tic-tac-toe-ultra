@@ -739,6 +739,7 @@ export const fy: Dictionary = {
   'world.battle.squire': 'skyldknaap',
   'world.battle.stop': 'Stop de oanfal',
   'world.battle.saving': 'It spul wurdt bewarre…',
+  'world.battle.lapsed': 'Do wiest te lang fuort. Dizze oanfal telt net mear.',
   'world.battle.saveFailed': 'It spul koe net bewarre wurde. Dyn setten binne bewarre.',
   'world.result.won': '{country} is fan dy!',
   'world.result.count': {

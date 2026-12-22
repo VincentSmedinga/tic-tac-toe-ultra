@@ -4,6 +4,7 @@ import { createWorld, finishBattle, START_LIVES, startBattle } from '../../share
 import type { BattleResult, World, WorldMap } from '../../shared/world/rules.ts'
 import type { WorldMapId, WorldView } from '../../shared/world-protocol.ts'
 import { WORLD_MAPS } from '../../shared/world/maps.ts'
+import { STAND_IN_AWAY_MS } from '../../server/room-logic.ts'
 import { WorldSession } from '../../server/world-session.ts'
 import type { WorldData } from '../../server/world-session.ts'
 import type { WorldApi, WorldFailure, WorldResult } from './api.ts'
@@ -28,6 +29,13 @@ export interface FakeWorld {
   world: () => World
   /** Opens a socket to the same server, for the page of a world played together. */
   socket: CreateWorldSocket
+  /** Another player of the world is there, with a socket of their own, until the function is called. */
+  connect: (player: string) => () => void
+  /**
+   * The attacker's connection is gone for ten minutes (a locked screen) and comes back: the world
+   * drops a battle against a bot that stands in for a player, and tells every socket.
+   */
+  dropBattles: (options?: { ended?: boolean }) => void
   /** Keeps back what the server sends over its sockets, until the function it answers is called. */
   holdSockets: () => () => void
 }
@@ -66,13 +74,19 @@ export function fakeWorld({
   const failures = new Map<string, WorldFailure>()
   const sockets = new Map<string, { player: string | null; joined: boolean; socket: WebSocket }>()
   let held: (() => void)[] | null = null
+  let away = false
 
   if (world !== undefined && token !== undefined) {
     data = {
       id: WORLD_ID,
       ...(mapId ? { map: mapId } : {}),
       world,
-      tokens: { '1': hashOf(token) },
+      tokens: {
+        '1': hashOf(token),
+        ...Object.fromEntries(
+          world.players.slice(1).map(({ id }) => [id, hashOf(`token-of-player-${id}`)]),
+        ),
+      },
       attacks: [],
     }
   }
@@ -89,7 +103,12 @@ export function fakeWorld({
       summarise: () => undefined,
       // A world played alone opens no socket; neither way has wake-ups or rooms.
       sockets: () =>
-        [...sockets].map(([id, { player, joined }]) => ({ id, open: true, joined, player })),
+        [...sockets].map(([id, { player, joined }]) => ({
+          id,
+          open: true,
+          joined: joined && !away,
+          player,
+        })),
       attach: (id, player) => {
         const found = sockets.get(id)
         if (found) sockets.set(id, { ...found, player, joined: true })
@@ -145,8 +164,7 @@ export function fakeWorld({
       time += DAY
       const begun = await session.attack(who, target, helper)
       if (!begun.ok) return { ok: false, error: begun.error }
-      // Only a player defends with a challenge, and a world played alone has one player.
-      return 'challenge' in begun.answer ? refused('busy') : given(begun.answer)
+      return given(begun.answer)
     },
     async nameSquire(id, who, country) {
       calls.push(`name:${country}`)
@@ -167,31 +185,51 @@ export function fakeWorld({
     },
   }
 
+  const makeSocket: CreateWorldSocket = () => {
+    const id = `socket${String((ids += 1))}`
+    // Enough of a WebSocket for `useWorldSocket`.
+    const socket = {
+      readyState: WebSocket.OPEN,
+      onopen: null as (() => void) | null,
+      onmessage: null,
+      onclose: null,
+      send: (data: string) => void session.message(id, data),
+      close: () => {
+        sockets.delete(id)
+      },
+    }
+    sockets.set(id, { player: null, joined: false, socket: socket as unknown as WebSocket })
+    // It opens once the page listens.
+    queueMicrotask(() => {
+      socket.onopen?.()
+    })
+    return socket as unknown as WebSocket
+  }
+
   return {
     api,
     calls,
     failNext: (call, error) => {
       failures.set(call, error)
     },
-    socket: () => {
-      const id = `socket${String((ids += 1))}`
-      // Enough of a WebSocket for `useWorldSocket`.
-      const socket = {
-        readyState: WebSocket.OPEN,
-        onopen: null as (() => void) | null,
-        onmessage: null,
-        onclose: null,
-        send: (data: string) => void session.message(id, data),
-        close: () => {
-          sockets.delete(id)
-        },
+    socket: makeSocket,
+    connect: (player) => {
+      const socket = makeSocket(WORLD_ID)
+      socket.send(JSON.stringify({ type: 'join', token: `token-of-player-${player}` }))
+      return () => {
+        socket.close()
+        session.closed()
       }
-      sockets.set(id, { player: null, joined: false, socket: socket as unknown as WebSocket })
-      // It opens once the page listens.
-      queueMicrotask(() => {
-        socket.onopen?.()
-      })
-      return socket as unknown as WebSocket
+    },
+    dropBattles: ({ ended = false } = {}) => {
+      // The world ended meanwhile, with nothing to say about this battle.
+      if (ended && data !== null) data = { ...data, world: { ...data.world, endedAt: time } }
+      away = true
+      session.closed()
+      time += STAND_IN_AWAY_MS
+      session.wake()
+      away = false
+      session.closed()
     },
     holdSockets: () => {
       const queue: (() => void)[] = []

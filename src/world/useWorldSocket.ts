@@ -15,6 +15,8 @@ export const browserWorldSocket: CreateWorldSocket = (id) => {
 export interface WorldSocket {
   /** What the world said last; null until it has said something. */
   state: WorldState | null
+  /** The number of the connection that said it, counting from 0: a state of a later one is newer than anything an earlier one began. */
+  generation: number
   /** The connection was there and is gone: it is being tried again. */
   lost: boolean
   send: (message: WorldClientMessage) => void
@@ -32,7 +34,7 @@ export function useWorldSocket(
   enabled: boolean,
   createSocket: CreateWorldSocket = browserWorldSocket,
 ): WorldSocket {
-  const [state, setState] = useState<WorldState | null>(null)
+  const [told, setTold] = useState<{ state: WorldState; generation: number } | null>(null)
   const [connection, setConnection] = useState<'connecting' | 'open' | 'closed'>('connecting')
   const [attempt, setAttempt] = useState(0)
   const socketRef = useRef<WebSocket | null>(null)
@@ -54,7 +56,7 @@ export function useWorldSocket(
       if (!session.active) return
       const message = parseWorldServerMessage(event.data)
       // An error answers something this screen asked (a challenge that is over): the state says more.
-      if (message?.type === 'state') setState(message)
+      if (message?.type === 'state') setTold({ state: message, generation: attempt })
     }
     socket.onclose = () => {
       if (session.active) setConnection('closed')
@@ -97,5 +99,5 @@ export function useWorldSocket(
 
   // Lost is a connection that was there, or one that could not be made at all.
   const lost = enabled && (connection === 'closed' || (connection === 'connecting' && attempt > 0))
-  return { state, lost, send }
+  return { state: told?.state ?? null, generation: told?.generation ?? 0, lost, send }
 }

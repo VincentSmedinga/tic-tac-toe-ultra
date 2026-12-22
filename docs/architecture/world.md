@@ -240,6 +240,10 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A battle that ended while you looked at the map, with a bot defending for you, is said on the map in words ("Sanne verovert België.", "Je houdt België!") until your next attack or battle.
 - A player who is out (no lives or no country) sees `WorldEnd` for themselves and can look on; the end of the world says who won.
 - `WorldTogetherSquire.test.tsx` plays a battle with squires with the socket and the api of the real `WorldSession` (`fakeWorld().socket`), in either order of arrival and after loading again.
+- A battle against a bot that stands in for a player that the world no longer has (it lapsed after ten minutes away) is shown as `BattleLapsed`: "Je was te lang weg. Deze aanval telt niet meer.", a status that takes the focus, with the way back to the map; nothing can be played or handed in on it.
+- The page counts the battle as gone only from a socket state that is newer than the battle: one that was seen with it (`began.seen`) or one of a connection made after it began (`generation` of `useWorldSocket`), so that a state that was on its way when the attack began never ends it; a hand-in that is going on or went through decides over it, and a world that ended meanwhile shows its end.
+- A hand-in that a world played together refuses with `no-battle` says the same sentence instead of "De wereld liet deze aanval niet toe".
+- `WorldTogetherLapsed.test.tsx` drops a battle in the real `WorldSession` (`fakeWorld().dropBattles()`) in Dutch, English and Frisian; `Battle.test.tsx` has the refused hand-in.
 - Tests: `WorldTogether.test.tsx` drives the page with a fake socket in Dutch, English and Frisian; the stories are "Wereld samen".
 
 ### Starting a world

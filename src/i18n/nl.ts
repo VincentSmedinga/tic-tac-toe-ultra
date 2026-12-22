@@ -744,6 +744,7 @@ export const nl = {
   'world.battle.squire': 'schildknaap',
   'world.battle.stop': 'Stop de aanval',
   'world.battle.saving': 'Het potje wordt opgeslagen…',
+  'world.battle.lapsed': 'Je was te lang weg. Deze aanval telt niet meer.',
   'world.battle.saveFailed': 'Het potje kon niet worden opgeslagen. Je zetten zijn bewaard.',
   'world.result.won': '{country} is van jou!',
   'world.result.count': {

@@ -1020,9 +1020,13 @@ Issue #158, part of #151. How it works is in [architecture/server.md](architectu
 - **A battle between players that somebody loses by being away keeps no game, and its battle in the world has no game id (`null`)** (2026-12-09, #158).
   Why: the game didn't finish, a game that isn't finished is never kept, and the ranks of a kept game come from its moves, which would show no winner.
   Alternatives: keeping the unfinished game with a stored winner; a battle without a place in the world's list.
-- **The bot that stands in for a player who didn't answer is played out in the attacker's browser, and its battle lapses, changing nothing, once the attacker has been away from the world for a minute** (2026-12-09, #158).
+- **The bot that stands in for a player who didn't answer is played out in the attacker's browser, and its battle lapses, changing nothing, once the attacker has been away from the world for a minute** (2026-12-09, #158; the minute is ten minutes since 2026-12-20, see below).
   Why: the defender is busy for as long as the battle is on, so an attack that is never handed in would keep them from attacking for ever; a minute is the same as for a battle in a room.
   Alternatives: no lapse; freeing the defender at once, which lets a country change owner in the middle of its battle (#153 decided against it).
+- **The minute of that lapse became ten minutes, and the page says at once that the battle is gone** (2026-12-20, #251; replaces the minute of the decision above).
+  Why: a locked screen or a short interruption should not cost a battle, and the page used to say so only after the game was won; the cost is that the defender can stay busy for up to ten minutes (`STAND_IN_AWAY_MS`).
+  The minute for answering a challenge and the minute away that loses a battle in a room stay as they are.
+  Alternatives: one minute with only the message (frees the defender sooner, still drops a battle for a short interruption); no lapse (the defender can stay busy for ever); taking a late result in anyway (a country could change owner after it was freed, which #153 decided against).
 - **A battle in a room that the room never reports on lapses, changing nothing, a day after the room was made** (2026-12-09, #158).
   Why: the report is one call between Durable Objects, and one that fails (a deploy in the middle of it) would otherwise keep both players busy for the rest of the world; a day is as long as an untouched room lasts, and a battle with somebody away ends in a minute anyway.
   Alternative: the room keeping its report and trying it again, as it does with a game for the archive.
