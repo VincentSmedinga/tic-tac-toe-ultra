@@ -766,6 +766,7 @@ Issue #151, milestone `7 · Wereld`. An idea from the family: you choose your co
   Why: the bot is perfect on smaller fields, so a country could never be won.
   Alternatives: a bigger field for a bigger country; always 3 × 3.
 - **Three lives** (2026-12-08). A lost battle costs the attacker a life, never a country; a draw changes nothing. A world is won when every country is yours, and over when your lives are gone. Whoever takes your last life, a player or a bot country, gets all your countries.
+  Why: a lost battle has to cost something or the bots don't matter, but never a country, so an evening's work doesn't disappear; the last life ends a world, so a world can be lost and a game can end; giving the countries to whoever took the last life lets a bot country grow into a harder opponent.
   Alternatives: lives that come back; a world that never ends; your countries going back to their own bots.
 - **The map is the screen** (2026-12-08): a full-screen layer with the map, a bar, zoom buttons and a card, and "Lijst" for the keyboard, screen readers and countries too small to tap.
   Chosen over the Designer's recommendation; it costs the most: zoom and pan, a fixed layer, and Lijst for the keyboard.
@@ -779,12 +780,16 @@ Issue #151, milestone `7 · Wereld`. An idea from the family: you choose your co
   Why: one place for both, replays and statistics as for any game, and no bot's CPU on the server for every request on the Free plan.
   Alternatives: bots on the server; worlds inside the archive; a solo world only in the browser (no replay, and Safari clears its storage after seven days).
 - **Any number of worlds per browser, and two to eight players in a shared world** (2026-12-08). "Tegen een bot" shows the world played last, Spellen all of them.
+  Why: a family plays more than one world and a world is never deleted, so a limit of one would force an end to a world nobody decided to end; eight players, not the twelve of a room, because eight different starting countries leave most of the 47 to conquer and keep a challenge answerable within a minute.
   Alternatives: one solo world at a time; up to twelve players.
 - **Battles are kept, can be watched again and count in Statistieken** like any game with bots, but are shown in their world, not in the list of games (2026-12-08).
+  Why: a battle is a game with a bot (#136), and the archive keeps and counts those already; "Kijk terug" is the point of keeping a game; but a battle outside its world is only a game against France, so Spellen lists it with its world.
   Alternatives: kept but not counted; not kept.
 - **Between two players only the attacker risks a life** (2026-12-08): the defender who loses gives up only the country. Whoever is away from a running battle for a minute loses it.
+  Why: attacking is a choice and being attacked isn't, so a defender who loses gives up the country and nothing more; a battle can't wait for ever for somebody who left, and a loss is the only result the other player can use.
   Alternatives: the loser always loses a life; a battle someone leaves is called off.
 - **Together, everybody plays when they like** (2026-12-08). You can attack another player only while they are there; the countries of a player who is away are locked. A challenge not answered within a minute is defended by a bot at the country's level.
+  Why: a family is seldom there all at once, so turns would wait for whoever is away; locking the countries of somebody who is away keeps them safe from an attack they can't answer; the challenge, answered by a bot at the country's level when the defender doesn't answer in a minute, keeps the game moving (that battle lapses after ten minutes away, see below).
   Alternatives: taking turns; playing together against the world; waiting for ever.
 - **Many draws are a known risk, and the family tries it first** (2026-12-08).
   Measured bot against bot on 7 × 7 with five in a row: Gemiddeld against Gemiddeld 36 draws in 40, Moeilijk against Gemiddeld 29, Moeilijk against Moeilijk 40.
