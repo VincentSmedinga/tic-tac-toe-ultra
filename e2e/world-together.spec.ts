@@ -90,33 +90,30 @@ test('two players start a world from a room, one attacks the other, who defends,
   await expect(annaWorld.getByText('Bo is er.')).toBeVisible()
   await expect(boWorld.getByText('Anna is er.')).toBeVisible()
 
-  // Anna wins Belgium from its bot first, which borders France, in a game of her own: she takes
-  // the top row, and tries again after a loss (three lives).
-  let conquered = false
-  for (let attempt = 0; attempt < 3 && !conquered; attempt++) {
-    await annaWorld.getByRole('button', { name: 'Lijst' }).click()
-    await anna
-      .getByRole('dialog', { name: 'Aanvallen' })
-      .getByRole('button', { name: 'Val België aan' })
-      .click()
-    await expect(anna.getByRole('heading', { name: 'Aanval op België' })).toBeVisible()
-    const status = anna.locator('.game-status')
-    const free = anna.locator('.cell[aria-disabled="false"]')
-    for (let turn = 0; turn < 30; turn++) {
-      await expect(status).toContainText(/Jij begint|Jij bent aan de beurt|gewonnen|Gelijkspel/, {
-        timeout: 15_000,
-      })
-      if (/gewonnen|Gelijkspel/.test((await status.textContent()) ?? '')) break
-      // Along the top row, which an easy bot seldom blocks; anywhere free when it has.
-      const top = free.and(anna.locator('[aria-label^="Rij 1, kolom"]'))
-      await ((await top.count()) > 0 ? top : free).first().click()
-    }
-    const said = anna.getByRole('status').filter({ has: anna.getByRole('heading') })
-    await expect(said).toBeVisible({ timeout: 15_000 })
-    conquered = ((await said.getByRole('heading').textContent()) ?? '') === 'België is van jou!'
-    await anna.getByRole('button', { name: 'Terug naar de kaart' }).click()
-  }
-  expect(conquered, 'Anna beats the bot of Belgium within three games').toBe(true)
+  // Anna wins Belgium from its bot first, which borders France. How well she plays is not what this
+  // test is about, so the game is handed in through the world's own API, as the page does: a legal
+  // game that she wins along the top row (the world checks the moves are legal, not the bot's play).
+  const id = new URL(anna.url()).pathname.split('/').pop() ?? ''
+  const token = await anna.evaluate<string>(
+    "window.localStorage.getItem('tic-tac-toe-ultra.token') ?? ''",
+  )
+  const headers = { 'X-Player-Token': token }
+  const begun = await anna.request.post(`/api/worlds/${id}/attacks`, {
+    headers,
+    data: { country: 'BEL' },
+  })
+  expect(begun.ok()).toBe(true)
+  const attack = (await begun.json()) as { id: string; shapes: [string, string] }
+  // Her five along the top row, the bot's five-minus-one along the bottom row, in turn.
+  const cells = [[0, 0], [0, 6], [1, 0], [1, 6], [2, 0], [2, 6], [3, 0], [3, 6], [4, 0]] // prettier-ignore
+  const moves = cells.map(([x, y], index) => ({ player: attack.shapes[index % 2], x, y }))
+  const handedIn = await anna.request.post(`/api/worlds/${id}/attacks/${attack.id}`, {
+    headers,
+    data: { moves },
+  })
+  expect(handedIn.ok()).toBe(true)
+  await anna.reload()
+  await expect(annaWorld.getByRole('listitem', { name: 'Jij: 2 landen' })).toBeVisible()
 
   // Anna attacks France, which is Bo's; Bo is asked to defend it, and does.
   await annaWorld.getByRole('button', { name: 'Lijst' }).click()
