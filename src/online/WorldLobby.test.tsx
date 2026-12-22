@@ -6,7 +6,7 @@ import type { MapId } from '../../shared/world/maps.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import { realGeometry } from '../world/testMap.ts'
-import { dominatingCountries } from './dominating.ts'
+import { dominatingCountries } from './testCountries.ts'
 import { WorldLobby } from './WorldLobby.tsx'
 
 const load = (id: MapId = 'europe') => Promise.resolve(realGeometry(id))

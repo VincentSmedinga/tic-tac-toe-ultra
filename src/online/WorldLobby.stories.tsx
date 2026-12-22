@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { StateMessage } from '../../shared/protocol.ts'
 import type { MapId } from '../../shared/world/maps.ts'
 import { Screen } from '../styleguide/Screen.tsx'
-import { dominatingCountries } from './dominating.ts'
+import { dominatingCountries } from './testCountries.ts'
 import { WorldLobby } from './WorldLobby.tsx'
 
 /**
