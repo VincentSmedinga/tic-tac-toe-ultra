@@ -315,9 +315,7 @@ describe.each([
     await user.click(row)
     expect(send).not.toHaveBeenCalled()
     // The reason is in the row, for anybody who reads the list.
-    expect(sheet.getAllByText(text.card.replace('This country', 'This country'))).not.toHaveLength(
-      0,
-    )
+    expect(row.closest('li')).toHaveTextContent(text.card)
   })
 
   it('lets you pick your own country again, and one that is free', async () => {
