@@ -6,6 +6,7 @@ import type { MapId } from '../../shared/world/maps.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import { realGeometry } from '../world/testMap.ts'
+import { dominatingCountries } from './dominating.ts'
 import { WorldLobby } from './WorldLobby.tsx'
 
 const load = (id: MapId = 'europe') => Promise.resolve(realGeometry(id))
@@ -76,7 +77,7 @@ describe.each([
     asiaField: 'Wereld · Azië · veld: 7 × 7, vijf op een rij · 3 spelers',
     asiaMap: 'De kaart van Azië. Gekozen: Japan door Jij en India door Sanne.',
     asiaCount: 'Azië · 48 landen',
-    beginChina: 'Begin in China',
+    beginTurkey: 'Begin in Turkije',
   },
   {
     language: 'en',
@@ -100,7 +101,7 @@ describe.each([
     asiaField: 'World · Asia · field: 7 × 7, five in a row · 3 players',
     asiaMap: 'The map of Asia. Chosen: Japan by You and India by Sanne.',
     asiaCount: 'Asia · 48 countries',
-    beginChina: 'Begin in China',
+    beginTurkey: 'Begin in Turkey',
   },
   {
     language: 'fy',
@@ -124,7 +125,7 @@ describe.each([
     asiaField: 'Wrâld · Aazje · fjild: 7 × 7, fiif op in rige · 3 spilers',
     asiaMap: 'De kaart fan Aazje. Keazen: Japan troch Do en Yndia troch Sanne.',
     asiaCount: 'Aazje · 48 lannen',
-    beginChina: 'Begjin yn Sina',
+    beginTurkey: 'Begjin yn Turkije',
   },
 ] as const)('the room of a world in $language', (text) => {
   const { language } = text
@@ -188,9 +189,9 @@ describe.each([
     })
     // Asia's countries, and none of Europe's.
     expect(document.querySelector('.world path.world-land[data-code="NLD"]')).toBeNull()
-    await user.click(land('CHN'))
-    await user.click(within(map).getByRole('button', { name: text.beginChina }))
-    expect(send).toHaveBeenCalledWith({ type: 'choose-country', country: 'CHN' })
+    await user.click(land('TUR'))
+    await user.click(within(map).getByRole('button', { name: text.beginTurkey }))
+    expect(send).toHaveBeenCalledWith({ type: 'choose-country', country: 'TUR' })
     expect(dutchLeaks(language)).toEqual([])
   })
 
@@ -237,5 +238,120 @@ describe('who is still choosing', () => {
     const circle: Player = { id: 'O', shape: 'circle', connected: true }
     shown(lobby([anna, circle], { X: 'NLD' }))
     expect(screen.getByRole('status')).toHaveTextContent('Cirkel kiest nog…')
+  })
+})
+
+describe.each([
+  {
+    language: 'nl',
+    list: 'Lijst',
+    all: 'Alle landen',
+    card: 'Dit land grenst aan Duitsland, het land van Sanne. Kies een ander land.',
+    row: 'België, niet te kiezen: grenst aan het land van Sanne',
+    refused: 'Dat land grenst aan het land van iemand anders. Kies een ander land.',
+    none: 'Geen land vrij dat je kunt kiezen. Vraag iemand een ander land te nemen.',
+    begin: 'Begin in Spanje',
+  },
+  {
+    language: 'en',
+    list: 'List',
+    all: 'All countries',
+    card: 'This country borders Germany, the country of Sanne. Choose another one.',
+    row: 'Belgium, can’t be chosen: it borders the country of Sanne',
+    refused: 'That country borders somebody else’s country. Choose another one.',
+    none: 'No country is free that you can choose. Ask somebody to take another country.',
+    begin: 'Begin in Spain',
+  },
+  {
+    language: 'fy',
+    list: 'Lyst',
+    all: 'Alle lannen',
+    card: 'Dit lân grinzget oan Dútslân, it lân fan Sanne. Kies in oar lân.',
+    row: 'België, net te kiezen: grinzget oan it lân fan Sanne',
+    refused: 'Dat lân grinzget oan it lân fan in oar. Kies in oar lân.',
+    none: 'Gjin lân frij dat do kieze kinst. Freegje immen in oar lân te nimmen.',
+    begin: 'Begjin yn Spanje',
+  },
+] as const)('a country next to another player’s country in $language (#258)', (text) => {
+  const { language } = text
+
+  async function choosingOn(countries: Record<string, string>) {
+    setLanguage(language)
+    const shownLobby = shown(lobby([anna, sanne], countries))
+    await shownLobby.user.click(
+      screen.getByRole('button', { name: /Kies op de kaart|Choose on the map/ }),
+    )
+    const map = await screen.findByRole('dialog')
+    await waitFor(() => {
+      expect(map.querySelector('svg.world-map')).not.toBeNull()
+    })
+    return { ...shownLobby, map }
+  }
+
+  it('is hatched, says why on its card and has no button', async () => {
+    const { send, user, map } = await choosingOn({ O: 'DEU' })
+    expect(map.querySelector('.world-near[data-code="BEL"]')).not.toBeNull()
+    expect(map.querySelector('.world-near[data-code="DNK"]')).not.toBeNull()
+    expect(map.querySelector('.world-near[data-code="ESP"]')).toBeNull()
+    expect(map.querySelector('.world-near[data-code="DEU"]')).toBeNull()
+    await user.click(land('BEL'))
+    expect(within(map).getByText(text.card)).toBeVisible()
+    expect(within(map).queryByRole('button', { name: /^(Begin in|Begjin yn) / })).toBeNull()
+    expect(send).not.toHaveBeenCalled()
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('is not a stop on the keyboard, and the list names it as blocked', async () => {
+    const { send, user, map } = await choosingOn({ O: 'DEU' })
+    const targets = [...map.querySelectorAll('path.world-target')].map((each) =>
+      each.getAttribute('data-code'),
+    )
+    expect(targets).not.toContain('BEL')
+    expect(targets).toContain('ESP')
+    await user.click(within(map).getByRole('button', { name: text.list }))
+    const sheet = within(await screen.findByRole('dialog', { name: text.all }))
+    const row = sheet.getByRole('button', { name: text.row })
+    expect(row).toHaveAttribute('aria-disabled', 'true')
+    await user.click(row)
+    expect(send).not.toHaveBeenCalled()
+    // The reason is in the row, for anybody who reads the list.
+    expect(sheet.getAllByText(text.card.replace('This country', 'This country'))).not.toHaveLength(
+      0,
+    )
+  })
+
+  it('lets you pick your own country again, and one that is free', async () => {
+    const { send, user, map } = await choosingOn({ X: 'ESP', O: 'DEU' })
+    await user.click(land('ESP'))
+    await user.click(within(map).getByRole('button', { name: text.begin }))
+    expect(send).toHaveBeenCalledWith({ type: 'choose-country', country: 'ESP' })
+  })
+
+  it('says what the room refused when a pick was too near after all', () => {
+    setLanguage(language)
+    shown(lobby([anna, sanne], { O: 'DEU' }), 'country-near')
+    expect(screen.getByRole('alert')).toHaveTextContent(text.refused)
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('says so when no country is left that you may choose', () => {
+    setLanguage(language)
+    const others: Player[] = dominatingCountries().map((_, index) => ({
+      id: `p${String(index)}`,
+      name: `P${String(index)}`,
+      shape: 'circle',
+      connected: true,
+    }))
+    const countries = Object.fromEntries(
+      dominatingCountries().map((country, index) => [`p${String(index)}`, country]),
+    )
+    shown(lobby([anna, ...others], countries))
+    expect(screen.getByText(text.none)).toBeVisible()
+  })
+
+  it('says nothing of it while a country is left', () => {
+    setLanguage(language)
+    shown(lobby([anna, sanne], { O: 'DEU' }))
+    expect(screen.queryByText(text.none)).toBeNull()
   })
 })

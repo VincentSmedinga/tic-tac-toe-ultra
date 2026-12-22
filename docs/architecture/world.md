@@ -77,6 +77,8 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A country is its ISO 3166 alpha-3 code, `KOS` for Kosovo.
 - The character of every country is the family's table in `shared/world/characters.ts`, one table by code for every map; `characters.test.ts` checks that each of the 93 countries of both maps has exactly one.
 - A world is stored as its `World`: the field, the players, the owner of every country, the battles played, the battles going on (`fights`), and when it began and ended and who won.
+- Players of a shared world don't begin next to each other (#258): `nearbyStart` names the country of another player that a country borders over land or sea, and `createWorld` refuses such a set with `country`, as it refuses two players in one country (`rules.test.ts`).
+  It only looks at who begins where, so a world that exists is never looked at again, and a world played alone has no other player.
 - A world's field is one the engine plays with more than 36 cells (`isWorldField`), 7 × 7 with five in a row by default; `createWorld` refuses a smaller one with `field`.
 - A world has one to eight players, each with an id and a shape of their own, and no two begin in the same country (`players`, `country`).
 - At the start every country is its own bot country, except where the players begin, and every player has three lives (`START_LIVES`).
@@ -141,7 +143,10 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - Choose mode says "Kies je land" over the map's name and its count ("Azië · 48 landen", `world.choose.count`).
 - Choose mode never shows a bot's strength or character, since you play your own country yourself: the colours (the three of the levels), the card, Lijst (rows and key) and the countries' accessible names show the start difficulty (`viewStart` of `view.ts`, `WorldScreen.test.tsx`), and so does "Je land" of Nieuwe wereld.
 - The card says under it how many neighbours the country has and how many of them have the level `easy` ("easy to beat", not just "easy", which would read as the neighbour's colour, its start difficulty).
-- The small map of a world's lobby keeps the colours of the bot levels (`viewChoice`).
+- The small map of a world's lobby keeps the colours of the bot levels (`viewChoice`), and shows no blocked countries.
+- In a shared world's lobby a country that borders another seat's country is blocked (`near` in `CountryState`, `viewChoice`): it is hatched like the land outside the world (`path.world-near`), it is no stop of the tab key, its card replaces the button with "Dit land grenst aan {land}, het land van {naam}. Kies een ander land.", and its row in Lijst has the same words with a button that is `aria-disabled` and named "{land}, niet te kiezen: …" (`WorldLobby.test.tsx`, in three languages).
+  The country you hold yourself never blocks you.
+- A seat with no country, when every country is somebody's or next to somebody's, reads "Geen land vrij dat je kunt kiezen. Vraag iemand een ander land te nemen." (`room.world.noCountry`); nothing else is done for that case.
 - The map's label begins with which map it is (`world.map.which.<id>`: "De kaart van Europa en Noord-Afrika.", "De kaart van Azië."), in play and in choose mode, as the `{map}` of `world.map.label`, `labelNone` and `labelChoose`.
 - The map is loaded by `loadWorldMap(mapId)` (`loadMap.ts`) when the screen opens: `fetch` of the map's own hashed file (`map.topo.json?url`, `asia-map.topo.json?url`), which the service worker keeps with the app's other files, and a lazy `import()` of `geometry.ts`, the only file that imports `topojson-client`.
 - A failed load of a map can be tried again, per map.

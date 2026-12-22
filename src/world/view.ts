@@ -4,7 +4,7 @@
  * chooses where to begin, chosen). No browser APIs: `view.test.ts`.
  */
 import type { BotCharacter, BotLevel } from '../../shared/game/index.ts'
-import { areNeighbours, checkAttack } from '../../shared/world/rules.ts'
+import { areNeighbours, checkAttack, nearbyStart } from '../../shared/world/rules.ts'
 import type {
   AttackError,
   CountryCode,
@@ -36,8 +36,13 @@ export interface CountryState {
   readonly holder: Holder
   /** It can be attacked now, or, when somebody is choosing where to begin, chosen. */
   readonly open: boolean
-  /** Why it can't be attacked, for a country that isn't yours. */
-  readonly blocked: AttackError | null
+  /** Why it can't be attacked, for a country that isn't yours; `near` when choosing where to begin. */
+  readonly blocked: AttackError | 'near' | null
+  /**
+   * While players choose where to begin: the country of another player that this one borders, and
+   * whose it is. Nobody may begin here (issue #258); `open` is false.
+   */
+  readonly near?: { readonly country: CountryCode; readonly name: string }
   /** How hard it is to begin in; only while you choose where to begin, on the world screen. */
   readonly start?: StartDifficulty
 }
@@ -109,12 +114,34 @@ export function viewWorld(
   return { states, mine, open }
 }
 
-/** The countries while somebody chooses where to begin: every one is open unless it is taken. */
-export function viewChoice(map: WorldMap, taken: readonly Taken[] = []): WorldView {
+/**
+ * The countries while somebody chooses where to begin: every one is open unless it is taken or
+ * borders a country that is (`near`, issue #258). The small map of the lobby leaves `near` out.
+ */
+export function viewChoice(
+  map: WorldMap,
+  taken: readonly Taken[] = [],
+  withNear = true,
+): WorldView {
   const states = new Map<CountryCode, CountryState>()
   const open: CountryCode[] = []
+  const held = taken.map(({ country }) => country)
   for (const { code, level, character } of map) {
     const by = taken.find(({ country }) => country === code)
+    const nearTo = by || !withNear ? null : nearbyStart(map, code, held)
+    const nearBy = taken.find(({ country }) => country === nearTo)
+    if (nearTo !== null && nearBy) {
+      states.set(code, {
+        code,
+        level,
+        character,
+        holder: { kind: 'bot', country: code },
+        open: false,
+        blocked: 'near',
+        near: { country: nearTo, name: nearBy.name },
+      })
+      continue
+    }
     states.set(code, {
       code,
       level,

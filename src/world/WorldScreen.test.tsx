@@ -324,16 +324,21 @@ describe('choosing your country', () => {
   it('lists all countries by name, and can’t choose one somebody has taken', async () => {
     const props = choosing({ taken: [{ country: 'DEU', shape: 'circle', name: 'Sanne' }] })
     const { user } = await shown(props)
-    expect(document.querySelectorAll('path.world-target')).toHaveLength(46)
+    expect(document.querySelectorAll('path.world-target')).toHaveLength(36)
     await user.click(screen.getByRole('button', { name: 'Lijst' }))
     const sheet = within(screen.getByRole('dialog', { name: 'Alle landen' }))
     const names = sheet.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
-    expect(names.filter((name) => name?.startsWith('Begin in'))).toHaveLength(47)
+    expect(names.filter((name) => name?.startsWith('Begin in'))).toHaveLength(37)
     expect(names[1]).toBe('Begin in Albanië')
     expect(sheet.getByRole('button', { name: 'Begin in Duitsland' })).toBeDisabled()
     expect(sheet.getByText('Gekozen door Sanne')).toBeInTheDocument()
-    await user.click(sheet.getByRole('button', { name: 'Begin in België' }))
-    expect(props.onChoose).toHaveBeenCalledExactlyOnceWith('BEL')
+    // Belgium borders Germany: it can't be chosen, and says why.
+    expect(sheet.getByRole('button', { name: /^België, niet te kiezen/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    await user.click(sheet.getByRole('button', { name: 'Begin in Albanië' }))
+    expect(props.onChoose).toHaveBeenCalledExactlyOnceWith('ALB')
   })
 
   it('shows a taken country as somebody else’s, with no button', async () => {

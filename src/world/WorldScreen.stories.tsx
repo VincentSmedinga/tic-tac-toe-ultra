@@ -184,6 +184,43 @@ export const Choosing: Story = {
   ],
 }
 
+/**
+ * Sanne has chosen Germany, so nobody may begin in a country that borders it (#258): Belgium is
+ * hatched like the land outside the world, and its card says why instead of offering the button.
+ */
+export const ChoosingNextToAnother: Story = {
+  args: {
+    mode: 'choose',
+    shape: 'cross',
+    taken: [{ country: 'DEU', shape: 'circle', name: 'Sanne' }],
+    onChoose: () => undefined,
+  },
+  decorators: [
+    (Story) => (
+      <Pressing find='path.world-near[data-code="BEL"]'>
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
+/** The same in Lijst: the blocked countries say why in their row, and their button can't be used. */
+export const ChoosingNextToAnotherList: Story = {
+  args: {
+    mode: 'choose',
+    shape: 'cross',
+    taken: [{ country: 'DEU', shape: 'circle', name: 'Sanne' }],
+    onChoose: () => undefined,
+  },
+  decorators: [
+    (Story) => (
+      <Pressing find=".world-list-button">
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
 /** A hard start on a phone: Estonia, with no neighbour that is easy to beat. */
 export const ChoosingPhone: Story = {
   args: {

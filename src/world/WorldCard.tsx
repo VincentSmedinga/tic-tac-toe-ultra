@@ -37,6 +37,12 @@ export type CardInfo =
   | ({ readonly kind: 'start' } & StartInfo)
   /** When choosing where to begin: somebody else has it. */
   | ({ readonly kind: 'taken'; readonly by: string } & StartInfo)
+  /** When choosing where to begin: it borders the country of another player, so nobody begins here. */
+  | ({
+      readonly kind: 'near'
+      readonly country: CountryCode
+      readonly by: string
+    } & StartInfo)
 
 /** What the card says of a country as a place to begin. */
 interface StartInfo {
@@ -128,7 +134,7 @@ export function WorldCard({
       {info.kind === 'locked' && (
         <p className="world-card-level">{t('world.list.row', { level, character })}</p>
       )}
-      {(info.kind === 'start' || info.kind === 'taken') && (
+      {(info.kind === 'start' || info.kind === 'taken' || info.kind === 'near') && (
         <>
           {/* Not how its bot plays: you play your own country yourself. */}
           <p className="world-card-level">{t(START_NAMES[info.difficulty])}</p>
@@ -217,6 +223,14 @@ export function WorldCard({
         <>
           <p>{t('world.card.neighbours', { countries: names(info.neighbours) })}</p>
           <p>{t('world.card.takenBy', { name: info.by })}</p>
+        </>
+      )}
+      {info.kind === 'near' && (
+        <>
+          <p>{t('world.card.neighbours', { countries: names(info.neighbours) })}</p>
+          <p role="note">
+            {t('world.card.near', { country: countryName(t, info.country), name: info.by })}
+          </p>
         </>
       )}
     </section>
