@@ -7,6 +7,7 @@ import {
   helperBot,
   helpersOf,
   isIn,
+  nearbyStart,
   nameSquire,
   squireOf,
   squiresOf,
@@ -155,6 +156,32 @@ describe('a new world', () => {
     }
     expect(error([ann, { ...bob, country: 'AAA' }])).toBe('country')
     expect(error([{ ...ann, country: 'ZZZ' }])).toBe('country')
+  })
+
+  it('never lets two players begin in countries that border each other', () => {
+    const error = (players: readonly NewPlayer[]) => {
+      const made = createWorld(map, { players, now: START })
+      return made.ok ? 'ok' : made.error
+    }
+    // over land: AAA – BBB; over sea: AAA – DDD (from either side)
+    expect(error([ann, { ...bob, country: 'BBB' }])).toBe('country')
+    expect(
+      error([
+        { ...ann, country: 'BBB' },
+        { ...bob, country: 'AAA' },
+      ]),
+    ).toBe('country')
+    expect(error([ann, { ...bob, country: 'DDD' }])).toBe('country')
+    expect(
+      error([
+        { ...ann, country: 'DDD' },
+        { ...bob, country: 'AAA' },
+      ]),
+    ).toBe('country')
+    // not touching, and alone
+    expect(error([ann, { ...bob, country: 'CCC' }])).toBe('ok')
+    expect(error([ann, bob])).toBe('ok')
+    expect(error([{ ...ann, country: 'BBB' }])).toBe('ok')
   })
 
   it('has an empty name for the player of a world played alone', () => {
@@ -786,5 +813,19 @@ describe('a battle with helpers', () => {
     expect(helped.owners.AAA).toEqual(bot('DDD'))
     expect(squiresOf(helped, bot('DDD'))).toEqual(['AAA', 'BBB'])
     expect(helped.squires).toEqual([])
+  })
+})
+
+describe('where a player may begin', () => {
+  it('names the country of another player that borders it, over land or over sea', () => {
+    expect(nearbyStart(map, 'BBB', ['AAA'])).toBe('AAA')
+    expect(nearbyStart(map, 'DDD', ['AAA'])).toBe('AAA')
+    expect(nearbyStart(map, 'AAA', ['DDD', 'FFF'])).toBe('DDD')
+  })
+
+  it('has none for a country that no other one borders, for no others and for a country held', () => {
+    expect(nearbyStart(map, 'CCC', ['AAA'])).toBeNull()
+    expect(nearbyStart(map, 'AAA', [])).toBeNull()
+    expect(nearbyStart(map, 'AAA', ['AAA'])).toBeNull()
   })
 })

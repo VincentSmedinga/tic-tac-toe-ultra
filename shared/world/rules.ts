@@ -214,6 +214,9 @@ export function createWorld(
   if (!distinct(countries) || !countries.every((code) => countryOf(map, code))) {
     return { ok: false, error: 'country' }
   }
+  if (countries.some((code) => nearbyStart(map, code, countries) !== null)) {
+    return { ok: false, error: 'country' }
+  }
 
   const owners: Record<CountryCode, Owner> = {}
   for (const { code } of map) owners[code] = { kind: 'bot', country: code }
@@ -232,6 +235,21 @@ export function createWorld(
       winner: null,
     },
   }
+}
+
+/**
+ * The country that stops a player from beginning in `country`, in a world of several players: one
+ * of `others`, the countries the other players begin in, that borders it over land or over sea
+ * (issue #258). Null when none does, and for a country another player holds: that one is refused
+ * for being taken, not for being near. Only when countries are chosen and a world is made; a
+ * world that exists is never looked at again.
+ */
+export function nearbyStart(
+  map: WorldMap,
+  country: CountryCode,
+  others: readonly CountryCode[],
+): CountryCode | null {
+  return others.find((other) => other !== country && areNeighbours(map, country, other)) ?? null
 }
 
 /** Whether two countries share a border, over land or over sea. */
