@@ -138,3 +138,137 @@ describe('a battle the world dropped, in Dutch', () => {
     expect(screen.queryByText(/Je was te lang weg/)).toBeNull()
   })
 })
+
+/**
+ * Which state counts as newer than a battle (`socket.connection`): the sockets of the page are
+ * wrapped, so that a test holds back what a connection says and hands it over when it likes.
+ */
+describe('a battle that begins around a reconnect', () => {
+  interface Wrapped {
+    socket: WebSocket
+    /** What the world said on it, in order, while it was muted. */
+    held: string[]
+    muted: boolean
+    deliver: (data: string) => void
+  }
+  function wrapped(world: FakeWorld) {
+    const all: Wrapped[] = []
+    let muteNext = false
+    const createSocket = (id: string) => {
+      const socket = world.socket(id)
+      let handler: ((event: MessageEvent) => void) | null = null
+      const one: Wrapped = {
+        socket,
+        held: [],
+        muted: muteNext,
+        deliver: (data) => handler?.(new MessageEvent('message', { data })),
+      }
+      Object.defineProperty(socket, 'onmessage', {
+        get: () => (event: MessageEvent) => {
+          if (one.muted) one.held.push(String(event.data))
+          else handler?.(event)
+        },
+        set: (next: (event: MessageEvent) => void) => {
+          handler = next
+        },
+      })
+      all.push(one)
+      return socket
+    }
+    return {
+      all,
+      createSocket,
+      muteNext: () => {
+        muteNext = true
+      },
+    }
+  }
+
+  function render251(world: FakeWorld, createSocket: (id: string) => WebSocket) {
+    return render(
+      <WorldPage
+        id={WORLD_ID}
+        api={world.api}
+        think={think}
+        pause={() => 0}
+        load={(id) => Promise.resolve(realGeometry(id))}
+        createSocket={createSocket}
+      />,
+    )
+  }
+
+  /** The connection is lost and made again, as when the phone wakes up. */
+  async function reconnect(first: Wrapped, count: number, all: Wrapped[]) {
+    act(() => {
+      first.socket.onclose?.(new CloseEvent('close'))
+    })
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await waitFor(() => {
+      expect(all).toHaveLength(count)
+    })
+  }
+
+  const connection = (all: Wrapped[], index: number) => {
+    const found = all[index]
+    if (!found) throw new Error(`no connection ${String(index)}`)
+    return found
+  }
+
+  const CELL = /^Rij 1, kolom 1:/
+
+  async function attackFrance(user: ReturnType<typeof userEvent.setup>) {
+    await waitFor(() => {
+      expect(document.querySelector('svg.world-map')).not.toBeNull()
+    })
+    await user.click(land('FRA'))
+    await user.click(await screen.findByRole('button', { name: /^Val Frankrijk aan/ }))
+    await screen.findByRole('button', { name: CELL })
+  }
+
+  afterEach(() => {
+    setLanguage('nl')
+  })
+
+  it('goes on when the first state of a connection that was being made says nothing of it', async () => {
+    const world = fakeWorld({ world: shared(), token: getToken() })
+    const { all, createSocket, muteNext } = wrapped(world)
+    const user = userEvent.setup()
+    render251(world, createSocket)
+    await waitFor(() => {
+      expect(document.querySelector('svg.world-map')).not.toBeNull()
+    })
+    // The second connection is being made, and its first state was built before the attack.
+    muteNext()
+    await reconnect(connection(all, 0), 2, all)
+    await waitFor(() => {
+      expect(connection(all, 1).held.length).toBeGreaterThan(0)
+    })
+    const before = connection(all, 1).held[0] ?? ''
+    await attackFrance(user)
+    act(() => {
+      connection(all, 1).deliver(before)
+    })
+    expect(screen.queryByText(/Je was te lang weg/)).toBeNull()
+    expect(screen.getByRole('button', { name: CELL })).toBeVisible()
+  })
+
+  it('says it when a connection made after the battle began says the world dropped it', async () => {
+    const world = fakeWorld({ world: shared(), token: getToken() })
+    const { all, createSocket } = wrapped(world)
+    const user = userEvent.setup()
+    render251(world, createSocket)
+    await waitFor(() => {
+      expect(document.querySelector('svg.world-map')).not.toBeNull()
+    })
+    // The page hears nothing of the attack on the first connection.
+    connection(all, 0).muted = true
+    await attackFrance(user)
+    // The world has another attack of yours meanwhile, and a connection made later says so.
+    const other = await world.api.attack(WORLD_ID, getToken(), 'LUX', null)
+    expect(other.ok).toBe(true)
+    await reconnect(connection(all, 0), 2, all)
+    await screen.findByRole('heading', { name: /Je was te lang weg/ })
+  })
+})
