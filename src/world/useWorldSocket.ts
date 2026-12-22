@@ -17,6 +17,8 @@ export interface WorldSocket {
   state: WorldState | null
   /** The number of the connection that said it, counting from 0: a state of a later one is newer than anything an earlier one began. */
   generation: number
+  /** The number of the connection that is open or being made now: what a battle that begins now is older than a state of a later one. */
+  connection: number
   /** The connection was there and is gone: it is being tried again. */
   lost: boolean
   send: (message: WorldClientMessage) => void
@@ -99,5 +101,11 @@ export function useWorldSocket(
 
   // Lost is a connection that was there, or one that could not be made at all.
   const lost = enabled && (connection === 'closed' || (connection === 'connecting' && attempt > 0))
-  return { state: told?.state ?? null, generation: told?.generation ?? 0, lost, send }
+  return {
+    state: told?.state ?? null,
+    generation: told?.generation ?? 0,
+    connection: attempt,
+    lost,
+    send,
+  }
 }

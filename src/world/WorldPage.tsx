@@ -216,14 +216,15 @@ export function WorldPage({
 
   // Whether the world has dropped the battle that is being played (it lapsed while you were away).
   // A state that lacks the battle only says so when it is newer than the battle: the one that has
-  // been seen with it, or one of a connection made after the battle began.
+  // been seen with it, or one of a connection made after the battle began (not one that was being
+  // made then, whose first state may have been built before the attack).
   const battleId = stage.kind === 'battle' ? stage.attack.id : null
   const [began, setBegan] = useState<{ id: string; generation: number; seen: boolean } | null>(null)
   if (battleId !== null && told) {
     if (began?.id !== battleId) {
       setBegan({
         id: battleId,
-        generation: socket.generation,
+        generation: socket.connection,
         seen: told.attack?.id === battleId,
       })
     } else if (!began.seen && told.attack?.id === battleId) {
