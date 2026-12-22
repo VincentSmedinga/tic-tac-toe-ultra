@@ -684,6 +684,7 @@ export const fy: Dictionary = {
   'world.card.own': 'Fan dy',
   'world.card.ownedBy': 'Fan {name}',
   'world.card.takenBy': 'Keazen troch {name}',
+  'world.card.near': 'Dit lân grinzget oan {country}, it lân fan {name}. Kies in oar lân.',
   'world.card.noAttack': 'Do kinst dit lân no net oanfalle.',
   'world.list.attack.title': 'Oanfalle',
   'world.list.attack.intro': {
@@ -696,6 +697,7 @@ export const fy: Dictionary = {
   'world.key.own': 'Fan dy',
   'world.key.open': 'Kinst oanfalle',
   'world.key.taken': 'Keazen',
+  'world.list.near': '{country}, net te kiezen: grinzget oan it lân fan {name}',
   'world.list.attackButton': 'Oanfalle',
   'world.list.chooseButton': 'Kies',
   'world.list.row': '{level} · {character}',
@@ -802,6 +804,7 @@ export const fy: Dictionary = {
   'room.world.map.chosen': '{map} Keazen: {chosen}.',
   'room.world.map.entry': '{country} troch {name}',
   'room.world.status.pickCountry': 'Kies it lân dêr’tst yn begjinst.',
+  'room.world.noCountry': 'Gjin lân frij dat do kieze kinst. Freegje immen in oar lân te nimmen.',
   'room.world.status.choosing': {
     one: '{names} kiest noch…',
     other: '{names} kieze noch…',
@@ -816,6 +819,7 @@ export const fy: Dictionary = {
   'room.world.going': 'De wrâld is begûn. Do giest dernei ta…',
   'problem.countryTaken': 'Dat lân hat in oar krekt keazen. Kies in oar lân.',
   'problem.countryNeeded': 'Noch net elkenien hat in lân.',
+  'problem.countryNear': 'Dat lân grinzget oan it lân fan in oar. Kies in oar lân.',
   'world.you': 'Do',
   'world.together.title': 'Wrâld mei {count}',
   'world.together.countries': {

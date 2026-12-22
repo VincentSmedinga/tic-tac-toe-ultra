@@ -96,6 +96,7 @@ const FINAL_PROBLEMS: readonly RoomProblem[] = [
 const SAID_ON_SCREEN: readonly ErrorCode[] = [
   'seat-taken',
   'country-taken',
+  'country-near',
   'country-needed',
   'world-failed',
 ]

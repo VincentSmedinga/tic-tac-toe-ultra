@@ -61,6 +61,7 @@ const PROBLEMS: Record<Exclude<RoomProblem, 'you-left'>, PlainKey> = {
   'waiting-for-opponent': 'problem.generic',
   'room-damaged': 'problem.generic',
   'country-taken': 'problem.countryTaken',
+  'country-near': 'problem.countryNear',
   'country-needed': 'problem.countryNeeded',
   'world-failed': 'world.setup.failed',
   'shape-needed': 'problem.shapeNeeded',

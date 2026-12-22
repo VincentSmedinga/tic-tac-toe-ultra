@@ -175,6 +175,14 @@ html[data-world] body {
   pointer-events: none;
 }
 
+/* Where nobody may begin, next to another player's country: hatched like the land outside. */
+.world-near {
+  stroke: var(--world-out-line);
+  stroke-width: 0.6px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
 .world-locked-line {
   fill: var(--world-out-line);
 }

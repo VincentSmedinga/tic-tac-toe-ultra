@@ -13,6 +13,7 @@ import {
   worldViewSchema,
 } from '../shared/world-protocol.ts'
 import type { Attack, NewWorld, WorldErrorCode, WorldSummary } from '../shared/world-protocol.ts'
+import type { Owner as WorldOwner } from '../shared/world/rules.ts'
 import type { Owner } from './archive-store.ts'
 import type { Finished } from './room-logic.ts'
 import { botShape, WorldSession } from './world-session.ts'
@@ -374,24 +375,38 @@ describe('refusals', () => {
 
   it('answers busy and locked for the countries of another player', async () => {
     const world = fakeWorld()
-    const made = createWorld(MAP, {
+    const apart: WorldMap = [
+      ...MAP,
+      { code: 'ZZA', level: 'easy', character: 'balanced', land: [], sea: [] },
+      { code: 'ZZB', level: 'easy', character: 'balanced', land: [], sea: [] },
+    ]
+    const made = createWorld(apart, {
       field: FIELD,
       players: [
-        { id: '1', shape: 'cross', name: '', country: 'AAA' },
-        { id: '2', shape: 'circle', name: '', country: 'BBB' },
+        { id: '1', shape: 'cross', name: '', country: 'ZZA' },
+        { id: '2', shape: 'circle', name: '', country: 'ZZB' },
       ],
       now: 0,
     })
     if (!made.ok) throw new Error(made.error)
+    // Players can't begin next to each other (#258); this is a world after some play.
+    const owners: Record<string, WorldOwner> = {
+      ...Object.fromEntries(
+        Object.entries(made.world.owners).filter(([code]) => !code.startsWith('ZZ')),
+      ),
+      AAA: { kind: 'player', id: '1' },
+      BBB: { kind: 'player', id: '2' },
+    }
+    const after = { ...made.world, owners }
     const tokens = { '1': `hash-of-${TOKEN}`, '2': `hash-of-${OTHER}` }
-    world.setData({ id: WORLD_ID, world: made.world, tokens, attacks: [] })
+    world.setData({ id: WORLD_ID, world: after, tokens, attacks: [] })
     // The other player isn't there, so their country is locked.
     expect(await refusal(world.session.attack(TOKEN, 'BBB'))).toBe('locked')
     // A battle of the other player's for DDD keeps it busy.
     world.setData({
       id: WORLD_ID,
       world: {
-        ...made.world,
+        ...after,
         fights: [
           { country: 'DDD', attacker: '2', defender: { kind: 'bot', country: 'DDD' }, since: 0 },
         ],

@@ -74,10 +74,37 @@ describe('the countries of a world', () => {
 describe('the countries when choosing where to begin', () => {
   it('are all open but the ones that are taken', () => {
     const view = viewChoice(WORLD_MAP, [{ country: 'DEU', shape: 'circle', name: 'Sanne' }])
-    expect(view.open).toHaveLength(46)
+    // Not Germany, and not its ten neighbours over land and sea (#258).
+    expect(view.open).toHaveLength(36)
     expect(view.states.get('DEU')?.open).toBe(false)
     expect(view.states.get('DEU')?.holder).toMatchObject({ kind: 'player', name: 'Sanne' })
     expect(view.mine).toEqual([])
+  })
+
+  it('close the countries that border a country that is taken, over land and over sea (#258)', () => {
+    const view = viewChoice(WORLD_MAP, [{ country: 'DEU', shape: 'circle', name: 'Sanne' }])
+    for (const code of ['BEL', 'NLD', 'POL', 'SWE']) {
+      expect(view.states.get(code)).toMatchObject({
+        open: false,
+        blocked: 'near',
+        near: { country: 'DEU', name: 'Sanne' },
+        holder: { kind: 'bot' },
+      })
+    }
+    expect(view.states.get('ESP')).toMatchObject({ open: true, blocked: null })
+    expect(view.states.get('ESP')?.near).toBeUndefined()
+    // A country that is taken is taken, not near.
+    expect(view.states.get('DEU')?.near).toBeUndefined()
+  })
+
+  it('leave the countries near a country open for the small map of the lobby', () => {
+    const view = viewChoice(WORLD_MAP, [{ country: 'DEU', shape: 'circle', name: 'Sanne' }], false)
+    expect(view.open).toHaveLength(46)
+    expect(view.states.get('BEL')?.near).toBeUndefined()
+  })
+
+  it('open every country when nobody has chosen yet', () => {
+    expect(viewChoice(WORLD_MAP).open).toHaveLength(47)
   })
 })
 
@@ -88,7 +115,7 @@ describe('the countries of the choose mode of the world screen', () => {
     const view = viewStart(WORLD_MAP, taken)
     expect(view.states.get('NLD')?.start).toBe('medium')
     expect(view.states.get('DEU')?.start).toBe('easy')
-    expect(view.open).toHaveLength(46)
+    expect(view.open).toHaveLength(36)
     expect([...view.states.values()].every((state) => state.start !== undefined)).toBe(true)
   })
 

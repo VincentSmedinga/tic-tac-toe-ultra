@@ -718,6 +718,7 @@ export const ro: Dictionary = {
   'world.card.own': 'A ta',
   'world.card.ownedBy': 'A lui {name}',
   'world.card.takenBy': 'Aleasă de {name}',
+  'world.card.near': 'Această țară se învecinează cu {country}, țara lui {name}. Alege altă țară.',
   'world.card.noAttack': 'Acum nu poți ataca această țară.',
   'world.list.attack.title': 'Atacă',
   'world.list.attack.intro': {
@@ -731,6 +732,7 @@ export const ro: Dictionary = {
   'world.key.own': 'A ta',
   'world.key.open': 'Poți ataca',
   'world.key.taken': 'Alese',
+  'world.list.near': '{country}, nu poate fi aleasă: se învecinează cu țara lui {name}',
   'world.list.attackButton': 'Atacă',
   'world.list.chooseButton': 'Alege',
   'world.list.row': '{level} · {character}',
@@ -845,6 +847,8 @@ export const ro: Dictionary = {
   'room.world.map.chosen': '{map} Alese: {chosen}.',
   'room.world.map.entry': '{country} de {name}',
   'room.world.status.pickCountry': 'Alege țara în care începi.',
+  'room.world.noCountry':
+    'Nu mai e nicio țară liberă pe care o poți alege. Roagă pe cineva să aleagă altă țară.',
   'room.world.status.choosing': {
     one: '{names} încă alege…',
     few: '{names} încă aleg…',
@@ -861,6 +865,7 @@ export const ro: Dictionary = {
   'room.world.going': 'Lumea a început. Te ducem acolo…',
   'problem.countryTaken': 'Altcineva tocmai a ales țara aceea. Alege alta.',
   'problem.countryNeeded': 'Încă nu au toți o țară.',
+  'problem.countryNear': 'Țara aceea se învecinează cu țara altcuiva. Alege alta.',
   'world.you': 'Tu',
   'world.together.title': 'Lume în {count}',
   'world.together.countries': {

@@ -296,6 +296,9 @@ export function WorldScreen(props: WorldScreenProps) {
         neighbours,
         easy: neighbours.filter((code) => levelOf(code) === 'easy').length,
       }
+      if (state.near) {
+        return { kind: 'near', country: state.near.country, by: state.near.name, ...start }
+      }
       return holder.kind === 'player'
         ? { kind: 'taken', by: holder.name, ...start }
         : { kind: 'start', ...start }

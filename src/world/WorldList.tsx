@@ -164,12 +164,17 @@ export function WorldList({
                 <span className="world-row-level">
                   {takenBy
                     ? t('world.card.takenBy', { name: takenBy })
-                    : state.start
-                      ? t(START_NAMES[state.start])
-                      : t('world.list.row', {
-                          level: t(LEVEL_NAMES[state.level]),
-                          character: t(CHARACTER_NAMES[state.character]),
-                        })}
+                    : state.near
+                      ? t('world.card.near', {
+                          country: countryName(t, state.near.country),
+                          name: state.near.name,
+                        })
+                      : state.start
+                        ? t(START_NAMES[state.start])
+                        : t('world.list.row', {
+                            level: t(LEVEL_NAMES[state.level]),
+                            character: t(CHARACTER_NAMES[state.character]),
+                          })}
                 </span>
                 {note && <span className="world-row-level">{note}</span>}
               </span>
@@ -177,12 +182,16 @@ export function WorldList({
                 type="button"
                 className="button world-row-button"
                 disabled={takenBy !== undefined}
+                aria-disabled={state.near ? true : undefined}
                 aria-label={
-                  choosing
-                    ? t('world.card.start', { country: name })
-                    : t('world.card.attack', { country: name })
+                  state.near
+                    ? t('world.list.near', { country: name, name: state.near.name })
+                    : choosing
+                      ? t('world.card.start', { country: name })
+                      : t('world.card.attack', { country: name })
                 }
                 onClick={() => {
+                  if (state.near) return
                   if (choosing) onChoose(code)
                   else onAttack(code)
                 }}

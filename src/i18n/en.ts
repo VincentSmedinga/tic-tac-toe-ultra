@@ -678,6 +678,7 @@ export const en: Dictionary = {
   'world.card.own': 'Yours',
   'world.card.ownedBy': '{name}’s',
   'world.card.takenBy': 'Chosen by {name}',
+  'world.card.near': 'This country borders {country}, the country of {name}. Choose another one.',
   'world.card.noAttack': 'You can’t attack this country right now.',
   'world.list.attack.title': 'Attack',
   'world.list.attack.intro': {
@@ -690,6 +691,7 @@ export const en: Dictionary = {
   'world.key.own': 'Yours',
   'world.key.open': 'You can attack',
   'world.key.taken': 'Chosen',
+  'world.list.near': '{country}, can’t be chosen: it borders the country of {name}',
   'world.list.attackButton': 'Attack',
   'world.list.chooseButton': 'Choose',
   'world.list.row': '{level} · {character}',
@@ -797,6 +799,8 @@ export const en: Dictionary = {
   'room.world.map.chosen': '{map} Chosen: {chosen}.',
   'room.world.map.entry': '{country} by {name}',
   'room.world.status.pickCountry': 'Choose the country you begin in.',
+  'room.world.noCountry':
+    'No country is free that you can choose. Ask somebody to take another country.',
   'room.world.status.choosing': {
     one: '{names} is still choosing…',
     other: '{names} are still choosing…',
@@ -811,6 +815,7 @@ export const en: Dictionary = {
   'room.world.going': 'The world has started. Taking you there…',
   'problem.countryTaken': 'Somebody else has just chosen that country. Choose another one.',
   'problem.countryNeeded': 'Not everybody has a country yet.',
+  'problem.countryNear': 'That country borders somebody else’s country. Choose another one.',
   'world.you': 'You',
   'world.together.title': 'World with {count}',
   'world.together.countries': {

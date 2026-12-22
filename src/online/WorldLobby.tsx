@@ -53,7 +53,7 @@ function ChosenMap({
   load: () => Promise<MapGeometry>
 }) {
   const { loaded } = useGeometry(load)
-  const states = useMemo(() => viewChoice(map, chosen).states, [map, chosen])
+  const states = useMemo(() => viewChoice(map, chosen, false).states, [map, chosen])
   if (loaded.status !== 'ready') return <div className="lobby-map" role="img" aria-label={label} />
   const { geometry } = loaded
   const size = { width: MAP_WIDTH, height: MAP_HEIGHT }
@@ -120,6 +120,13 @@ export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldL
       : []
   })
   const others = chosen.filter(({ country }) => country !== myCountry)
+
+  // Nothing to choose: every country is somebody's or borders somebody's (issue #258). Whoever has
+  // a country can still keep it, so this is for a seat that has none.
+  const noneLeft =
+    myCountry === undefined &&
+    viewChoice(WORLD_MAPS[mapId], others).open.length === 0 &&
+    state.lobby?.world === undefined
 
   const takenShapes: Partial<Record<ShapeId, string>> = {}
   for (const player of state.players) {
@@ -237,6 +244,11 @@ export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldL
         {t('world.setup.country.pick')}
       </button>
       <p className="field-tip">{t('room.world.tip')}</p>
+      {noneLeft && (
+        <p className="message" role="status">
+          {t('room.world.noCountry')}
+        </p>
+      )}
 
       {refused !== null && REFUSED[refused] !== undefined && (
         <p className="message" role="alert">
@@ -292,9 +304,13 @@ export function WorldLobby({ state, send, refused, load = loadWorldMap }: WorldL
 
 /** What the room refuses in this lobby, in words. */
 const REFUSED: Partial<
-  Record<ErrorCode, 'problem.countryTaken' | 'problem.countryNeeded' | 'world.setup.failed'>
+  Record<
+    ErrorCode,
+    'problem.countryTaken' | 'problem.countryNear' | 'problem.countryNeeded' | 'world.setup.failed'
+  >
 > = {
   'country-taken': 'problem.countryTaken',
+  'country-near': 'problem.countryNear',
   'country-needed': 'problem.countryNeeded',
   'world-failed': 'world.setup.failed',
 }

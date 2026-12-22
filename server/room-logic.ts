@@ -19,6 +19,7 @@ import type { ShapeId } from '../shared/shapes.ts'
 import type { SharedWorld } from '../shared/world-protocol.ts'
 import { WORLD_MAPS } from '../shared/world/maps.ts'
 import type { MapId } from '../shared/world/maps.ts'
+import { nearbyStart } from '../shared/world/rules.ts'
 import type { CountryCode, WorldMap } from '../shared/world/rules.ts'
 import type { Owner } from './archive-store.ts'
 
@@ -647,10 +648,18 @@ export function choose(room: RoomState, token: string, shape: ShapeId): Change {
   return ok({ ...room, seats: seats.map((other) => (other === holder ? moved : other)) })
 }
 
+/** The countries the other seats have chosen. */
+function theirCountries(lobby: WorldLobby, id: string): CountryCode[] {
+  return Object.entries(lobby.countries).flatMap(([other, country]) =>
+    other === id ? [] : [country],
+  )
+}
+
 /**
  * In a room for a world: chooses the country to begin in, or another one, until the world starts.
  * A country that isn't on the room's map is no message of ours; one somebody else has is
- * `country-taken`. A test may pass a small map (`only`) in place of the room's.
+ * `country-taken`; one that borders another seat's country, over land or sea, is `country-near`
+ * (issue #258). The seat's own country doesn't count, so it can choose it again or move away. A test may pass a small map (`only`) in place of the room's.
  */
 export function chooseCountry(
   room: RoomState,
@@ -669,6 +678,9 @@ export function chooseCountry(
     ([id, theirs]) => id !== seat.id && theirs === country,
   )
   if (taken) return fail('country-taken')
+  if (nearbyStart(map, country, theirCountries(lobby, seat.id)) !== null) {
+    return fail('country-near')
+  }
   return ok({ ...room, lobby: { ...lobby, countries: { ...lobby.countries, [seat.id]: country } } })
 }
 
@@ -684,6 +696,11 @@ function startWorld(room: RoomState, lobby: WorldLobby, token: string): Change {
   if (room.seats.length < PLAYER_LIMITS.min) return fail('not-enough-players')
   if (room.seats.some((seat) => seat.shape === undefined)) return fail('shape-needed')
   if (room.seats.some(({ id }) => lobby.countries[id] === undefined)) return fail('country-needed')
+  const map = WORLD_MAPS[lobby.map ?? DEFAULT_MAP]
+  const chosen = room.seats.flatMap(({ id }) => lobby.countries[id] ?? [])
+  if (chosen.some((country) => nearbyStart(map, country, chosen) !== null)) {
+    return fail('country-near')
+  }
   return ok({ ...room, lobby: { ...lobby, starting: true } })
 }
 

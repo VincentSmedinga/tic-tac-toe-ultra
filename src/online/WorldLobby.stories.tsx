@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { StateMessage } from '../../shared/protocol.ts'
 import type { MapId } from '../../shared/world/maps.ts'
 import { Screen } from '../styleguide/Screen.tsx'
+import { dominatingCountries } from './testCountries.ts'
 import { WorldLobby } from './WorldLobby.tsx'
 
 /**
@@ -78,4 +79,31 @@ export const AsiaWithCountries: Story = {
 /** Somebody else was a moment earlier with the country you picked. */
 export const CountryTaken: Story = {
   args: { state: lobby([anna, sanne], { O: 'ESP' }), refused: 'country-taken' },
+}
+
+/** The country you picked borders the country of another player (#258): the room said no. */
+export const CountryNear: Story = {
+  args: { state: lobby([anna, sanne], { O: 'DEU' }), refused: 'country-near' },
+}
+
+/**
+ * Every country is somebody's or borders somebody's (#258), so the seat without a country has none
+ * left to choose. More players than a room has seats, only to show the message.
+ */
+export const NoCountryLeft: Story = {
+  args: {
+    state: (() => {
+      const countries = dominatingCountries()
+      const others: Player[] = countries.map((_, index) => ({
+        id: `p${String(index)}`,
+        name: `Speler ${String(index + 1)}`,
+        shape: 'circle',
+        connected: true,
+      }))
+      return lobby(
+        [anna, ...others],
+        Object.fromEntries(countries.map((country, index) => [`p${String(index)}`, country])),
+      )
+    })(),
+  },
 }

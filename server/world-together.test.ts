@@ -17,6 +17,7 @@ import type {
   WorldState,
   WorldSummary,
 } from '../shared/world-protocol.ts'
+import type { Owner as WorldOwner } from '../shared/world/rules.ts'
 import type { Owner } from './archive-store.ts'
 import { AWAY_MS, STAND_IN_AWAY_MS } from './room-logic.ts'
 import type { Finished, HouseSeat } from './room-logic.ts'
@@ -35,6 +36,10 @@ const MAP: WorldMap = [
   { code: 'BBB', level: 'medium', character: 'defender', land: ['AAA', 'CCC'], sea: [] },
   { code: 'CCC', level: 'hard', character: 'wild', land: ['BBB'], sea: [] },
   { code: 'DDD', level: 'easy', character: 'attacker', land: [], sea: ['AAA'] },
+  // Countries that touch nothing: a shared world is made with its players apart (#258).
+  { code: 'ZZA', level: 'easy', character: 'balanced', land: [], sea: [] },
+  { code: 'ZZB', level: 'easy', character: 'balanced', land: [], sea: [] },
+  { code: 'ZZC', level: 'easy', character: 'balanced', land: [], sea: [] },
 ]
 
 const FIELD = { width: 7, height: 7, winLength: 5 }
@@ -136,10 +141,57 @@ class FakeWorldHost implements WorldHost {
   }
 }
 
+/** The countries that touch nothing, in which the players of `shared` begin. */
+const ZEES = ['ZZA', 'ZZB', 'ZZC']
+
+/**
+ * A shared world as it is a while after it began. The rules don't let players begin next to each
+ * other (#258), so the world is made with the players apart, in ZZA, ZZB, …, and then each player
+ * is put in the country the test wants: the position of a world that has been played.
+ */
 async function shared(settings: SharedWorld = THREE) {
+  const made = await sharedApart(settings)
+  const data = made.host.data
+  if (data === null) throw new Error('no world')
+  made.host.data = placed(
+    data,
+    settings.players.map(({ country }, index) => ({
+      id: String(index + 1),
+      from: ZEES[index] ?? 'ZZA',
+      country,
+    })),
+  )
+  return made
+}
+
+/** The world with these players moved from the country they began in to another one. */
+function placed(
+  data: WorldData,
+  moves: readonly { id: string; from: string; country: string }[],
+): WorldData {
+  const owners: Record<string, WorldOwner> = { ...data.world.owners }
+  for (const { id, from, country } of moves) {
+    owners[from] = { kind: 'bot', country: from }
+    owners[country] = { kind: 'player', id }
+  }
+  const players = data.world.players.map((player) => {
+    const move = moves.find(({ id }) => id === player.id)
+    return move ? { ...player, country: move.country } : player
+  })
+  return { ...data, world: { ...data.world, owners, players } }
+}
+
+/** A shared world as it is made: the players begin apart, in ZZA, ZZB, … */
+async function sharedApart(settings: SharedWorld = THREE) {
   const host = new FakeWorldHost()
   const session = new WorldSession(host, MAP)
-  expect(await session.createTogether(WORLD_ID, settings)).toEqual({ ok: true })
+  const apart = settings.players.map((player, index) => ({
+    ...player,
+    country: ZEES[index] ?? 'ZZA',
+  }))
+  expect(await session.createTogether(WORLD_ID, { ...settings, players: apart })).toEqual({
+    ok: true,
+  })
   return { host, session }
 }
 
@@ -485,10 +537,14 @@ describe('the challenge', () => {
       field: FIELD,
       players: [
         { token: ANNA, name: 'Anna', shape: 'cross', country: 'TUR' },
-        { token: BAS, name: 'Bas', shape: 'heart', country: 'IRN' },
+        { token: BAS, name: 'Bas', shape: 'heart', country: 'JPN' },
       ],
     }
     expect(await session.createTogether(WORLD_ID, asia)).toEqual({ ok: true })
+    // Players can't begin next to each other (#258): Bas has moved to Iran since.
+    const data = host.data
+    if (data === null) throw new Error('no world')
+    host.data = placed(data, [{ id: '2', from: 'JPN', country: 'IRN' }])
     const world = { host, session }
     await join(world, 'anna', ANNA)
     await join(world, 'bas', BAS)
@@ -660,7 +716,7 @@ describe('a battle between two players', () => {
 
 describe('the summary of a shared world for the archive', () => {
   it('names every player with the hash of their token, so each of them finds the world', async () => {
-    const { host } = await shared()
+    const { host } = await sharedApart()
     expect(host.summaries).toHaveLength(1)
     expect(host.summaries[0]?.owners).toEqual([
       { token: `hash-of-${ANNA}`, player: '1' },
@@ -668,9 +724,9 @@ describe('the summary of a shared world for the archive', () => {
       { token: `hash-of-${CEES}`, player: '3' },
     ])
     expect(host.summaries[0]?.summary.players).toEqual([
-      { id: '1', name: 'Anna', shape: 'cross', country: 'AAA', lives: 3, countries: 1 },
-      { id: '2', name: 'Bas', shape: 'heart', country: 'BBB', lives: 3, countries: 1 },
-      { id: '3', name: 'Cees', shape: 'circle', country: 'CCC', lives: 3, countries: 1 },
+      { id: '1', name: 'Anna', shape: 'cross', country: 'ZZA', lives: 3, countries: 1 },
+      { id: '2', name: 'Bas', shape: 'heart', country: 'ZZB', lives: 3, countries: 1 },
+      { id: '3', name: 'Cees', shape: 'circle', country: 'ZZC', lives: 3, countries: 1 },
     ])
   })
 

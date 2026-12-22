@@ -1341,14 +1341,25 @@ describe('a room for a world', () => {
     expect(host.lastState('b').lobby).toEqual({ map: 'europe', countries: { X: 'NLD' } })
     say(session, 'b', { type: 'choose-country', country: 'NLD' })
     expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'country-taken' })
-    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    say(session, 'b', { type: 'choose-country', country: 'POL' })
     say(session, 'a', { type: 'choose-country', country: 'FRA' })
     expect(host.lastState('a').lobby).toEqual({
       map: 'europe',
-      countries: { X: 'FRA', O: 'BEL' },
+      countries: { X: 'FRA', O: 'POL' },
     })
     // No game: the room waits for its world.
     expect(host.lastState('a').config).toBeUndefined()
+  })
+
+  it('tells a seat who picks a country next to another one, and keeps the first pick (#258)', () => {
+    const { host, session } = lobby()
+    say(session, 'a', { type: 'choose-country', country: 'NLD' })
+    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'country-near' })
+    expect(host.lastState('b').lobby).toEqual({ map: 'europe', countries: { X: 'NLD' } })
+    // Over sea too: the Netherlands and Denmark.
+    say(session, 'b', { type: 'choose-country', country: 'DNK' })
+    expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'country-near' })
   })
 
   it('makes the world when the first seat starts, with the people in seat order', async () => {
@@ -1358,7 +1369,7 @@ describe('a room for a world', () => {
     expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'not-host' })
     say(session, 'a', { type: 'start' })
     expect(host.received('a').at(-1)).toEqual({ type: 'error', error: 'country-needed' })
-    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    say(session, 'b', { type: 'choose-country', country: 'POL' })
     await saying(session, 'a', { type: 'start' })
     expect(host.worlds).toEqual([
       {
@@ -1366,14 +1377,14 @@ describe('a room for a world', () => {
         field: FIELD,
         players: [
           { token: TOKEN_X, name: 'Anna', shape: 'cross', country: 'NLD' },
-          { token: TOKEN_O, name: '', shape: 'circle', country: 'BEL' },
+          { token: TOKEN_O, name: '', shape: 'circle', country: 'POL' },
         ],
       },
     ])
     for (const socket of ['a', 'b']) {
       expect(host.lastState(socket).lobby).toEqual({
         map: 'europe',
-        countries: { X: 'NLD', O: 'BEL' },
+        countries: { X: 'NLD', O: 'POL' },
         world: 'world-1',
       })
     }
@@ -1382,7 +1393,7 @@ describe('a room for a world', () => {
   it('closes the lobby from the start: no new person, country or shape, and no second world', async () => {
     const { host, session } = lobby()
     say(session, 'a', { type: 'choose-country', country: 'NLD' })
-    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    say(session, 'b', { type: 'choose-country', country: 'POL' })
     const starting = saying(session, 'a', { type: 'start' })
     // While the world is being made.
     say(session, 'a', { type: 'start' })
@@ -1405,13 +1416,13 @@ describe('a room for a world', () => {
   it('opens the lobby again when the world could not be made', async () => {
     const { host, session } = lobby()
     say(session, 'a', { type: 'choose-country', country: 'NLD' })
-    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    say(session, 'b', { type: 'choose-country', country: 'POL' })
     host.world = null
     await saying(session, 'a', { type: 'start' })
     expect(host.received('a').at(-1)).toEqual({ type: 'error', error: 'world-failed' })
     expect(host.lastState('b').lobby).toEqual({
       map: 'europe',
-      countries: { X: 'NLD', O: 'BEL' },
+      countries: { X: 'NLD', O: 'POL' },
     })
     host.world = 'world-2'
     await saying(session, 'a', { type: 'start' })
@@ -1485,7 +1496,7 @@ describe('a room a house made for a world', () => {
   it('starts the world when the first seat says so, and tells the house where it is', async () => {
     const { host, session } = houseLobby()
     say(session, 'a', { type: 'choose-country', country: 'NLD' })
-    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    say(session, 'b', { type: 'choose-country', country: 'POL' })
     await saying(session, 'b', { type: 'start' })
     expect(host.received('b').at(-1)).toEqual({ type: 'error', error: 'not-host' })
     expect(host.reports).toEqual([])
@@ -1498,7 +1509,7 @@ describe('a room a house made for a world', () => {
   it('tells the house nothing while the world is not made, and a room of no house never', async () => {
     const { host, session } = houseLobby()
     say(session, 'a', { type: 'choose-country', country: 'NLD' })
-    say(session, 'b', { type: 'choose-country', country: 'BEL' })
+    say(session, 'b', { type: 'choose-country', country: 'POL' })
     host.world = null
     await saying(session, 'a', { type: 'start' })
     expect(host.reports).toEqual([])
@@ -1511,7 +1522,7 @@ describe('a room a house made for a world', () => {
     say(other, 'a', { type: 'join', token: TOKEN_X, name: 'Anna', shape: 'cross' })
     say(other, 'b', { type: 'join', token: TOKEN_O, shape: 'circle' })
     say(other, 'a', { type: 'choose-country', country: 'NLD' })
-    say(other, 'b', { type: 'choose-country', country: 'BEL' })
+    say(other, 'b', { type: 'choose-country', country: 'POL' })
     await saying(other, 'a', { type: 'start' })
     expect(plain.reports).toEqual([])
   })

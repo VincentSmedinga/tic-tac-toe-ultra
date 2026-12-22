@@ -35,7 +35,7 @@ const cell = (page: Page, row: number, col: number) =>
 test('two players start a world from a room, one attacks the other, who defends, and both see how it ends', async ({
   browser,
 }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(150_000)
   const anna = await newPlayer(browser, 'Anna')
   const errors: string[] = []
   anna.on('pageerror', (error) => errors.push(error.message))
@@ -59,7 +59,25 @@ test('two players start a world from a room, one attacks the other, who defends,
   await bo.getByRole('button', { name: 'cirkel', exact: true }).click()
   await expect(bo.locator('.lobby-countries')).toContainText('AnnaNederland')
   await expect(anna.getByText('Bo kiest nog…')).toBeVisible()
-  await chooseCountry(bo, 'België')
+  // Nobody begins next to another player: Belgium borders the Netherlands, so Bo can't take it,
+  // and the list says why. France is far enough.
+  await bo.getByRole('button', { name: 'Kies op de kaart' }).click()
+  await bo
+    .getByRole('dialog', { name: 'Kies je land' })
+    .getByRole('button', { name: 'Lijst' })
+    .click()
+  const belgium = bo
+    .getByRole('dialog', { name: 'Alle landen' })
+    .getByRole('listitem')
+    .filter({ hasText: 'België' })
+  await expect(belgium).toContainText('Dit land grenst aan Nederland, het land van Anna.')
+  await expect(belgium.getByRole('button')).toHaveAttribute('aria-disabled', 'true')
+  await bo
+    .getByRole('dialog', { name: 'Alle landen' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Frankrijk' })
+    .getByRole('button')
+    .click()
   await expect(bo.getByText('Wachten tot Anna de wereld start…')).toBeVisible()
 
   // Everybody has a shape and a country: Anna starts, and both are sent to the world.
@@ -72,24 +90,49 @@ test('two players start a world from a room, one attacks the other, who defends,
   await expect(annaWorld.getByText('Bo is er.')).toBeVisible()
   await expect(boWorld.getByText('Anna is er.')).toBeVisible()
 
-  // Anna attacks Belgium; Bo is asked to defend it, and does.
+  // Anna wins Belgium from its bot first, which borders France. How well she plays is not what this
+  // test is about, so the game is handed in through the world's own API, as the page does: a legal
+  // game that she wins along the top row (the world checks the moves are legal, not the bot's play).
+  const id = new URL(anna.url()).pathname.split('/').pop() ?? ''
+  const token = await anna.evaluate<string>(
+    "window.localStorage.getItem('tic-tac-toe-ultra.token') ?? ''",
+  )
+  const headers = { 'X-Player-Token': token }
+  const begun = await anna.request.post(`/api/worlds/${id}/attacks`, {
+    headers,
+    data: { country: 'BEL' },
+  })
+  expect(begun.ok()).toBe(true)
+  const attack = (await begun.json()) as { id: string; shapes: [string, string] }
+  // Her five along the top row, the bot's five-minus-one along the bottom row, in turn.
+  const cells = [[0, 0], [0, 6], [1, 0], [1, 6], [2, 0], [2, 6], [3, 0], [3, 6], [4, 0]] // prettier-ignore
+  const moves = cells.map(([x, y], index) => ({ player: attack.shapes[index % 2], x, y }))
+  const handedIn = await anna.request.post(`/api/worlds/${id}/attacks/${attack.id}`, {
+    headers,
+    data: { moves },
+  })
+  expect(handedIn.ok()).toBe(true)
+  await anna.reload()
+  await expect(annaWorld.getByRole('listitem', { name: 'Jij: 2 landen' })).toBeVisible()
+
+  // Anna attacks France, which is Bo's; Bo is asked to defend it, and does.
   await annaWorld.getByRole('button', { name: 'Lijst' }).click()
   await anna
     .getByRole('dialog', { name: 'Aanvallen' })
-    .getByRole('button', { name: 'Val België aan' })
+    .getByRole('button', { name: 'Val Frankrijk aan' })
     .click()
-  const challenge = bo.getByRole('alertdialog', { name: 'Anna valt België aan!' })
+  const challenge = bo.getByRole('alertdialog', { name: 'Anna valt Frankrijk aan!' })
   await expect(challenge).toContainText(
     'Doe je niets, dan verdedigt over een minuut een bot voor je',
   )
   await expect(annaWorld.getByText('Bo beslist…')).toBeVisible()
-  const defend = challenge.getByRole('button', { name: 'Verdedig België' })
+  const defend = challenge.getByRole('button', { name: 'Verdedig Frankrijk' })
   await expect(defend).toBeFocused()
   await defend.click()
 
   // The battle, in its room: Anna attacks and begins, and wins on the top row.
-  await expect(anna.getByRole('heading', { name: 'Aanval op België' })).toBeVisible()
-  await expect(bo.getByRole('heading', { name: 'Aanval op België' })).toBeVisible()
+  await expect(anna.getByRole('heading', { name: 'Aanval op Frankrijk' })).toBeVisible()
+  await expect(bo.getByRole('heading', { name: 'Aanval op Frankrijk' })).toBeVisible()
   for (const col of [1, 2, 3, 4]) {
     await cell(anna, 1, col).click()
     await expect(cell(bo, 1, col)).toHaveAccessibleName(`Rij 1, kolom ${col.toString()}: kruis`)
@@ -99,11 +142,11 @@ test('two players start a world from a room, one attacks the other, who defends,
   await cell(anna, 1, 5).click()
 
   // Each reads the result in their own words, and goes back to the map.
-  await expect(anna.getByRole('heading', { name: 'België is van jou!' })).toBeVisible()
-  await expect(bo.getByRole('heading', { name: 'Anna verovert België.' })).toBeVisible()
+  await expect(anna.getByRole('heading', { name: 'Frankrijk is van jou!' })).toBeVisible()
+  await expect(bo.getByRole('heading', { name: 'Anna verovert Frankrijk.' })).toBeVisible()
   await expect(anna.getByRole('button', { name: 'Nog een keer' })).toHaveCount(0)
   await anna.getByRole('button', { name: 'Terug naar de kaart' }).click()
-  await expect(annaWorld.getByRole('listitem', { name: 'Jij: 2 landen' })).toBeVisible()
+  await expect(annaWorld.getByRole('listitem', { name: 'Jij: 3 landen' })).toBeVisible()
   await expect(annaWorld.getByRole('listitem', { name: 'Bo: 0 landen' })).toBeVisible()
 
   // Bo has no country left: the world is over for Bo, who can still look at it.
@@ -112,6 +155,6 @@ test('two players start a world from a room, one attacks the other, who defends,
     bo.getByRole('heading', { name: 'Je hebt geen landen meer. Voor jou is de wereld voorbij.' }),
   ).toBeVisible()
   await bo.getByRole('button', { name: 'Bekijk de kaart' }).click()
-  await expect(boWorld.getByRole('listitem', { name: 'Anna: 2 landen' })).toBeVisible()
+  await expect(boWorld.getByRole('listitem', { name: 'Anna: 3 landen' })).toBeVisible()
   expect(errors).toEqual([])
 })

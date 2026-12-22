@@ -689,6 +689,7 @@ export const nl = {
   'world.card.own': 'Van jou',
   'world.card.ownedBy': 'Van {name}',
   'world.card.takenBy': 'Gekozen door {name}',
+  'world.card.near': 'Dit land grenst aan {country}, het land van {name}. Kies een ander land.',
   'world.card.noAttack': 'Je kunt dit land nu niet aanvallen.',
   'world.list.attack.title': 'Aanvallen',
   'world.list.attack.intro': {
@@ -701,6 +702,7 @@ export const nl = {
   'world.key.own': 'Van jou',
   'world.key.open': 'Kun je aanvallen',
   'world.key.taken': 'Gekozen',
+  'world.list.near': '{country}, niet te kiezen: grenst aan het land van {name}',
   'world.list.attackButton': 'Aanvallen',
   'world.list.chooseButton': 'Kies',
   'world.list.row': '{level} · {character}',
@@ -808,6 +810,8 @@ export const nl = {
   'room.world.map.chosen': '{map} Gekozen: {chosen}.',
   'room.world.map.entry': '{country} door {name}',
   'room.world.status.pickCountry': 'Kies het land waar je in begint.',
+  'room.world.noCountry':
+    'Geen land vrij dat je kunt kiezen. Vraag iemand een ander land te nemen.',
   'room.world.status.choosing': {
     one: '{names} kiest nog…',
     other: '{names} kiezen nog…',
@@ -822,6 +826,7 @@ export const nl = {
   'room.world.going': 'De wereld is begonnen. Je gaat ernaartoe…',
   'problem.countryTaken': 'Dat land heeft iemand anders net gekozen. Kies een ander land.',
   'problem.countryNeeded': 'Nog niet iedereen heeft een land.',
+  'problem.countryNear': 'Dat land grenst aan het land van iemand anders. Kies een ander land.',
   'world.you': 'Jij',
   'world.together.title': 'Wereld met {count}',
   'world.together.countries': {

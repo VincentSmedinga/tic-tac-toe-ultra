@@ -1095,6 +1095,25 @@ How it works is in [architecture/house.md](architecture/house.md), Inviting to a
   Why: the house knows a world's id, field and players from its invitation, but a world goes on for days without the house; asking `GET /api/worlds/:id`, which anybody with the id may, needs no new report from the world to the house.
   Alternatives: the world reporting its end to the house that started it (a new call between Durable Objects and a house id kept in every world); the house asking the archive's summaries.
 
+### Beginning apart (#258)
+
+How it works is in [architecture/world.md](architecture/world.md), Rules and The world screen, and [architecture/server.md](architecture/server.md), A room for a world.
+Decided with Vincent on 2026-12-22.
+
+- **In a shared world nobody may begin in a country that borders another player's country, over land or over sea** (2026-12-22, #258).
+  Why: an attack already works over sea, so otherwise a player could be attacked on the first move.
+  Alternative: land borders only.
+- **A blocked country is hatched and can't be chosen, and its card says why** (2026-12-22, #258).
+  Why: the player sees at once what is possible and why, with no refusal after a tap.
+  Alternatives: leave it choosable and refuse afterwards; hide it.
+- **No extra rule for a dead end** (2026-12-22, #258).
+  Why: with at most eight players on maps of 47 and 48 countries it is very unlikely, and any seat can change its pick; the lobby only says that no country is left for a seat.
+  Alternative: refuse a pick that would trap a later seat, which is complex for a case that hardly occurs.
+- **The server decides simultaneous picks, in the order it receives them, with the refusal `country-near`** (2026-12-22, #258).
+  Why: the server is authoritative.
+- **The rule applies when choosing and when a world is made, not to worlds that exist** (2026-12-22, #258).
+  Why: nothing is migrated, and a player in a running world can't be moved.
+
 ## The world screen
 
 Issue #155, part of #151. How it works is in [architecture/world.md](architecture/world.md), The world screen.

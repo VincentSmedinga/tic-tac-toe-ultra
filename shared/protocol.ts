@@ -192,6 +192,8 @@ export const errorCodeSchema = z.enum([
   'not-enough-players',
   /** In a room for a world: somebody else begins in that country. */
   'country-taken',
+  /** In a room for a world: that country borders the country of another player. */
+  'country-near',
   /** In a room for a world: somebody has no country yet, so the world can't start. */
   'country-needed',
   /** In a room for a world: the world couldn't be made; starting can be tried again. */

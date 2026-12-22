@@ -80,6 +80,10 @@ export function WorldMapView({
     return holder?.kind === 'player' && holder.away
   })
 
+  // Where nobody may begin, because it borders the country of another player: hatched like the land
+  // outside the world, but still a place to tap, for the card says why.
+  const near = codes.filter((code) => states.get(code)?.near !== undefined)
+
   const select = (event: MouseEvent<SVGSVGElement>) => {
     const target = event.target instanceof Element ? event.target.closest('[data-code]') : null
     onSelect(target?.getAttribute('data-code') ?? null, 'pointer')
@@ -172,6 +176,16 @@ export function WorldMapView({
             data-code={code}
             d={geometry.land[code]?.d}
             fill={`url(#locked-${id})`}
+          />
+        ))}
+
+        {near.map((code) => (
+          <path
+            key={code}
+            className="world-near"
+            data-code={code}
+            d={geometry.land[code]?.d}
+            fill={`url(#hatch-${id})`}
           />
         ))}
 
