@@ -12,6 +12,7 @@ import type { Team } from '../replay/team.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import type { ShapeId } from '../shapes/shapes.ts'
 import { navigate } from '../online/route.ts'
+import { recordGame } from '../stats/playStyleRecord.ts'
 import { useScrollToTop } from '../online/scroll.ts'
 import { Board } from './Board.tsx'
 import type { Squire } from './Board.tsx'
@@ -205,6 +206,8 @@ interface LocalPlayProps {
   bots?: Bots
   /** Set when the game is a battle of a world: there is no rematch or going back to the choices. */
   battle?: BattleOptions
+  /** The shape of the person whose game this device keeps for their play style, if anybody's. */
+  recordAs?: ShapeId
   onChooseAgain: () => void
 }
 
@@ -212,7 +215,15 @@ interface LocalPlayProps {
  * A game on this screen alone, from the first move to the next round: between people who share the
  * screen, or against bots. The engine runs here; nothing is sent or kept anywhere.
  */
-export function LocalPlay({ shapes, field, tools, bots, battle, onChooseAgain }: LocalPlayProps) {
+export function LocalPlay({
+  shapes,
+  field,
+  tools,
+  bots,
+  battle,
+  recordAs,
+  onChooseAgain,
+}: LocalPlayProps) {
   // The sides that have a helper: the shapes of the helpers among the bots.
   const helpers = shapes.filter((shape) => botAt(bots, shape, true) !== undefined)
   const [{ game }, dispatch] = useReducer(reducer, undefined, () =>
@@ -242,6 +253,14 @@ export function LocalPlay({ shapes, field, tools, bots, battle, onChooseAgain }:
   useEffect(() => {
     if (over) handIn()
   }, [over])
+  // The device keeps a finished game of its player, to tell how they play; the same game only once.
+  const keep = useEffectEvent(() => {
+    if (recordAs !== undefined)
+      recordGame({ config: game.config, moves: game.moves, seat: recordAs })
+  })
+  useEffect(() => {
+    if (over) keep()
+  }, [over, game])
   /** What a player is called in the row of the full screen mode. */
   const rowName = (shape: ShapeId) => {
     if (!bots) return names.nameOf(shape)

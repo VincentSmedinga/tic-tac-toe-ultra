@@ -651,6 +651,25 @@ export const fy: Dictionary = {
   'ownStats.unknown':
     'Fan {games} is net mear bekend oft do wûnst; dy telle allinnich mei as spile.',
 
+  // How you play (docs/architecture/computer.md, Reading a player).
+  'style.title': 'Sa spylje do',
+  'style.character': 'Liket it measte op it karakter {character}.',
+  'style.characterUnsure': 'Liket it measte op it karakter {character}, mar dat is noch net wis.',
+  'style.level.easy': 'Spilet as in Maklike bot.',
+  'style.level.medium': 'Spilet as in Gemiddelde bot.',
+  'style.level.hard': 'Spilet as in Dreechse bot.',
+  'style.basis': 'Basearre op dyn lêste {games}.',
+  'style.basisPreliminary': 'Foarriedich: basearre op dyn lêste {games}.',
+  'style.guess': 'Dit is in gok, gjin oardiel: it hinget ôf fan hoe de bots spylje.',
+  'style.play': 'Spylje tsjin in bot dy’t sa spilet',
+  'style.clear': 'Wiskje myn spylstyl',
+  'style.clearHelp':
+    'Dit apparaat bewarret dyn lêste acht spultsjes om te sjen hoe’t do spilest. Se geane nergens hinne.',
+  'style.who.legend': 'Wa bisto?',
+  'style.who.hint': 'Sa sjocht dit apparaat hoe’t do spilest.',
+  'style.who.player': 'Spiler {number} ({shape})',
+  'style.who.nobody': 'Nimmen fan ús',
+
   // The world (docs/architecture/world.md): the map screen.
   'world.title': 'Wrâld',
   'world.choose.title': 'Kies dyn lân',

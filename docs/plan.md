@@ -439,6 +439,33 @@ Issue #138, which also finishes #52. How it works is in [architecture/server.md]
   Why: a room with a bot always has at least three players, where every move took at most 2.2 ms on an M5; whether the Free plan gives a Durable Object 10 ms or 30 s per invocation is unclear in Cloudflare's documentation, so the measurement decides whether anything is needed. The measurement is still to come in #138 and goes in [architecture/server.md](architecture/server.md).
   Alternative: playing `hard` as `medium` in a room.
 
+### Reading a player (#257)
+
+A card "Zo speel jij" guesses which character and level of the computer a person plays like, from their last eight games. How it reads is in [architecture/computer.md](architecture/computer.md), Reading a player.
+
+- **The device keeps its own last eight games and the character is worked out there; nothing goes to the server** (2026-12-22, #257).
+  Why: games against bots and on one screen are most of what people play and exist only in the app, so the archive alone would take too long to give a character; keeping it on the device adds no privacy surface and needs no new API. It is lost with the device's storage and not shared between devices.
+  Alternatives: reading only the archived online games; a profile kept on the server.
+- **The closest existing character and level, no free weights** (2026-12-22, #257).
+  Why: readable ("je speelt als een Bouwer") and the bots are already tested for balance.
+  Alternative: a personal character with its own weights.
+- **First shown to the player, with a bot that plays like them; the player's own country and a squire later** (2026-12-22, #257).
+  Why: a small step that shows whether the idea works.
+- **On one screen the player says which seat is theirs ("Wie ben jij?"), and "Niemand van ons" is on until they have said** (2026-12-22, #257; the default 2026-12-23).
+  Why: the app can't tell who sits where, and a wrong seat would give a wrong character, so nothing is kept until somebody says who they are; Start stays one tap.
+  Alternatives: the first seat only (often wrong); not counting games with more than one person.
+- **The card is a guess, not a verdict** (2026-12-23, #257).
+  Why: from eight bot games the character is read right 60 to 65 % of the time (chance 20 %), 97 % at `medium` and 35 to 48 % at `easy` and `hard`, and people are noisier; the level tells how many wins and blocks are missed, not strength, so it is worded as playing like a bot, and "nog niet zeker" is added at `easy` and `hard`.
+  Alternatives: showing the character only at `medium` (hides it for the easy and hard players, most children and strong players); asking for more games.
+- **The last eight finished games that can be read, at least three to show anything, marked "voorlopig" below eight** (2026-12-22, #257).
+  Why: under three the guess is too poor; a game with fewer than five own moves (three on 3 × 3) says too little.
+- **Games with the eraser and the bomb, or with helpers, are not read** (2026-12-23, #257).
+  Why: the characters know nothing of tools or helpers and the research did not measure them.
+  Alternative: reading their plain marks (untested, so unknown how it reads).
+- **The tables a reading compares with are made by a script from bots and kept in the repository** (2026-12-23, #257).
+  Why: the numbers are reproducible and a change to a taste or a level shows as a change in them; they pool the fields, which reads `hard` a little worse than one table per field (48 % against 68 % for the character) but keeps the file small.
+  Alternative: weights worked out in the app from the games on the spot (nothing to compare with).
+
 ## Bom en gum
 
 Every player has one bomb and one eraser per game (#224).

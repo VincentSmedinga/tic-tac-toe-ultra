@@ -645,6 +645,26 @@ export const en: Dictionary = {
   'ownStats.unknown':
     'For {games} it is no longer known whether you won; they only count as played.',
 
+  // How you play (docs/architecture/computer.md, Reading a player).
+  'style.title': 'How you play',
+  'style.character': 'Looks most like the {character} character.',
+  'style.characterUnsure':
+    'Looks most like the {character} character, but that is not certain yet.',
+  'style.level.easy': 'Plays like an Easy bot.',
+  'style.level.medium': 'Plays like a Medium bot.',
+  'style.level.hard': 'Plays like a Hard bot.',
+  'style.basis': 'Based on your last {games}.',
+  'style.basisPreliminary': 'Preliminary: based on your last {games}.',
+  'style.guess': 'This is a guess, not a verdict: it depends on how the bots play.',
+  'style.play': 'Play a bot that plays like this',
+  'style.clear': 'Erase my play style',
+  'style.clearHelp':
+    'This device keeps your last eight games to see how you play. They go nowhere.',
+  'style.who.legend': 'Who are you?',
+  'style.who.hint': 'This is how this device sees how you play.',
+  'style.who.player': 'Player {number} ({shape})',
+  'style.who.nobody': 'None of us',
+
   // The world (docs/architecture/world.md): the map screen.
   'world.title': 'World',
   'world.choose.title': 'Choose your country',

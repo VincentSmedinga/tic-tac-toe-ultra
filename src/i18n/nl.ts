@@ -656,6 +656,26 @@ export const nl = {
   'ownStats.unknown':
     'Van {games} is niet meer bekend of je won; die tellen alleen mee als gespeeld.',
 
+  // How you play (docs/architecture/computer.md, Reading a player).
+  'style.title': 'Zo speel jij',
+  'style.character': 'Lijkt het meest op het karakter {character}.',
+  'style.characterUnsure':
+    'Lijkt het meest op het karakter {character}, maar dat is nog niet zeker.',
+  'style.level.easy': 'Speelt als een Makkelijke bot.',
+  'style.level.medium': 'Speelt als een Gemiddelde bot.',
+  'style.level.hard': 'Speelt als een Moeilijke bot.',
+  'style.basis': 'Gebaseerd op je laatste {games}.',
+  'style.basisPreliminary': 'Voorlopig: gebaseerd op je laatste {games}.',
+  'style.guess': 'Dit is een gok, geen oordeel: het hangt af van hoe de bots spelen.',
+  'style.play': 'Speel tegen een bot die zo speelt',
+  'style.clear': 'Wis mijn speelstijl',
+  'style.clearHelp':
+    'Dit toestel bewaart je laatste acht spellen om te zien hoe je speelt. Ze gaan nergens naartoe.',
+  'style.who.legend': 'Wie ben jij?',
+  'style.who.hint': 'Zo ziet dit toestel hoe jij speelt.',
+  'style.who.player': 'Speler {number} ({shape})',
+  'style.who.nobody': 'Niemand van ons',
+
   // The world (docs/architecture/world.md): the map screen.
   'world.title': 'Wereld',
   'world.choose.title': 'Kies je land',

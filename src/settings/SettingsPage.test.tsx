@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { dutchLeaks } from '../i18n/testing.ts'
 import { resetLanguage, setLanguage } from '../i18n/store.ts'
 import { getName } from '../online/identity.ts'
+import { exampleGames } from '../stats/exampleGames.ts'
+import { clearRecordedGames, getRecordedGames, recordGame } from '../stats/playStyleRecord.ts'
 import { SettingsPage } from './SettingsPage.tsx'
 
 afterEach(() => {
@@ -12,6 +14,17 @@ afterEach(() => {
 })
 
 describe('SettingsPage', () => {
+  it('has "Wis mijn speelstijl" only while games are kept, and wipes them', async () => {
+    const { rerender } = render(<SettingsPage />)
+    expect(screen.queryByRole('button', { name: 'Wis mijn speelstijl' })).not.toBeInTheDocument()
+    for (const game of exampleGames({ level: 'medium', character: 'builder' }, 4)) recordGame(game)
+    rerender(<SettingsPage />)
+    await userEvent.click(screen.getByRole('button', { name: 'Wis mijn speelstijl' }))
+    expect(getRecordedGames()).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Wis mijn speelstijl' })).not.toBeInTheDocument()
+    clearRecordedGames()
+  })
+
   it('has how the game looks, the language, the name and the way to the page about the game', () => {
     render(<SettingsPage />)
     expect(screen.getByRole('heading', { level: 2, name: 'Instellingen' })).toBeVisible()

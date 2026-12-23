@@ -6,11 +6,12 @@ import { useScrollToTop } from '../online/scroll.ts'
 import { WorldSetup } from '../world/WorldSetup.tsx'
 import type { WorldSetupProps } from '../world/WorldSetup.tsx'
 import { BotList } from './BotList.tsx'
-import { botRoom, FIRST_CHOICE, takeShape, turnOrder } from './bots.ts'
+import { botRoom, changeBot, FIRST_CHOICE, takeShape, turnOrder } from './bots.ts'
 import type { BotsChoice } from './bots.ts'
 import { Choices } from './Choices.tsx'
 import { botPause, hasCharacters } from '../../shared/bots.ts'
 import { allowsTools } from '../../shared/room.ts'
+import { takeWantedBot } from '../stats/playStyleRecord.ts'
 import { botName, opponentLabel } from './computer.ts'
 import type { Bots } from './computer.ts'
 import { FieldPicker } from './FieldPicker.tsx'
@@ -42,7 +43,12 @@ export function ComputerGame({
   world,
 }: ComputerGameProps) {
   const t = useText()
-  const [choice, setChoice] = useState<BotsChoice>(initial)
+  // The card "Zo speel jij" asks for a bot that plays like the player: the first bot of the list.
+  const [choice, setChoice] = useState<BotsChoice>(() => {
+    const wanted = takeWantedBot()
+    const first = initial.bots[0]
+    return wanted && first ? changeBot(initial, first.id, wanted) : initial
+  })
   // What this screen is for is remembered on this device, as the choices of a room are.
   const [mode, setMode] = useState<BotMode>(() => first ?? getBotMode())
   const [playing, setPlaying] = useState(false)
@@ -80,6 +86,7 @@ export function ComputerGame({
       field={field}
       {...(tools ? { tools } : {})}
       bots={{ players, think, pause }}
+      recordAs={choice.yours}
       onChooseAgain={() => {
         setPlaying(false)
       }}

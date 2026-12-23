@@ -307,3 +307,33 @@ Measured before the Bouwer, with four characters.
 - `medium` still beats `easy` about as often: on 7 × 7 it wins 97 games in 100 without tools and 95 with them, on 15 × 15 all 100 both ways, and `easy` wins none.
 - The slowest move with twelve players went from 1.8 to 1.9 ms at `medium` and from 1.9 to 5.8 ms at `hard`; `easy` did not get slower.
 - People playing with tools against bots were not measured.
+
+## Reading a player (#257)
+
+`readPlayStyle` (`shared/play-style.ts`, pure, tested in `play-style.test.ts`) guesses which character and level of the computer player a person plays like, from their games.
+Decisions are in [docs/plan.md](../plan.md), Against the computer, "Reading a player".
+
+- A game is a `RecordedGame`: the config, the moves and which seat is the player's. Nothing else is kept, never a name or token.
+- It counts when the player made at least five moves (three on a field of nine cells or fewer) and the game has no tools and no helpers; the characters know nothing of those (`countsForStyle`).
+- Per game `featuresOf` replays the moves and, in every position of the player in which they could neither win nor had to block, ranks the empty cells near the marks (`nearby`) by each character's own `TASTES` (`cellValue`, `crowdValue` with three players or more) and notes whether the chosen cell came in best, second, third or lower.
+- It also counts the wins and blocks that were missed. Features are shares within the player's own game, so they compare across field sizes.
+- The character is the taste whose ranking explains the choices best, the level the one whose missed wins and blocks and rank shares fit best; the level is read first, from a rough guess of the character, and both are read again from each other.
+- Only the level is read on a field of nine cells or fewer. Fewer than three games (`MIN_GAMES`) give no reading; the newest eight (`MAX_GAMES`) are read, and below eight the card says "voorlopig".
+- The tables it compares with are `shared/play-style-model.ts`, made by `node scripts/play-style-train.ts` from bots of every character and level against random opponents (40 games per bot and field; 7 × 7 and 15 × 15 with two players, 15 × 15 with three, 3 × 3); do not edit them by hand, and make them again when a taste (`TASTES`), a level or the rules a bot plays by change.
+- The device keeps the last eight games in `src/stats/playStyleRecord.ts` (localStorage with a fallback to memory; the same game is kept once) and the card "Zo speel jij" (`PlayStyleCard.tsx`) reads them. `playStyleRecord.test.ts` checks that keeping, reading and clearing send nothing.
+- `LocalPlay` keeps a finished game with `recordAs` (on `/bot` the player's own shape; on `/samen` the shape chosen under "Wie ben jij?", none for "Niemand van ons"), `OnlineGame` one of the player's own seat; a battle of a world against bots is not kept.
+
+What it was measured at (`node scripts/play-style-train.ts` on 2026-12-23, Node 24.24, bots only, eight games a reading, 5,400 readings of the games of a second seed, chance 20 % for the character and 33 % for the level):
+
+| Read from eight games | Right |
+| --------------------- | ----- |
+| level                 | 97 %  |
+| level within one step | 100 % |
+| character             | 60 %  |
+| character at `easy`   | 35 %  |
+| character at `medium` | 97 %  |
+| character at `hard`   | 48 %  |
+
+- A person was never measured: the card is a guess, and its words say so ("Lijkt het meest op", "nog niet zeker" at `easy` and `hard`, where the character is read worse).
+- With people the level mostly tells how many wins and blocks they miss: a careless player reads as `easy`. In a test where bots played any cell near the marks in 3 of 10 moves the character fell to 30 % and the level to 44 % (the Researcher, #257), so the level is worded as playing like a bot, never as strength.
+- The tables pool the fields; the Researcher's per-field tables read `hard` a little better (68 %).

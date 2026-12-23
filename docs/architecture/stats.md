@@ -31,3 +31,10 @@ The decisions are in [docs/plan.md](../plan.md), Decisions, "Statistics (#48)".
 - The charts (`Charts.tsx`) are CSS bars and SVG heat maps with no chart library.
 - Every chart says its numbers in text: a bar is a list item for screen readers, and a heat map names its busiest cells in words. Never only in colour.
 - `stats/OwnStats.tsx` shows the browser's own numbers on the page of played games; it shows nothing while fetching, on a failure or without games.
+
+## Play style (#257)
+
+- `stats/PlayStyleCard.tsx` shows "Zo speel jij" on the page of played games, above its list, also for a device with no online games; it reads the games of the device itself, never the server (see [computer.md](computer.md), Reading a player).
+- It shows nothing with fewer than three kept games; it is read out as sentences, its button starts "Tegen een bot" with a bot of that level and character (`wantBot`, kept in memory only).
+- "Wis mijn speelstijl" on the settings page clears the kept games (`clearRecordedGames`), after which the card is gone.
+- `GamesPage.test.tsx` and `playStyleRecord.test.ts` check where the card shows and that nothing of the record is sent.
