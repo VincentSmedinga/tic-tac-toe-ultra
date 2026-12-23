@@ -685,6 +685,26 @@ export const ro: Dictionary = {
   'ownStats.unknown':
     'Pentru {games} nu se mai știe dacă ai câștigat; ele contează doar ca jucate.',
 
+  // How you play (docs/architecture/computer.md, Reading a player).
+  'style.title': 'Cum joci tu',
+  'style.character': 'Seamănă cel mai mult cu caracterul {character}.',
+  'style.characterUnsure':
+    'Seamănă cel mai mult cu caracterul {character}, dar nu este încă sigur.',
+  'style.level.easy': 'Joci ca un bot Ușor.',
+  'style.level.medium': 'Joci ca un bot Mediu.',
+  'style.level.hard': 'Joci ca un bot Greu.',
+  'style.basis': 'Pe baza ultimelor tale {games}.',
+  'style.basisPreliminary': 'Provizoriu: pe baza ultimelor tale {games}.',
+  'style.guess': 'Este o presupunere, nu o sentință: depinde de cum joacă boții.',
+  'style.play': 'Joacă împotriva unui bot care joacă așa',
+  'style.clear': 'Șterge stilul meu de joc',
+  'style.clearHelp':
+    'Acest dispozitiv păstrează ultimele opt jocuri ale tale ca să vadă cum joci. Ele nu merg nicăieri.',
+  'style.who.legend': 'Cine ești tu?',
+  'style.who.hint': 'Așa vede acest dispozitiv cum joci.',
+  'style.who.player': 'Jucătorul {number} ({shape})',
+  'style.who.nobody': 'Niciunul dintre noi',
+
   // The world (docs/architecture/world.md): the map screen.
   'world.title': 'Lume',
   'world.choose.title': 'Alege-ți țara',

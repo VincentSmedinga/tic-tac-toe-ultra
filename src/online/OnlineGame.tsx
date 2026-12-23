@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createGame, replayGame } from '../../shared/game/index.ts'
 import type { GameState } from '../../shared/game/index.ts'
@@ -20,6 +20,7 @@ import { opponentLabel } from '../play/computer.ts'
 import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
 import type { KeptPlayer, PlayerNames } from '../play/players.ts'
 import { Replay } from '../replay/Replay.tsx'
+import { recordGame } from '../stats/playStyleRecord.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import { GuestArrivals, GuestInvitation, Guests } from './Guests.tsx'
 import { isGuest } from './guest-state.ts'
@@ -145,6 +146,14 @@ export function OnlineGame({ state, send, banner, connected = true, battle }: On
       send({ type: 'move', x, y, kind })
     },
   )
+  // The device keeps a finished game of its player, to tell how they play; the same game only once.
+  const over = replayed.ok && replayed.state.status.kind !== 'playing'
+  const keep = useEffectEvent(() => {
+    if (mine !== undefined) recordGame({ config: state.config, moves: state.moves, seat: mine })
+  })
+  useEffect(() => {
+    if (over) keep()
+  }, [over, state.round, state.moves.length])
   if (!replayed.ok) {
     // The room only sends moves that replay, so this is a message that came out wrong.
     return (

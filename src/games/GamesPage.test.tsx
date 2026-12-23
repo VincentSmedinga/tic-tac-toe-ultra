@@ -9,6 +9,8 @@ import type { MapId } from '../../shared/world/maps.ts'
 import { getToken } from '../online/identity.ts'
 import type { GamesApi } from './api.ts'
 import { GamesPage } from './GamesPage.tsx'
+import { exampleGames } from '../stats/exampleGames.ts'
+import { clearRecordedGames, recordGame } from '../stats/playStyleRecord.ts'
 import { realGeometry } from '../world/testMap.ts'
 import { ASIA_GOING, SHARED_GOING, SOLO_GOING, SOLO_OVER, SOLO_WON } from './worlds-fixture.ts'
 
@@ -66,6 +68,19 @@ afterEach(() => {
 })
 
 describe('GamesPage', () => {
+  it('shows the card "Zo speel jij" from the games of this device, also without online games', async () => {
+    for (const game of exampleGames({ level: 'medium', character: 'builder' }, 4)) recordGame(game)
+    render(<GamesPage api={fakeApi([{ games: [] }])} />)
+    expect(await screen.findByRole('region', { name: 'Zo speel jij' })).toBeVisible()
+    clearRecordedGames()
+  })
+
+  it('has no card without games of this device', async () => {
+    render(<GamesPage api={fakeApi([{ games: [] }])} />)
+    await screen.findByText(/nog geen spel online gespeeld/)
+    expect(screen.queryByRole('region', { name: 'Zo speel jij' })).not.toBeInTheDocument()
+  })
+
   it('asks for the games of this browser', async () => {
     const api = fakeApi([{ games: [] }])
     render(<GamesPage api={api} />)

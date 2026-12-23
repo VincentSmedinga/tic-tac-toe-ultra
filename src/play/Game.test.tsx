@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
+import { clearRecordedGames, getRecordedGames, getWho } from '../stats/playStyleRecord.ts'
 import { Game } from './Game.tsx'
 
 /** Opens the game and starts it with the cross and the circle that are ready. */
@@ -592,5 +593,69 @@ describe('bom en gum on one screen', () => {
     await user.click(screen.getByRole('button', { name: /^Klassiek/ }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(screen.queryByRole('button', { name: 'Gum gebruiken' })).toBeNull()
+  })
+})
+
+describe('Wie ben jij?', () => {
+  afterEach(() => {
+    clearRecordedGames()
+  })
+
+  const nobody = () => screen.getByRole('radio', { name: 'Niemand van ons' })
+
+  it('is a plain group of radio buttons with every player and "Niemand van ons", nobody at first', () => {
+    render(<Game />)
+    const who = within(screen.getByRole('group', { name: 'Wie ben jij?' }))
+    expect(who.getAllByRole('radio').map((radio) => radio.getAttribute('type'))).toEqual([
+      'radio',
+      'radio',
+      'radio',
+    ])
+    expect(who.getByRole('radio', { name: 'Speler 1 (kruis)' })).not.toBeChecked()
+    expect(who.getByRole('radio', { name: 'Speler 2 (cirkel)' })).not.toBeChecked()
+    expect(nobody()).toBeChecked()
+  })
+
+  it('keeps nothing of a game when nobody of us is chosen', async () => {
+    await startGame()
+    await tap(...crossWins)
+    expect(getRecordedGames()).toHaveLength(0)
+  })
+
+  it('records the game of the player chosen, and selects them again next time', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<Game />)
+    await user.click(screen.getByRole('radio', { name: 'Speler 2 (cirkel)' }))
+    expect(getWho()).toBe('1')
+    await user.click(screen.getByRole('button', { name: 'Start' }))
+    // The circle wins on the middle row with three moves: three is enough on 3 × 3.
+    await tap([1, 1], [2, 1], [1, 2], [2, 2], [3, 1], [2, 3])
+    expect(getRecordedGames()).toHaveLength(1)
+    expect(getRecordedGames()[0]?.seat).toBe('circle')
+    unmount()
+    render(<Game />)
+    expect(screen.getByRole('radio', { name: 'Speler 2 (cirkel)' })).toBeChecked()
+  })
+
+  it('can be chosen with the keyboard', async () => {
+    const user = userEvent.setup()
+    render(<Game />)
+    nobody().focus()
+    await user.keyboard('{ArrowUp}')
+    expect(screen.getByRole('radio', { name: 'Speler 2 (cirkel)' })).toBeChecked()
+  })
+
+  it('is in English and Frisian', () => {
+    for (const [language, legend, none] of [
+      ['en', 'Who are you?', 'None of us'],
+      ['fy', 'Wa bisto?', 'Nimmen fan ús'],
+    ] as const) {
+      setLanguage(language)
+      const { unmount } = render(<Game />)
+      expect(screen.getByRole('group', { name: legend })).toBeVisible()
+      expect(screen.getByRole('radio', { name: none })).toBeVisible()
+      expect(dutchLeaks(language)).toEqual([])
+      unmount()
+    }
   })
 })

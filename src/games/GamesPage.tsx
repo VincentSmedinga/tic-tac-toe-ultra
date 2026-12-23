@@ -10,6 +10,7 @@ import { outlineName } from '../play/field.ts'
 import { keptNames, usePlayerNames, shapeOf } from '../play/players.ts'
 import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import { OwnStats } from '../stats/OwnStats.tsx'
+import { PlayStyleCard } from '../stats/PlayStyleCard.tsx'
 import type { OwnStatsApi } from '../stats/api.ts'
 import type { LoadMap } from '../world/loadMap.ts'
 import { gamesApi } from './api.ts'
@@ -92,6 +93,7 @@ export function GamesPage({ api = gamesApi, ownStats, loadMap }: GamesPageProps)
   return (
     <div className="games">
       <Worlds worlds={worlds} {...(loadMap ? { loadMap } : {})} />
+      <PlayStyleCard />
       <h2>{t('games.title')}</h2>
 
       {status === 'loading' && <p role="status">{t('games.loading')}</p>}

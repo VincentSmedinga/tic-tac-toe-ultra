@@ -7,9 +7,11 @@ import type { ShapeId } from '../shapes/shapes.ts'
 import { useScrollToTop } from '../online/scroll.ts'
 import { FieldPicker } from './FieldPicker.tsx'
 import { LocalPlay } from './LocalPlay.tsx'
+import { getWho, setWho } from '../stats/playStyleRecord.ts'
 import { PlayerCount } from './PlayerCount.tsx'
 import { ShapePicker } from './ShapePicker.tsx'
 import { ToolsChoice } from './ToolsChoice.tsx'
+import { WhoAreYou } from './WhoAreYou.tsx'
 import './Game.css'
 
 /** The shapes of a game on one screen, in the order of the players: the first one starts. */
@@ -21,12 +23,19 @@ export function Game() {
     shapes: Shapes
     field: FieldSettings
     tools?: true
+    /** The shape of the player whose play style this device keeps; none when nobody's. */
+    recordAs?: ShapeId
   } | null>(null)
   if (!chosen) {
     return (
       <ChooseShapes
-        onStart={(shapes, field, tools) => {
-          setChosen({ shapes, field, ...(tools ? { tools } : {}) })
+        onStart={(shapes, field, tools, recordAs) => {
+          setChosen({
+            shapes,
+            field,
+            ...(tools ? { tools } : {}),
+            ...(recordAs ? { recordAs } : {}),
+          })
         }}
       />
     )
@@ -36,6 +45,7 @@ export function Game() {
       shapes={chosen.shapes}
       field={chosen.field}
       {...(chosen.tools ? { tools: chosen.tools } : {})}
+      {...(chosen.recordAs ? { recordAs: chosen.recordAs } : {})}
       onChooseAgain={() => {
         setChosen(null)
       }}
@@ -52,12 +62,18 @@ function defaultShapes(count: number): ShapeId[] {
 function ChooseShapes({
   onStart,
 }: {
-  onStart: (shapes: Shapes, field: FieldSettings, tools?: true) => void
+  onStart: (shapes: Shapes, field: FieldSettings, tools?: true, recordAs?: ShapeId) => void
 }) {
   const t = useText()
   const [shapes, setShapes] = useState<ShapeId[]>(defaultShapes(DEFAULT_PLAYERS))
   const [field, setField] = useState<FieldSettings>(CLASSIC_FIELD)
   const [tools, setTools] = useState(false)
+  // Who of the players is this device's owner, as said last time; nobody until it was said.
+  const [who, setWhoState] = useState<number | null>(() => {
+    const said = getWho()
+    return said !== null && /^\d+$/.test(said) ? Number(said) : null
+  })
+  const you = who !== null && who < shapes.length ? who : null
   // The page was scrolled to the button that leads to the board (or comes back from it).
   useScrollToTop('choose')
 
@@ -97,11 +113,20 @@ function ChooseShapes({
       ))}
       <FieldPicker value={field} onChange={changeField} />
       <ToolsChoice value={tools} field={field} onChange={setTools} />
+      <WhoAreYou
+        shapes={shapes}
+        value={you}
+        onChange={(next) => {
+          setWhoState(next)
+          setWho(next === null ? 'nobody' : String(next))
+        }}
+      />
       <button
         type="button"
         className="rematch"
         onClick={() => {
-          onStart(shapes, field, tools && allowsTools(field) ? true : undefined)
+          const mine = you !== null ? shapes[you] : undefined
+          onStart(shapes, field, tools && allowsTools(field) ? true : undefined, mine)
         }}
       >
         {t('play.start')}

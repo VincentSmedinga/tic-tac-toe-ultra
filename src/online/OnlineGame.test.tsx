@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Move } from '../../shared/game/index.ts'
 import type { StateMessage } from '../../shared/protocol.ts'
 import { roomConfig } from '../../shared/room.ts'
+import { clearRecordedGames, getRecordedGames } from '../stats/playStyleRecord.ts'
 import { OnlineGame } from './OnlineGame.tsx'
 import type { StartedState } from './started.ts'
 
@@ -44,6 +45,21 @@ function cell(row: number, col: number) {
 }
 
 describe('OnlineGame', () => {
+  it('keeps a finished game for the play style of this device, with your seat, once', () => {
+    clearRecordedGames()
+    const { rerender } = render(<OnlineGame state={stateOf(xWins, 'X')} send={vi.fn()} />)
+    rerender(<OnlineGame state={stateOf(xWins, 'X')} send={vi.fn()} />)
+    expect(getRecordedGames()).toHaveLength(1)
+    expect(getRecordedGames()[0]?.seat).toBe('cross')
+    clearRecordedGames()
+  })
+
+  it('keeps nothing while the game is still on', () => {
+    clearRecordedGames()
+    render(<OnlineGame state={stateOf(xWins.slice(0, 3), 'X')} send={vi.fn()} />)
+    expect(getRecordedGames()).toHaveLength(0)
+  })
+
   it('shows both players, with the names, and which one is you', () => {
     render(<OnlineGame state={stateOf([], 'O')} send={vi.fn()} />)
     expect(screen.getByText('Anna')).toBeVisible()

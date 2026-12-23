@@ -8,6 +8,7 @@ import { ComputerGame } from './ComputerGame.tsx'
 import { botPause } from '../../shared/bots.ts'
 import type { Thinker } from './think.ts'
 import { thinkOffThread } from './think.ts'
+import { clearRecordedGames, getRecordedGames, wantBot } from '../stats/playStyleRecord.ts'
 
 type Moves = readonly (readonly [number, number])[]
 
@@ -80,6 +81,19 @@ describe('a game against bots', () => {
       )
       expect(group('Wie begint?').getByRole('button', { name: 'Bot' })).toBeVisible()
       expect(group('Kies je vorm').getByRole('button', { name: 'kruis' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+    })
+
+    it('begin with the bot the card "Zo speel jij" asked for', async () => {
+      const user = userEvent.setup()
+      wantBot({ level: 'hard', character: 'builder' })
+      render(<ComputerGame />)
+      expect(row('Bot')).toHaveAccessibleDescription('Moeilijk')
+      await user.click(button(/^Groter/))
+      await user.click(row('Bot'))
+      expect(group('Karakter').getByRole('button', { name: /^Bouwer/ })).toHaveAttribute(
         'aria-pressed',
         'true',
       )
@@ -382,6 +396,25 @@ describe('a game against bots', () => {
     expect(status()).toHaveTextContent('Je hebt gewonnen!')
     expect(button('Kijk terug')).toBeVisible()
     expect(button('Bekijk samenvatting')).toBeVisible()
+  })
+
+  it('keeps the finished game for the play style of this device, with you as the seat', async () => {
+    clearRecordedGames()
+    const user = await start(
+      scripted({
+        circle: [
+          [2, 1],
+          [2, 2],
+          [3, 3],
+        ],
+      }),
+    )
+    await user.click(cell(1, 1))
+    await user.click(await screen.findByRole('button', { name: 'Rij 1, kolom 2: leeg' }))
+    await user.click(await screen.findByRole('button', { name: 'Rij 1, kolom 3: leeg' }))
+    expect(getRecordedGames()).toHaveLength(1)
+    expect(getRecordedGames()[0]?.seat).toBe('cross')
+    clearRecordedGames()
   })
 
   it('goes back to the choices as they were', async () => {

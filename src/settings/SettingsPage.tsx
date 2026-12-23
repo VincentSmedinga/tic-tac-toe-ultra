@@ -5,6 +5,7 @@ import { LanguageControl } from '../appearance/LanguageControl.tsx'
 import { useText } from '../i18n/store.ts'
 import { getName, setName } from '../online/identity.ts'
 import { Link } from '../online/Link.tsx'
+import { clearRecordedGames, useRecordedGames } from '../stats/playStyleRecord.ts'
 import { InstallHint } from '../pwa/InstallHint.tsx'
 import { isStandalone, useCanInstall, useShowIosTip } from '../pwa/install.ts'
 import './Settings.css'
@@ -20,6 +21,7 @@ export function SettingsPage() {
   // The app's own section is only there where there is something to say (see InstallHint).
   const canInstall = useCanInstall()
   const showTip = useShowIosTip()
+  const kept = useRecordedGames().length
   const offerApp = (canInstall && !isStandalone()) || showTip
 
   return (
@@ -56,6 +58,22 @@ export function SettingsPage() {
           />
         </div>
       </section>
+
+      {kept > 0 && (
+        <section className="choice" aria-labelledby="settings-style">
+          <h2 id="settings-style">{t('style.title')}</h2>
+          <p>{t('style.clearHelp')}</p>
+          <button
+            type="button"
+            className="button button-quiet"
+            onClick={() => {
+              clearRecordedGames()
+            }}
+          >
+            {t('style.clear')}
+          </button>
+        </section>
+      )}
 
       {offerApp && (
         <section className="choice" aria-labelledby="settings-app">

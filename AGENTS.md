@@ -69,6 +69,7 @@ Node 26.12 or newer within 26, and pnpm 12 (a global pnpm: Node no longer ships 
 - `pnpm icons`: make the app icon's files in `public/` again, from the shapes' paths (`scripts/icons.ts`).
 - `pnpm world-map`: make the countries, neighbours and map of every world map (Europe and Asia) in `shared/world/` again, from the pinned Natural Earth release it downloads (`scripts/world-map.ts`).
 - `node scripts/bot-games.ts`: play games between computers with fixed seeds and print how many were won and drawn, per field, number of players and levels (`--games 20`, `--only 15x15`), or with `--teams` the battles of a world with squires (200 games a row, the attacker first), with `--tools` rows with and without the eraser and the bomb; the results are in `docs/architecture/computer.md`.
+- `node scripts/play-style-train.ts`: play bots of every character and level against random opponents and make `shared/play-style-model.ts` again, the tables the card "Zo speel jij" reads a player with; it prints how often eight games name the right character and level (`--games 40`, `--no-write`), see `docs/architecture/computer.md`.
 
 Tests sit next to the code as `*.test.ts(x)`: in `src/` they run in jsdom, in `shared/` and `server/` in Node.
 
@@ -76,12 +77,13 @@ Tests sit next to the code as `*.test.ts(x)`: in `src/` they run in jsdom, in `s
 
 - `shared/game/`: the game engine and the computer player, pure TypeScript with no browser or Node APIs, for both the app and the server.
 - `shared/`: what the app and the server share: the engine, `protocol.ts` and `house-protocol.ts` (the WebSocket messages, zod), `world-protocol.ts` (the messages of `/api/worlds`), `room.ts`, `house.ts` and `bots.ts`.
+- `shared/play-style.ts`: reads a player's character and level from their games, with its tables `play-style-model.ts` (made by `scripts/play-style-train.ts`).
 - `shared/world/`: the world mode: the rules of a world, and the countries, neighbours and map of each map, Europe and Asia (made by `scripts/world-map.ts`).
 - `src/`: the React app: board, shapes, lobby, replay, statistics, settings, info and the world screen (`src/world/`).
 - `server/`: the Worker (`index.ts`) and the rooms, houses, worlds and archive (Durable Objects); the server is authoritative.
 - `service-worker/`: the service worker's source and the build step that writes `sw.js`.
 - `e2e/`: the Playwright tests, which need the build and a browser.
-- `scripts/`: tools: the app icon's files (`icons.ts`), with its test, the games between computers that measure them (`bot-games.ts`, and `bot-teams.ts` for battles with squires), and the world's maps (`world-map.ts`).
+- `scripts/`: tools: the app icon's files (`icons.ts`), with its test, the games between computers that measure them (`bot-games.ts`, and `bot-teams.ts` for battles with squires), the tables of the play style (`play-style-train.ts`), and the world's maps (`world-map.ts`).
 - `.storybook/`: the style guide's set-up; `src/**/*.stories.tsx` and `src/styleguide/` are its pages.
 - `.claude/`: Claude Code's shared settings, the dev servers and the whole commands the Reviewer may run (`reviewer-commands.json`), which count once they are on `main`.
 - `docs/`: the plan and decisions; `docs/architecture/` the facts per area; `docs/reference/` source material such as the drawn shapes.

@@ -336,3 +336,25 @@ html[data-look='calm'] .stats-split {
   justify-content: center;
   gap: 0.5rem;
 }
+
+/* "Zo speel jij", a card above the list of played games: a stats card with its own small heading. */
+.play-style {
+  align-items: center;
+  margin-block: 0.5rem;
+  text-align: center;
+}
+
+.play-style h2,
+.play-style p {
+  margin: 0;
+}
+
+.play-style h2 {
+  font-family: var(--font-title);
+  font-size: 1.375rem;
+}
+
+.play-style-character,
+.play-style-level {
+  font-weight: 600;
+}

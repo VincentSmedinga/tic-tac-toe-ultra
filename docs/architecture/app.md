@@ -75,3 +75,5 @@ The decisions are in [docs/plan.md](../plan.md), Decisions and Scrolling between
 - A button is as wide as what is on it.
 - A new screen has to look right in all three looks, light and dark, see [appearance.md](appearance.md).
 - Every screen has component tests in English and Frisian, see [i18n.md](i18n.md).
+- On `/samen` "Wie ben jij?" (`WhoAreYou.tsx`, plain radio buttons) sits above Start: the player this device keeps the play style of, or "Niemand van ons" (the first time, and whenever the chosen place is gone); the choice is kept per device and Start stays one tap.
+- "Wis mijn speelstijl" is on the settings page while games are kept; see [computer.md](computer.md), Reading a player.
