@@ -1,6 +1,6 @@
 /**
  * A country of a map, as `scripts/world-map.ts` writes them into the map's module (`countries.ts`
- * for Europe, `asia-countries.ts` for Asia), and its level. The data, the build and the rules of
+ * for Europe, `asia-countries.ts` for Asia, `eurasia-countries.ts` for Eurasia), and its level. The data, the build and the rules of
  * the graph: docs/architecture/world.md.
  */
 import type { BotLevel } from '../game/index.ts'
@@ -33,6 +33,9 @@ export const EUROPE_LEVELS: Levels = { easyBelow: 55_000, hardAbove: 250_000 }
 /** Asia's levels: 16 easy, 16 medium and 16 hard. */
 export const ASIA_LEVELS: Levels = { easyBelow: 80_000, hardAbove: 400_000 }
 
+/** Eurasia's levels (the 93 countries of both maps): 31 easy, 31 medium and 31 hard. */
+export const EURASIA_LEVELS: Levels = { easyBelow: 65_000, hardAbove: 320_000 }
+
 /** The level of a country with this much land, in km², by its map's thresholds. */
 export function levelOf(km2: number, { easyBelow, hardAbove }: Levels): BotLevel {
   if (km2 < easyBelow) return 'easy'
@@ -47,6 +50,7 @@ export function neighboursOf<Code extends string>(country: Country<Code>): reado
 /**
  * The id of the land outside the map in each map's drawing: drawn, hatched, and claiming sea, but
  * nobody's neighbour. In Europe the Middle East, the Caucasus, Greenland and Russia east of 60° E;
- * in Asia all of Russia, Africa, the rest of Europe, Papua New Guinea and Australia.
+ * in Asia all of Russia, Africa, the rest of Europe, Papua New Guinea and Australia; in Eurasia
+ * Africa south of Egypt and Algeria, Greenland, the Americas, Papua New Guinea and Australia.
  */
 export const OUTSIDE = 'OUT'

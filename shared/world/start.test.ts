@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ASIA } from './asia.ts'
+import { EURASIA } from './eurasia.ts'
 import { EUROPE } from './europe.ts'
 import type { CountryCode, WorldMap } from './rules.ts'
 import { startDifficulty, startScore } from './start.ts'
@@ -45,6 +46,12 @@ describe('the start difficulty of a country', () => {
     expect(starts(ASIA, 'easy')).toEqual(['IRN', 'JOR', 'SAU', 'SYR', 'TUR'])
     expect(starts(ASIA, 'medium')).toHaveLength(21)
     expect(starts(ASIA, 'hard')).toHaveLength(22)
+  })
+
+  it('splits Eurasia in 25 easy, 35 medium and 33 hard starts, by the same cuts', () => {
+    expect(starts(EURASIA, 'easy')).toHaveLength(25)
+    expect(starts(EURASIA, 'medium')).toHaveLength(35)
+    expect(starts(EURASIA, 'hard')).toHaveLength(33)
   })
 
   it('has Italy, France and Germany easy, the Netherlands and Belgium medium', () => {

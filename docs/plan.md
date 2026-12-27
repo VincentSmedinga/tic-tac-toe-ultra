@@ -900,6 +900,40 @@ Issue #177, milestone `8 · Azië`, in five pull requests: #178 the map data, #1
   Alternatives: remembering the map with the room's other choices; the design's buttons for every invitation.
 - **Not now:** more maps (Africa, the Americas), which the build and the protocol can take but nobody designed; a world over two maps, or going on from Europe to Asia; a different number of lives, field or level per map; a separate line per map on the page Statistieken.
 
+### Eurasia, a third map
+
+Issue #265, milestone `12 · Eurazië`, in two pull requests: #266 the map's data and #267 playing a world on it. Decided with Vincent on 2026-12-27. How the maps are built is in [world.md](architecture/world.md).
+
+- **Eurasia is a third map next to Europe and Asia; Europe and Asia stay as they are, and a world is played on one map** (2026-12-27).
+  Why: worlds that exist, and the choice of a map, don't change.
+  Alternatives: Eurasia in place of the two; going on from one map to another.
+- **Eurasia has exactly the 93 countries of the two maps, no new ones** (2026-12-27).
+  What either map leaves out stays out (the Azores, the Maldives, Chagos, Christmas Island and the Cocos Islands, the Spratly Islands, Scarborough Reef, Japan's far Pacific islands, and what Europe's frame cuts off of France, the Netherlands and Norway: French Guiana, the French Antilles, Réunion, Mayotte, the Caribbean Netherlands and Bouvet Island).
+  What is outside both (Africa south of Egypt and Algeria, Greenland, the Americas, Australia, Papua New Guinea) is land outside the world: drawn hatched, claiming sea, nobody's neighbour.
+  Alternatives: adding countries that fall in the frame (the Maldives, Greenland); leaving the five North African countries out.
+- **Russia is whole on Eurasia** (2026-12-27): one country of 16.95 million km² (the issue expected about 16.4), level hard, with its islands over 5 km² and Chukotka east of 180°.
+  It was cut at 60° E on Europe and was outside Asia.
+  The build keeps Chukotka: the data cuts it at 180°, so the build moves what lies west of 150° W (Chukotka, Wrangel Island, Alaska) 360° east, and turns all longitudes by the projection's central longitude, since mapshaper silently drops everything past 180° when it projects.
+  Alternatives: cut at 60° E as on Europe (a hole where Siberia is); cut at 180° (Chukotka's tip missing).
+- **The levels are set anew for Eurasia: under 65,000 km² Makkelijk, up to 320,000 km² Gemiddeld, above that Moeilijk (31 / 31 / 31)** (2026-12-27).
+  Per map, so the levels of Europe and Asia don't change; characters and shapes are by code and stay.
+  Eleven countries have another level than on their own map: Croatia, Latvia and Lithuania medium to easy, Italy and Poland hard to medium, the United Arab Emirates, Georgia and Sri Lanka easy to medium, Japan, Malaysia and Vietnam medium to hard; Turkey and Cyprus keep theirs.
+  Why: round thresholds in the gaps between the 31st and 32nd and the 62nd and 63rd country (64,939 and 66,291 km², 313,431 and 327,886 km²), the same rule as on the other maps.
+  Alternatives: each country keeps the level of its own map (two scales on one map).
+- **The borders between the halves are found by the method of every map and none is made by hand** (2026-12-27): two countries are neighbours when their territories share an edge, over land or over sea.
+  That gives 256 borders, 171 of them over land: Russia with Kazakhstan, China, Mongolia, North Korea, Georgia and Azerbaijan, Egypt with Israel and Palestine over land, Russia with Japan over sea.
+  Only Brunei and Timor-Leste have one neighbour (Malaysia and Indonesia), since Mongolia now borders Russia too.
+  A few sea borders differ from the maps': 17 are new (Lithuania and Sweden, for one) and three of the old ones are gone (Italy and Libya, Romania and Turkey, Russia and Sweden), since the sea is shared out afresh among the countries on the map.
+  Lithuania and Sweden are new neighbours that share a primary shape (`goldbar`); the shapes' table doesn't change in this issue, so #267 decides (a world on Eurasia can't have two neighbours play with the same shape as their primary).
+  Alternatives: borders added by hand; the sea of Europe's and Asia's maps.
+- **One projection and one file: Lambert azimuthal equal-area centred on 80° E 45° N, a frame of 15,069 × 10,951 km** (2026-12-27), simplified to 2 km without islands under 5 km², as the others: 475 kB, 112 kB with brotli, built in about ten seconds with the other two.
+  Centres tried gave frames from 13,107 × 11,961 km (100° E 40° N) to 16,117 × 10,479 km (60° E 50° N); 80° E 45° N, 15,069 × 10,951 km, keeps the frame nearest to the estimated 17,000 × 10,000 km and the centre nearest the middle of the land, at the price of a frame 5% larger in area than 100° E would give.
+  Alternatives: another projection; a coarser map; a Designer first.
+- **Name: "Eurazië" in Dutch and Frisian, "Eurasia" in English; the map's label says "De kaart van Europa, Azië en Noord-Afrika."** (2026-12-27); the Frisian is Vincent's to check.
+  Why: the five North African countries are on it too, so the label says what is on it.
+- **Assumed, until Vincent says otherwise** (2026-12-27): one to eight players, three lives and the same fields as on the other maps, and a world is won when all 93 countries are yours; the start difficulty is computed from the map (25 easy, 35 medium and 33 hard starts); Europa stays the tile chosen first; a country you chose stays when you switch map and it is on that map too.
+- **Not now:** more maps (Africa, the Americas); a world over several maps; a different number of lives, field or level per map; a separate line per map on the page Statistieken; changing a character or a shape.
+
 ### Squires, a team in a battle
 
 Issue #194, milestone `9 · Schildknapen`: a conquered country that helps its leader in a battle, so a battle becomes a team game. The engine comes first (#195); the rules of a world, the server and the screens build on it. Decided with Vincent on 2026-12-11, from the specification and a measurement of 2 against 2 on 7 × 7 with five in a row. What the engine has is in [game-engine.md](architecture/game-engine.md).
@@ -1257,6 +1291,7 @@ Decided with Vincent on 2026-12-27.
 - **6 · Huis:** a house where the family meets: who is there, inviting players to a game, the games of the house and watching as a guest (see House).
 - **7 · Wereld:** world mode: choose a country on the map of Europe and conquer its neighbours one game at a time, alone or together (see World).
 - **8 · Azië:** world mode on a second map, Asia with 48 countries, next to Europe (see World, Asia, a second map).
+- **12 · Eurazië:** world mode on a third map, Eurasia with the 93 countries of both (see World, Eurasia, a third map).
 
 ## Open questions
 
