@@ -247,6 +247,31 @@ describe('the map of a world', () => {
     expect(world.summaries.at(-1)?.summary.map).toBe('asia')
   })
 
+  it('makes a world on Eurasia from a country of either half, with all 93 countries', async () => {
+    for (const country of ['NLD', 'JPN', 'TUR']) {
+      const world = fakeWorld(null)
+      expect(
+        await world.session.create(WORLD_ID, TOKEN, { ...ASIAN, map: 'eurasia', country }),
+      ).toEqual({ ok: true })
+      expect(world.data()?.map).toBe('eurasia')
+      expect(Object.keys(world.data()?.world.owners ?? {})).toHaveLength(93)
+      const seen = await world.session.view(TOKEN)
+      if (!seen.ok) throw new Error(seen.error)
+      expect(worldViewSchema.parse(seen.world).map).toBe('eurasia')
+      expect(world.summaries.at(-1)?.summary.map).toBe('eurasia')
+    }
+  })
+
+  it('refuses a world on Eurasia that begins in a country outside the 93 (Brazil)', async () => {
+    const world = fakeWorld(null)
+    expect(
+      await refusal(
+        world.session.create(WORLD_ID, TOKEN, { ...ASIAN, map: 'eurasia', country: 'BRA' }),
+      ),
+    ).toBe('bad-world')
+    expect(world.data()).toBeNull()
+  })
+
   it('refuses a world on Asia that begins in a country only on the map of Europe', async () => {
     const world = fakeWorld(null)
     expect(await refusal(world.session.create(WORLD_ID, TOKEN, { ...ASIAN, country: 'NLD' }))).toBe(

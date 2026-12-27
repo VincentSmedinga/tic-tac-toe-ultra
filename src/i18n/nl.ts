@@ -694,6 +694,7 @@ export const nl = {
   'world.choose.count': '{map} · {all} landen',
   'world.map.name.europe': 'Europa',
   'world.map.name.asia': 'Azië',
+  'world.map.name.eurasia': 'Eurazië',
   'world.count': '{have} van {all} landen',
   'world.close': 'Sluiten',
   'world.lives': '{left} van {total} levens over',
@@ -706,6 +707,7 @@ export const nl = {
   'world.map.labelChoose': '{map} Kies het land waar je in begint.',
   'world.map.which.europe': 'De kaart van Europa en Noord-Afrika.',
   'world.map.which.asia': 'De kaart van Azië.',
+  'world.map.which.eurasia': 'De kaart van Europa, Azië en Noord-Afrika.',
   'world.loading': 'De kaart wordt geladen…',
   'world.failed': 'De wereld kon niet geladen worden. Je voortgang is niet weg.',
   'world.retry': 'Probeer opnieuw',
@@ -911,5 +913,5 @@ export const nl = {
   'world.end.wonBy': '{name} wint de wereld!',
   'info.world.title': 'Wereld',
   'info.world.body':
-    'Kies bij Tegen een bot voor Wereld en verover Europa en Noord-Afrika of Azië, land voor land. Je begint in één land en valt een land aan dat grenst aan een van jouw landen. Elk land speelt als een bot: een klein land is Makkelijk, een groot land Moeilijk. Win je, dan is het land van jou. Verlies je, dan raak je een van je drie levens kwijt, maar geen land. Als alle landen van jou zijn, heb je de wereld gewonnen; als je levens op zijn, is hij voorbij. Je wereld wordt bewaard en gaat later op dit apparaat verder met Verder spelen. Je kunt een wereld ook samen spelen: kies Wereld als je een kamer maakt. Iedereen kiest een land, en daarna vallen jullie de landen van de bots en van elkaar aan.',
+    'Kies bij Tegen een bot voor Wereld en verover Europa en Noord-Afrika, Azië of allebei samen (Eurazië), land voor land. Je begint in één land en valt een land aan dat grenst aan een van jouw landen. Elk land speelt als een bot: een klein land is Makkelijk, een groot land Moeilijk. Win je, dan is het land van jou. Verlies je, dan raak je een van je drie levens kwijt, maar geen land. Als alle landen van jou zijn, heb je de wereld gewonnen; als je levens op zijn, is hij voorbij. Je wereld wordt bewaard en gaat later op dit apparaat verder met Verder spelen. Je kunt een wereld ook samen spelen: kies Wereld als je een kamer maakt. Iedereen kiest een land, en daarna vallen jullie de landen van de bots en van elkaar aan.',
 } as const satisfies Record<string, Message>

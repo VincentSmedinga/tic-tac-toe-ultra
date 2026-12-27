@@ -148,11 +148,22 @@ describe('the map of a world in a house (#182)', () => {
   const bas = person('b', 'Bas', 'star', 2)
   const field = { width: 7, height: 7, winLength: 5 }
 
-  function invitedTo(map: 'europe' | 'asia'): HouseData {
+  function invitedTo(map: 'europe' | 'asia' | 'eurasia'): HouseData {
     const result = invite([anna, bas], EMPTY_HOUSE, anna, ['b'], field, 100, map)
     if (!result.ok) throw new Error(result.error)
     return result.data
   }
+
+  it('invites to a world on Eurasia, and keeps its map with the game', () => {
+    const data = invitedTo('eurasia')
+    const invitation = data.invitations[0]
+    if (!invitation) throw new Error('no invitation')
+    expect(mapOf(invitation)).toBe('eurasia')
+    expect(gameMade(data, invitation, 'BCDF', 300).games[0]).toMatchObject({
+      world: true,
+      map: 'eurasia',
+    })
+  })
 
   it('invites to a world in Asia, and keeps its map with the game and its world', () => {
     const data = invitedTo('asia')

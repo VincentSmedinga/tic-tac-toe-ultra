@@ -145,7 +145,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 
 - A world is a Durable Object of its own (`server/world.ts`, SQLite storage), bound as `WORLD` in `cloudflare.config.ts`; the rules of a world are in [world.md](world.md).
 - It only connects Cloudflare to `world-session.ts`, which is tested with a fake host (`world-session.test.ts`), on the maps of `shared/world/maps.ts` or on one small map that every world of the session is played on.
-- A world names its map (`map`: `europe` or `asia`, `worldMapIdSchema`), keeps it in its storage and plays every rule on it: the countries players begin in, attacks, neighbours, levels, characters and the end (`world-session.test.ts`).
+- A world names its map (`map`: `europe`, `asia` or `eurasia`, `worldMapIdSchema`), keeps it in its storage and plays every rule on it: the countries players begin in, attacks, neighbours, levels, characters and the end (`world-session.test.ts`).
 - A world stored before worlds named their map has none and is Europe, and so is a request without one; nothing is migrated.
 - A world's id is random, 16 URL-safe characters like a game's (`newGameId`), so `/wereld/<id>` can't be guessed; knowing it lets you look.
 - It keeps the state of the rules (`World` in `shared/world/rules.ts`), the SHA-256 of each player's token and the attacks going on; a world is never deleted.
@@ -226,7 +226,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 ### A room for a world
 
 - `POST /api/rooms` with `world: true` makes a room whose people play a world together (#159): the field must be one a world takes (`isWorldField`) and there are at most eight seats (`roomSettingsSchema`); anything else is `400`.
-- The body may name the world's map (`map`: `europe` or `asia`, #182), Europe without one, so an app from before maps still makes the rooms it did; a map without `world` is `400` (`index.test.ts`).
+- The body may name the world's map (`map`: `europe`, `asia` or `eurasia`, #182, #267), Europe without one, so an app from before maps still makes the rooms it did; a map without `world` is `400` (`index.test.ts`).
 - The room keeps the map in its lobby (`lobby.map`) and sends it in the state; a room stored before rooms named their map has none and is Europe, and so reads the app (`protocol.test.ts`, `room-logic.test.ts`).
 - Such a room has a `lobby` and never a game: `isOn` is false however full it is, and a bot is refused (`invalid-message`).
 - `choose-country` gives a seat the country it begins in, or another one: it must be on the room's map, or it is `invalid-message`, and nobody else's (`country-taken`), and not next to another seat's country over land or sea (`country-near`, `nearbyStart` of `shared/world/rules.ts`, #258); a seat can choose its own country again, and moving frees what its old one blocked; the state tells everybody `lobby.countries`, by seat.

@@ -727,6 +727,7 @@ export const ro: Dictionary = {
   'world.choose.count': '{map} · {all} de țări',
   'world.map.name.europe': 'Europa',
   'world.map.name.asia': 'Asia',
+  'world.map.name.eurasia': 'Eurasia',
   'world.count': '{have} din {all} de țări',
   'world.close': 'Închide',
   'world.lives': '{left} din {total} vieți rămase',
@@ -739,6 +740,7 @@ export const ro: Dictionary = {
   'world.map.labelChoose': '{map} Alege țara în care începi.',
   'world.map.which.europe': 'Harta Europei și a Africii de Nord.',
   'world.map.which.asia': 'Harta Asiei.',
+  'world.map.which.eurasia': 'Harta Europei, Asiei și a Africii de Nord.',
   'world.loading': 'Harta se încarcă…',
   'world.failed': 'Lumea nu a putut fi încărcată. Progresul tău nu s-a pierdut.',
   'world.retry': 'Încearcă din nou',
@@ -957,5 +959,5 @@ export const ro: Dictionary = {
   'world.end.wonBy': '{name} câștigă lumea!',
   'info.world.title': 'Lume',
   'info.world.body':
-    'Alege Lume la Împotriva unui bot și cucerește Europa și Africa de Nord sau Asia, țară cu țară. Începi într-o țară și ataci o țară care se învecinează cu una de-a ta. Fiecare țară joacă ca un bot: o țară mică e Ușoară, una mare Grea. Dacă câștigi, țara e a ta. Dacă pierzi, pierzi una din cele trei vieți, dar nicio țară. Când toate țările sunt ale tale, ai câștigat lumea; când viețile s-au terminat, s-a sfârșit. Lumea ta este păstrată și o continui mai târziu pe acest dispozitiv cu Continuă să joci. Poți juca o lume și împreună: alege Lume când faci o cameră. Fiecare alege o țară, apoi atacați țările boților și pe ale celorlalți.',
+    'Alege Lume la Împotriva unui bot și cucerește Europa și Africa de Nord, Asia sau amândouă împreună (Eurasia), țară cu țară. Începi într-o țară și ataci o țară care se învecinează cu una de-a ta. Fiecare țară joacă ca un bot: o țară mică e Ușoară, una mare Grea. Dacă câștigi, țara e a ta. Dacă pierzi, pierzi una din cele trei vieți, dar nicio țară. Când toate țările sunt ale tale, ai câștigat lumea; când viețile s-au terminat, s-a sfârșit. Lumea ta este păstrată și o continui mai târziu pe acest dispozitiv cu Continuă să joci. Poți juca o lume și împreună: alege Lume când faci o cameră. Fiecare alege o țară, apoi atacați țările boților și pe ale celorlalți.',
 }

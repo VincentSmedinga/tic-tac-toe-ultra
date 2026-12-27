@@ -472,6 +472,8 @@ describe.each([
 /** You began in Japan and won South Korea and Taiwan: you can attack North Korea, the Philippines and China. */
 const asiaWorld = () => sampleWorld(['KOR', 'TWN'], 0, 'JPN', 'asia')
 const loadAsia = () => Promise.resolve(realGeometry('asia'))
+const eurasiaWorld = () => sampleWorld(['DEU', 'CZE'], 0, 'POL', 'eurasia')
+const loadEurasia = () => Promise.resolve(realGeometry('eurasia'))
 
 describe('the world screen on the map of Asia in Dutch', () => {
   it('says the map’s name in the bar and in the map’s label', async () => {
@@ -501,6 +503,9 @@ describe('the world screen on the map of Asia in Dutch', () => {
     expect(
       await deepest(playing({ mapId: 'asia', world: asiaWorld(), load: loadAsia })),
     ).toBeCloseTo(32)
+    expect(
+      await deepest(playing({ mapId: 'eurasia', world: eurasiaWorld(), load: loadEurasia })),
+    ).toBeCloseTo(64)
   })
 
   it('has a long name in full in the card, and in its button', async () => {
@@ -597,6 +602,74 @@ describe.each([
     await user.click(within(card()).getByRole('button', { name: texts.begin }))
     expect(props.onChoose).toHaveBeenCalledExactlyOnceWith('JPN')
     expect(dutchLeaks(texts.id)).toEqual([])
+  })
+})
+
+describe.each([
+  {
+    id: 'nl',
+    heading: 'Eurazië',
+    count: '3 van 93 landen',
+    label: /^De kaart van Europa, Azië en Noord-Afrika\. Jij hebt /,
+    chooseCount: 'Eurazië · 93 landen',
+    choose: 'Kies je land',
+    list: 'Lijst',
+    all: 'Alle landen',
+    small: ['Begin in Singapore', 'Begin in Bahrein', 'Begin in Malta', 'Begin in Luxemburg'],
+    begin: 'Begin in Japan',
+  },
+  {
+    id: 'en',
+    heading: 'Eurasia',
+    count: '3 of 93 countries',
+    label: /^The map of Europe, Asia and North Africa\. You have /,
+    chooseCount: 'Eurasia · 93 countries',
+    choose: 'Choose your country',
+    list: 'List',
+    all: 'All countries',
+    small: ['Begin in Singapore', 'Begin in Bahrain', 'Begin in Malta', 'Begin in Luxembourg'],
+    begin: 'Begin in Japan',
+  },
+  {
+    id: 'fy',
+    heading: 'Euraazje',
+    count: '3 fan 93 lannen',
+    label: /^De kaart fan Europa, Aazje en Noard-Afrika\. Do hast /,
+    chooseCount: 'Euraazje · 93 lannen',
+    choose: 'Kies dyn lân',
+    list: 'Lyst',
+    all: 'Alle lannen',
+    small: ['Begjin yn Singapoer', 'Begjin yn Bahrein', 'Begjin yn Malta', 'Begjin yn Luxemburch'],
+    begin: 'Begjin yn Japan',
+  },
+] as const)('the world screen on the map of Eurasia in $id', (texts) => {
+  it('says the map’s name in the bar and the map’s label, without Dutch', async () => {
+    setLanguage(texts.id)
+    await shown(playing({ mapId: 'eurasia', world: eurasiaWorld(), load: loadEurasia }))
+    expect(screen.getByRole('heading', { name: texts.heading })).toBeInTheDocument()
+    expect(screen.getByText(texts.count)).toBeInTheDocument()
+    expect(theMap()?.getAttribute('aria-label')).toMatch(texts.label)
+    expect(dutchLeaks(texts.id)).toEqual([])
+  })
+
+  it('chooses from the 93 countries, and Lijst always has the smallest ones', async () => {
+    setLanguage(texts.id)
+    const props = choosing({ mapId: 'eurasia', load: loadEurasia })
+    const { user } = await shown(props)
+    expect(screen.getByText(texts.chooseCount)).toBeInTheDocument()
+    expect(document.querySelectorAll('path.world-target')).toHaveLength(93)
+
+    await user.click(screen.getByRole('button', { name: texts.list }))
+    const sheet = within(screen.getByRole('dialog', { name: texts.all }))
+    for (const name of texts.small) {
+      expect(sheet.getByRole('button', { name })).toBeEnabled()
+    }
+    expect(dutchLeaks(texts.id)).toEqual([])
+    await user.keyboard('{Escape}')
+
+    await user.click(land('JPN'))
+    await user.click(within(card()).getByRole('button', { name: texts.begin }))
+    expect(props.onChoose).toHaveBeenCalledExactlyOnceWith('JPN')
   })
 })
 

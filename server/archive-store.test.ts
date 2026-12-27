@@ -580,10 +580,12 @@ describe('the archive store', () => {
     it('lists a summary kept before worlds named their map as Europe, and one in Asia as Asia', () => {
       store.saveWorld(SOLO, 20, [ANNA])
       store.saveWorld({ ...SHARED, map: 'asia' }, 30, [ANNA, BAS])
+      store.saveWorld({ ...SOLO, id: 'world-eurasia-wo', map: 'eurasia' }, 40, [ANNA])
       // As a summary was kept before #179: the same JSON without its map.
       const old = Object.fromEntries(Object.entries(SOLO).filter(([key]) => key !== 'map'))
       database.prepare('UPDATE worlds SET data = ? WHERE id = ?').run(JSON.stringify(old), SOLO.id)
       expect(store.listWorlds('hash-anna').map(({ id, map }) => [id, map])).toEqual([
+        ['world-eurasia-wo', 'eurasia'],
         [SHARED.id, 'asia'],
         [SOLO.id, 'europe'],
       ])

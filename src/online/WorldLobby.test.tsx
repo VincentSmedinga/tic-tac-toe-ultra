@@ -78,6 +78,10 @@ describe.each([
     asiaMap: 'De kaart van Azië. Gekozen: Japan door Jij en India door Sanne.',
     asiaCount: 'Azië · 48 landen',
     beginTurkey: 'Begin in Turkije',
+    eurasiaField: 'Wereld · Eurazië · veld: 7 × 7, vijf op een rij · 3 spelers',
+    eurasiaMap:
+      'De kaart van Europa, Azië en Noord-Afrika. Gekozen: Nederland door Jij en Japan door Sanne.',
+    eurasiaCount: 'Eurazië · 93 landen',
   },
   {
     language: 'en',
@@ -102,6 +106,10 @@ describe.each([
     asiaMap: 'The map of Asia. Chosen: Japan by You and India by Sanne.',
     asiaCount: 'Asia · 48 countries',
     beginTurkey: 'Begin in Turkey',
+    eurasiaField: 'World · Eurasia · field: 7 × 7, five in a row · 3 players',
+    eurasiaMap:
+      'The map of Europe, Asia and North Africa. Chosen: Netherlands by You and Japan by Sanne.',
+    eurasiaCount: 'Eurasia · 93 countries',
   },
   {
     language: 'fy',
@@ -126,6 +134,10 @@ describe.each([
     asiaMap: 'De kaart fan Aazje. Keazen: Japan troch Do en Yndia troch Sanne.',
     asiaCount: 'Aazje · 48 lannen',
     beginTurkey: 'Begjin yn Turkije',
+    eurasiaField: 'Wrâld · Euraazje · fjild: 7 × 7, fiif op in rige · 3 spilers',
+    eurasiaMap:
+      'De kaart fan Europa, Aazje en Noard-Afrika. Keazen: Nederlân troch Do en Japan troch Sanne.',
+    eurasiaCount: 'Euraazje · 93 lannen',
   },
 ] as const)('the room of a world in $language', (text) => {
   const { language } = text
@@ -189,6 +201,28 @@ describe.each([
     })
     // Asia's countries, and none of Europe's.
     expect(document.querySelector('.world path.world-land[data-code="NLD"]')).toBeNull()
+    await user.click(land('TUR'))
+    await user.click(within(map).getByRole('button', { name: text.beginTurkey }))
+    expect(send).toHaveBeenCalledWith({ type: 'choose-country', country: 'TUR' })
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
+  it('is on the map of the room, Eurasia, with the countries of both halves to pick from', async () => {
+    setLanguage(language)
+    const { send, user } = shown(
+      lobby([anna, sanne], { X: 'NLD', O: 'JPN' }, 'X', undefined, 'eurasia'),
+    )
+    expect(screen.getByText(text.eurasiaField)).toBeVisible()
+    expect(await screen.findByRole('img', { name: text.eurasiaMap })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: text.pick }))
+    const map = await screen.findByRole('dialog', { name: text.choose })
+    expect(within(map).getByText(text.eurasiaCount)).toBeVisible()
+    await waitFor(() => {
+      expect(map.querySelector('svg.world-map')).not.toBeNull()
+    })
+    expect(document.querySelector('.world path.world-land[data-code="NLD"]')).not.toBeNull()
+    expect(document.querySelector('.world path.world-land[data-code="JPN"]')).not.toBeNull()
     await user.click(land('TUR'))
     await user.click(within(map).getByRole('button', { name: text.beginTurkey }))
     expect(send).toHaveBeenCalledWith({ type: 'choose-country', country: 'TUR' })

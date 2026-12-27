@@ -5,8 +5,8 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 
 ## The maps
 
-- There are two maps to play on, Europe (47 countries) and Asia (48), and a world is played on one of them; `MAP_IDS` of `shared/world/maps.ts` names them (`europe`, `asia`) and `WORLD_MAPS` gives each as the rules take it.
-- A third map, Eurasia (93 countries), is built and tested but not offered yet: it is not in `MAP_IDS` and nothing imports its drawing (#266; #267 makes it a map id and plays on it).
+- There are three maps to play on, Europe (47 countries), Asia (48) and Eurasia (93, the two together), and a world is played on one of them; `MAP_IDS` of `shared/world/maps.ts` names them (`europe`, `asia`, `eurasia`) and `WORLD_MAPS` gives each as the rules take it.
+- Nobody imports a map's drawing: each is fetched when a world on it, or its tile, needs it (`map.test.ts`).
 - Per map: its countries' module, its map to draw, its `WorldMap` with the characters, and its level thresholds (`EUROPE_LEVELS`, `ASIA_LEVELS`, `EURASIA_LEVELS` in `country.ts`).
 
 |                         | Europe                                                         | Asia                                                                   | Eurasia                                                                                 |
@@ -24,7 +24,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - Turkey and Cyprus are on both maps, with the same code and character; their level is the same on both (`asia-countries.test.ts`).
 - Eurasia has the 93 countries of the two maps once each (`eurasia-countries.test.ts` against both modules), Russia whole (about 16.95 million km², hard) and its own levels, so eleven countries have another level than on their own map; Turkey and Cyprus keep theirs.
 - What Europe's and Asia's builds leave out stays out of Eurasia (the lists under The build); the characters and the shapes are the same tables by code, unchanged.
-- Two neighbours on Eurasia, Lithuania and Sweden, share a primary shape; `shapes.test.ts` checks the neighbours of Europe and Asia only (#267 decides).
+- Lithuania's primary shape is `thorn`, so that it and Sweden, neighbours over sea on Eurasia, don't share one; `shapes.test.ts` checks the neighbours of all three maps.
 
 ## The data
 
@@ -158,8 +158,8 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - In a shared world's lobby a country that borders another seat's country is blocked (`near` in `CountryState`, `viewChoice`): it is hatched like the land outside the world (`path.world-near`), it is no stop of the tab key, its card replaces the button with "Dit land grenst aan {land}, het land van {naam}. Kies een ander land.", and its row in Lijst has the same words with a button that is `aria-disabled` and named "{land}, niet te kiezen: …" (`WorldLobby.test.tsx`, in three languages).
   The country you hold yourself never blocks you.
 - A seat with no country, when every country is somebody's or next to somebody's, reads "Geen land vrij dat je kunt kiezen. Vraag iemand een ander land te nemen." (`room.world.noCountry`); nothing else is done for that case.
-- The map's label begins with which map it is (`world.map.which.<id>`: "De kaart van Europa en Noord-Afrika.", "De kaart van Azië."), in play and in choose mode, as the `{map}` of `world.map.label`, `labelNone` and `labelChoose`.
-- The map is loaded by `loadWorldMap(mapId)` (`loadMap.ts`) when the screen opens: `fetch` of the map's own hashed file (`map.topo.json?url`, `asia-map.topo.json?url`), which the service worker keeps with the app's other files, and a lazy `import()` of `geometry.ts`, the only file that imports `topojson-client`.
+- The map's label begins with which map it is (`world.map.which.<id>`: "De kaart van Europa en Noord-Afrika.", "De kaart van Azië.", "De kaart van Europa, Azië en Noord-Afrika." for Eurasia), in play and in choose mode, as the `{map}` of `world.map.label`, `labelNone` and `labelChoose`.
+- The map is loaded by `loadWorldMap(mapId)` (`loadMap.ts`) when the screen opens: `fetch` of the map's own hashed file (`map.topo.json?url`, `asia-map.topo.json?url`, `eurasia-map.topo.json?url`), which the service worker keeps with the app's other files, and a lazy `import()` of `geometry.ts`, the only file that imports `topojson-client`.
 - A failed load of a map can be tried again, per map.
 - `topojson-client` is the one dependency the app got for it; the paths of the map are built from it in `geometry.ts` (about 130 kB as path strings, in km with y down, so the frame is a `viewBox`).
 
@@ -167,15 +167,15 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 
 - `useMapView` (`src/world/useMapView.ts`) is our own code with no library: Pointer Events (one pointer drags, two pinch), the wheel, a `wheel` with `ctrlKey` as a trackpad pinch, and the zoom buttons.
 - The maths is pure and tested without a browser in `mapView.ts`: a `View` is the middle and the zoom (1 is the whole map, at most the map's own maximum), `zoomAround` keeps a point of the surface where it is, `clampView` keeps the surface on the map, `transformBetween` gives the CSS transform from the drawn view to the live one.
-- The maximum zoom is per map (`MAX_ZOOMS` in `mapView.ts`, given to `useMapView`): ×16 for Europe, where Luxembourg is then about 44 px wide, and ×32 for Asia, where Singapore and Bahrain are still smaller than a finger on a phone; their sea counts for a tap and Lijst always has them (`mapView.test.ts`, `WorldScreen.test.tsx`).
-- Asia is wider than it is tall (about 1.5 to 1), so on a phone zoomed all the way out it fills the width with sea above and below; on a wide screen the whole map fits next to the bar, the zoom buttons and the card.
+- The maximum zoom is per map (`MAX_ZOOMS` in `mapView.ts`, given to `useMapView`): ×16 for Europe, where Luxembourg is then about 44 px wide, ×32 for Asia, where Singapore and Bahrain are still smaller than a finger on a phone, and ×64 for Eurasia, where its 17,000 km wide frame makes Singapore, Bahrain, Malta and Luxembourg about as wide as on Asia at ×32; their sea counts for a tap and Lijst always has them (`mapView.test.ts`, `WorldScreen.test.tsx`).
+- Asia is wider than it is tall (about 1.5 to 1) and Eurasia more so (11 to 8, a band across a phone), so on a phone zoomed all the way out they fill the width with sea above and below; on a wide screen the whole map fits next to the bar, the zoom buttons and the card.
 - Beyond a map's frame is sea, in the colour of the sea outside the world (the background of `.world-map`), never the page.
 - While a finger moves, only a CSS `transform` of `.world-wrapper` changes. When the gesture ends the view moves into the SVG's `viewBox` and the transform is reset in the same commit, so the map is sharp again (Safari on iOS draws a transformed SVG as a bitmap) and the borders keep their width (`vector-effect: non-scaling-stroke`).
 - A tap moves less than 8 px; a drag that moves further takes the pointer (`setPointerCapture`), and the click that follows it is stopped (`onClickCapture`).
 - `touch-action: none` is on the map's surface only. `gesturestart` and `gesturechange` are stopped there, so Safari doesn't zoom the page; the page keeps allowing zoom elsewhere.
 - The + and − buttons animate the transform for about 200 ms with the Web Animations API, and jump when `useMotion` isn't `full`. There is no inertia.
 - The screen opens before anything is drawn on `opening` (your countries and what you can attack, with a margin), so the whole map is never seen first; "Naar jouw landen" goes back to it.
-- Tests: `mapView.test.ts`, `useMapView.test.tsx`, `WorldScreen.test.tsx` (Dutch, English and Frisian, on both maps) and the stories "Wereld" in the style guide, those on Asia named `Asia…`.
+- Tests: `mapView.test.ts`, `useMapView.test.tsx`, `WorldScreen.test.tsx` (Dutch, English and Frisian, on every map) and the stories "Wereld" in the style guide, those on Asia named `Asia…` and on Eurasia `Eurasia…`.
 
 ## Playing a world
 
@@ -221,7 +221,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
   A draw is as before.
 - `Battle` takes the finished game (`finished`) to know who made the line; `BattleEnd` is as small as it was and the screens that follow (naming a squire, choosing one, the replay) rely on `Battle`, `BattleEnd`, `Board`'s `squire` input and `Sides`, nothing else.
 - `WorldApi.attack` takes the attacker's helper: a country code, or `null` for alone; `WorldPage` always sends it.
-- The end of a world (`WorldEnd`) is won (the map's name, all its countries and the days it took: "Azië is van jou! Alle 48 landen, in 23 dagen.", with the small map in your colour, which the full screen mode leaves out) or over (the bot country that won the last battle takes all your countries, and the text says they are its squires), with "Nieuwe wereld" (the Wereld choice of "Tegen een bot"), "Naar Spellen", "Kijk terug" after a battle and "Bekijk de kaart".
+- The end of a world (`WorldEnd`) is won (the map's name, all its countries and the days it took: "Azië is van jou! Alle 48 landen, in 23 dagen.", "Eurazië is van jou! Alle 93 landen, …" on Eurasia, with the small map in your colour, which the full screen mode leaves out) or over (the bot country that won the last battle takes all your countries, and the text says they are its squires), with "Nieuwe wereld" (the Wereld choice of "Tegen een bot"), "Naar Spellen", "Kijk terug" after a battle and "Bekijk de kaart".
 - A world that has ended opens on `WorldEnd`; its map has no attack to offer.
 - To somebody who is no player (no `you`) `WorldEnd` says only that the world has ended, never who won or lost (`WorldPage.test.tsx`).
 - Tests: `WorldPage.test.tsx` plays whole battles against the real `WorldSession` (`testApi.ts`: the server's rules with storage in a variable) in Dutch, English and Frisian, `WorldSetup.test.tsx` the choice of a world, and `e2e/world.spec.ts` a world in a browser against the real Durable Object.
@@ -265,13 +265,13 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 ### Starting a world
 
 - "Tegen een bot" has a choice at the top between "Eén spel" and "Wereld" (`ComputerGame.tsx`), remembered on the device.
-- With Wereld, `WorldSetup` shows "Je wereld" when the world played last is going and is this browser's, on whichever map, with the map's name ("Azië · vanuit Japan"), and "Nieuwe wereld": the map, your country (chosen on the map of `WorldScreen` in `choose` mode), the field, your shape and "Zo werkt het" with that map's number of countries.
-- The map is chosen with the tiles "Kaart" (`MapPicker.tsx`): a button per map with `aria-pressed`, in a `fieldset` whose legend names the group, with a picture that is `aria-hidden` and the name and number of countries as text; Europa is chosen first, every time (`WorldSetup.test.tsx`).
-- The pictures of the tiles are the maps themselves (`WorldMini` with nobody playing), so Nieuwe wereld, and a new room or "Een spel beginnen" once Wereld is chosen, load both files; until a file is there its tile shows an empty frame.
+- With Wereld, `WorldSetup` shows "Je wereld" when the world played last is going and is this browser's, on whichever map, with the map's name ("Azië · vanuit Japan", "Eurazië · vanuit Rusland"), and "Nieuwe wereld": the map, your country (chosen on the map of `WorldScreen` in `choose` mode), the field, your shape and "Zo werkt het" with that map's number of countries.
+- The map is chosen with the tiles "Kaart" (`MapPicker.tsx`): a button per map with `aria-pressed`, in a `fieldset` whose legend names the group, with a picture that is `aria-hidden` and the name and number of countries as text; there are three, "Europa 47 landen", "Azië 48 landen" and "Eurazië 93 landen", side by side also on a phone, and Europa is chosen first, every time; switching map keeps your country when it is on the new map too, which on Eurasia nearly every country is (`WorldSetup.test.tsx`).
+- The pictures of the tiles are the maps themselves (`WorldMini` with nobody playing), so Nieuwe wereld, and a new room or "Een spel beginnen" once Wereld is chosen, load all three files (nothing waits for them: the form is usable at once); until a file is there its tile shows an empty frame.
 - Choosing another map keeps your country only when it is on that map too, as Turkey and Cyprus are; otherwise it says "Nog geen land gekozen" again.
 - The field picker takes an `allowed` test (`isWorldField`): only fields of more than 36 cells are offered, a field of your own included; 7 × 7 with five in a row is the first.
 - "Start de wereld" makes the world on the chosen map (`POST /api/worlds` with `map`), remembers it and goes to its address; without a country it puts the focus on "Kies op de kaart".
-- A room and a house start a world on either map (#182): the settings of a new room and "Een spel beginnen" have the same tiles "Kaart" under "Wereld", Europa first every time, and the room's lobby and the world it makes are on the chosen map; the line of a new room says it ("Wereld · Azië · 3 spelers · 7 × 7, vijf op een rij", `StartScreen.test.tsx`).
+- A room and a house start a world on any of the three maps (#182, #267): the settings of a new room and "Een spel beginnen" have the same tiles "Kaart" under "Wereld", Europa first every time, and the room's lobby and the world it makes are on the chosen map; the line of a new room says it ("Wereld · Azië · 3 spelers · 7 × 7, vijf op een rij", `StartScreen.test.tsx`).
 - A house starts a world too (#160, [house.md](house.md), Inviting to a world): "Een spel beginnen" has the same choice, and the invited go to a room made as the lobby of the world, where they choose countries and the first seat starts it; the world's ✕ then goes back to the house, because the room was replaced by the world in the history.
 - A world from a house has no bots of its own, since the countries are its bots: "Een spel beginnen" hides its part "Bots" with "Wereld", and the house refuses `bots` with `world` ([house.md](house.md), Inviting to a world).
 - The house's "Spellen in het huis" lists the worlds started in it, with how each goes and a link to it ([house.md](house.md), Games and guests).

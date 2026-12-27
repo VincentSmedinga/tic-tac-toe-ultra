@@ -10,14 +10,18 @@ import { EURASIA_COUNTRY_CODES } from './eurasia-countries.ts'
 import { WORLD_MAPS } from './maps.ts'
 import type { MapId } from './maps.ts'
 
-/** Each map's drawing, the codes of its module and the map the rules take. Eurasia isn't a `MapId` yet. */
+/** Each map's drawing, the codes of its module and the map the rules take. */
 const MAPS: Record<
-  MapId | 'eurasia',
+  MapId,
   { file: string; codes: readonly string[]; rules: (typeof WORLD_MAPS)[MapId] }
 > = {
   europe: { file: 'map.topo.json', codes: COUNTRY_CODES, rules: WORLD_MAPS.europe },
   asia: { file: 'asia-map.topo.json', codes: ASIA_COUNTRY_CODES, rules: WORLD_MAPS.asia },
-  eurasia: { file: 'eurasia-map.topo.json', codes: EURASIA_COUNTRY_CODES, rules: EURASIA },
+  eurasia: {
+    file: 'eurasia-map.topo.json',
+    codes: EURASIA_COUNTRY_CODES,
+    rules: WORLD_MAPS.eurasia,
+  },
 }
 
 describe.each(Object.keys(MAPS) as (keyof typeof MAPS)[])(
@@ -55,8 +59,9 @@ describe.each(Object.keys(MAPS) as (keyof typeof MAPS)[])(
 )
 
 describe('the maps', () => {
-  it('are not offered to players: Eurasia is drawn and tested, but is no map id yet', () => {
-    expect(Object.keys(WORLD_MAPS)).toEqual(['europe', 'asia'])
+  it('are three, and Eurasia is the one made of the 93 countries of the other two', () => {
+    expect(Object.keys(WORLD_MAPS)).toEqual(['europe', 'asia', 'eurasia'])
+    expect(WORLD_MAPS.eurasia).toBe(EURASIA)
   })
 
   it('are never imported statically, so they stay out of the main script', () => {

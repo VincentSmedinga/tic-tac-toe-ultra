@@ -257,7 +257,8 @@ describe('making a room with a field of its own', () => {
     const field = { ...game, world: true }
     expect((await post(JSON.stringify({ ...field, map: 'asia' }), env)).status).toBe(201)
     expect((await post(JSON.stringify({ ...field, map: 'europe' }), env)).status).toBe(201)
-    expect(forWorlds).toEqual(['asia', 'europe'])
+    expect((await post(JSON.stringify({ ...field, map: 'eurasia' }), env)).status).toBe(201)
+    expect(forWorlds).toEqual(['asia', 'europe', 'eurasia'])
     // A map that isn't one, or a map for one game.
     expect((await post(JSON.stringify({ ...field, map: 'africa' }), env)).status).toBe(400)
     expect((await post(JSON.stringify({ ...game, map: 'asia' }), env)).status).toBe(400)
@@ -659,6 +660,19 @@ describe('a world', () => {
     // The field, the country, the shape and the map are checked before a world is asked; the size
     // of the field and whether the country is on the map by the world itself.
     expect(worlds.size).toBe(3)
+  })
+
+  it('is made on Eurasia, from a country of either half, with all 93 countries', async () => {
+    const { env } = fakeEnv()
+    for (const country of ['NLD', 'JPN']) {
+      const response = await call('/api/worlds', json({ ...NEW, map: 'eurasia', country }), env)
+      expect(response.status).toBe(201)
+      const { id } = await response.json<{ id: string }>()
+      const seen = await call(`/api/worlds/${id}`, undefined, env)
+      const world = await seen.json<{ map: string; owners: Record<string, unknown> }>()
+      expect(world.map).toBe('eurasia')
+      expect(Object.keys(world.owners)).toHaveLength(93)
+    }
   })
 
   it('is made on the map it names, and says it', async () => {

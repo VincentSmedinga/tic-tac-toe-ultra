@@ -45,10 +45,10 @@ describe('the view of the map', () => {
     expect(clampView({ cx: 0, cy: 0, zoom: 99 }, size, frame).zoom).toBe(MAX_ZOOM)
   })
 
-  it('has a maximum per map: ×16 for Europe, ×32 for Asia', () => {
-    expect(MAX_ZOOMS).toEqual({ europe: 16, asia: 32 })
+  it('has a maximum per map: ×16 for Europe, ×32 for Asia, ×64 for Eurasia', () => {
+    expect(MAX_ZOOMS).toEqual({ europe: 16, asia: 32, eurasia: 64 })
     expect(MAX_ZOOM).toBe(MAX_ZOOMS.europe)
-    for (const max of [MAX_ZOOMS.europe, MAX_ZOOMS.asia]) {
+    for (const max of [MAX_ZOOMS.europe, MAX_ZOOMS.asia, MAX_ZOOMS.eurasia]) {
       expect(clampView({ cx: 0, cy: 0, zoom: 99 }, size, frame, max).zoom).toBe(max)
       expect(clampView({ cx: 0, cy: 0, zoom: 20 }, size, frame, max).zoom).toBe(Math.min(20, max))
       const centre = { x: 200, y: 200 }
