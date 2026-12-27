@@ -1306,6 +1306,16 @@ describe('a room for a world', () => {
     expect(worldFailed(starting).lobby?.map).toBe('asia')
   })
 
+  it('lets both halves of Eurasia choose a country and makes the world on it', () => {
+    const lobby = room(join(newLobbyRoom(FIELD, 2, 'eurasia'), TOKEN_X, 'Anna', 'cross'))
+    const two = room(join(lobby, TOKEN_O, undefined, 'circle'))
+    const netherlands = room(chooseCountry(two, TOKEN_X, 'NLD'))
+    const both = room(chooseCountry(netherlands, TOKEN_O, 'JPN'))
+    const starting = room(startGame(both, TOKEN_X))
+    expect(sharedWorldOf(starting)?.map).toBe('eurasia')
+    expect(worldMade(starting, 'w'.repeat(16)).lobby?.map).toBe('eurasia')
+  })
+
   it('is on Europe when it was kept before rooms named their map', () => {
     const old = two()
     if (old.lobby) delete old.lobby.map

@@ -108,6 +108,9 @@ describe('a message from a person in a house', () => {
       map: 'asia',
     })
     expect(parse({ type: 'invite', people: ['b'], field, world: true, map: 'mars' })).toBeNull()
+    expect(
+      parse({ type: 'invite', people: ['b'], field, world: true, map: 'eurasia' }),
+    ).toMatchObject({ map: 'eurasia' })
     expect(parse({ type: 'invite', people: ['b'], field, map: 'asia' })).toBeNull()
   })
 
