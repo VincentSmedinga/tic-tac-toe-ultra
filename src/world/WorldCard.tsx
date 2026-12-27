@@ -6,6 +6,9 @@ import { fieldLabel } from '../play/field.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import type { CountryCode } from '../../shared/world/rules.ts'
 import type { StartDifficulty } from '../../shared/world/start.ts'
+import { COUNTRY_SHAPES } from '../../shared/world/shapes.ts'
+import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
+import { useShapeNames } from '../shapes/names.ts'
 import { countryName } from './countryNames.ts'
 import { START_NAMES } from './startNames.ts'
 import type { CountryState } from './view.ts'
@@ -95,6 +98,7 @@ export function WorldCard({
 }: WorldCardProps) {
   const t = useText()
   const format = useFormat()
+  const shapeNames = useShapeNames()
   const own = useRef<HTMLButtonElement>(null)
   const name = countryName(t, code)
   const names = (codes: readonly CountryCode[]) => format.list(codes.map((c) => countryName(t, c)))
@@ -103,6 +107,9 @@ export function WorldCard({
   const play =
     info.kind === 'attack' || info.kind === 'far' || info.kind === 'held' || info.kind === 'busy'
   const buttonRef = actionRef ?? own
+  // A bot plays with the shapes of the bot country that holds the country: its own, or the one that took it.
+  const shapes =
+    play && state.holder.kind === 'bot' ? COUNTRY_SHAPES[state.holder.country] : undefined
 
   return (
     <section className="world-card" aria-label={t('world.card.label')} data-kind={info.kind}>
@@ -130,6 +137,24 @@ export function WorldCard({
         <p className="world-card-level">
           {t('world.card.level', { level, character, hint: t(HINTS[state.character]) })}
         </p>
+      )}
+      {shapes && (
+        <div className="world-card-shapes">
+          <p className="world-card-shape">
+            <ShapeIcon shape={shapes[0]} size={40} decorative />
+            <span>{t('world.card.shape.first', { shape: shapeNames.name(shapes[0]) })}</span>
+          </p>
+          <p className="world-card-shape world-card-shape-second">
+            <ShapeIcon shape={shapes[1]} size={28} decorative />
+            <span>{t('world.card.shape.second', { shape: shapeNames.name(shapes[1]) })}</span>
+          </p>
+          <p className="world-card-shape-hint">
+            {t('world.card.shape.hint', {
+              first: shapeNames.name(shapes[0]),
+              second: shapeNames.name(shapes[1]),
+            })}
+          </p>
+        </div>
       )}
       {info.kind === 'locked' && (
         <p className="world-card-level">{t('world.list.row', { level, character })}</p>

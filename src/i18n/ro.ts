@@ -740,6 +740,9 @@ export const ro: Dictionary = {
   'world.card.takenBy': 'Aleasă de {name}',
   'world.card.near': 'Această țară se învecinează cu {country}, țara lui {name}. Alege altă țară.',
   'world.card.noAttack': 'Acum nu poți ataca această țară.',
+  'world.card.shape.first': 'Joacă cu: {shape}',
+  'world.card.shape.second': 'Sau cu: {shape}',
+  'world.card.shape.hint': 'Joci cu {first}? Atunci această țară joacă cu {second}.',
   'world.list.attack.title': 'Atacă',
   'world.list.attack.intro': {
     one: 'Te învecinezi cu {count} țară, cea mai ușoară prima.',

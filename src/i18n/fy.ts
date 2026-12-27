@@ -705,6 +705,9 @@ export const fy: Dictionary = {
   'world.card.takenBy': 'Keazen troch {name}',
   'world.card.near': 'Dit lân grinzget oan {country}, it lân fan {name}. Kies in oar lân.',
   'world.card.noAttack': 'Do kinst dit lân no net oanfalle.',
+  'world.card.shape.first': 'Spilet mei: {shape}',
+  'world.card.shape.second': 'Of mei: {shape}',
+  'world.card.shape.hint': 'Spylsto {first}? Dan spilet dit lân mei {second}.',
   'world.list.attack.title': 'Oanfalle',
   'world.list.attack.intro': {
     one: 'Do grinzest oan {count} lân, it maklikste earst.',

@@ -76,6 +76,8 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - They take the map as an argument (`WorldMap`: per country its code, level, character and its neighbours over land and over sea), so the tests play on small hand-made maps (`rules.test.ts`).
 - A country is its ISO 3166 alpha-3 code, `KOS` for Kosovo.
 - The character of every country is the family's table in `shared/world/characters.ts`, one table by code for every map; `characters.test.ts` checks that each of the 93 countries of both maps has exactly one.
+- The shapes of every country are a table by code too, `COUNTRY_SHAPES` in `shared/world/shapes.ts`: a primary and a secondary shape that differ, the same pair on both maps for Turkey and Cyprus.
+- `shapes.test.ts` checks that every country has a pair, that no two neighbours (land or sea) share a primary or a secondary shape, and that each of the 36 shapes is primary one to four times and secondary two to four times.
 - A world is stored as its `World`: the field, the players, the owner of every country, the battles played, the battles going on (`fights`), and when it began and ended and who won.
 - Players of a shared world don't begin next to each other (#258): `nearbyStart` names the country of another player that a country borders over land or sea, and `createWorld` refuses such a set with `country`, as it refuses two players in one country (`rules.test.ts`).
   It only looks at who begins where, so a world that exists is never looked at again, and a world played alone has no other player.
@@ -142,6 +144,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - The bar of a world played alone has the map's name as its title (`world.map.name.<id>`: "Europa", "Azië") over "3 van 48 landen"; the bar of a shared world keeps "Wereld met N".
 - Choose mode says "Kies je land" over the map's name and its count ("Azië · 48 landen", `world.choose.count`).
 - Choose mode never shows a bot's strength or character, since you play your own country yourself: the colours (the three of the levels), the card, Lijst (rows and key) and the countries' accessible names show the start difficulty (`viewStart` of `view.ts`, `WorldScreen.test.tsx`), and so does "Je land" of Nieuwe wereld.
+- The card of a bot country shows the two shapes its bot plays with, the primary larger than the secondary, each in its colour and named, and a line saying it plays the secondary when you play the primary (`world.card.shape.*`); a country that was taken shows the holder's two. The shapes are drawn for the eye only (`decorative`): the words name them. The map and Lijst show no shape (`WorldCard.test.tsx`).
 - The card says under it how many neighbours the country has and how many of them have the level `easy` ("easy to beat", not just "easy", which would read as the neighbour's colour, its start difficulty).
 - The small map of a world's lobby keeps the colours of the bot levels (`viewChoice`), and shows no blocked countries.
 - In a shared world's lobby a country that borders another seat's country is blocked (`near` in `CountryState`, `viewChoice`): it is hatched like the land outside the world (`path.world-near`), it is no stop of the tab key, its card replaces the button with "Dit land grenst aan {land}, het land van {naam}. Kies een ander land.", and its row in Lijst has the same words with a button that is `aria-disabled` and named "{land}, niet te kiezen: …" (`WorldLobby.test.tsx`, in three languages).
@@ -182,7 +185,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 ### A battle
 
 - `Battle` (`Battle.tsx`) is the game screen of `/bot` (`LocalPlay`) with the country as the only bot: `LocalPlay` takes `battle` options (a title, your lives next to "Jij", "Stop de aanval", `onEnd` and what stands below a finished game) and never shows a rematch or "Andere keuzes" then.
-- The server decides who plays with which shape and who begins (`attack.shapes`, the attacker first); the bot is called by its country with its level and character ("Frankrijk · Moeilijk · Wildebras"), and thinks in the Web Worker with the pause of `/bot`.
+- The server decides who plays with which shape and who begins (`attack.shapes`, the attacker first; the bot plays its country's primary shape, or its secondary one when the attacker has the primary, see Rules); the bot is called by its country with its level and character ("Frankrijk · Moeilijk · Wildebras"), and thinks in the Web Worker with the pause of `/bot`.
 - When the game is over `onEnd` hands the moves in once; the screen says it is saving, and nothing is said to be won or lost before the world has answered (`BattleEnd`).
 - A lost connection keeps the moves in the page and says so with "Probeer opnieuw"; any other refusal is said in words with a way back to the map.
 - Whenever a hand-in was started and didn't succeed, whether it was refused or the connection was lost, the world may differ from the map, because the first hand-in may have arrived with only its answer lost.
