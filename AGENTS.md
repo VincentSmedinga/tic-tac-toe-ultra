@@ -93,7 +93,7 @@ Read the file for the area you work in before changing it:
 - [game-engine.md](docs/architecture/game-engine.md): the rules, `shared/`, players as shapes, the analysis of a game.
 - [server.md](docs/architecture/server.md): rooms, routes, messages, tokens, the archive, worlds.
 - [house.md](docs/architecture/house.md): the house, where the family meets: its server, messages and screen.
-- [world.md](docs/architecture/world.md): the world mode: the rules of a world, its three maps (Europe, Asia and Eurasia, which nobody plays on yet) with their countries, neighbours and levels and how they are built, the world screen with its pan and zoom.
+- [world.md](docs/architecture/world.md): the world mode: the rules of a world, its three maps (Europe, Asia and Eurasia) with their countries, neighbours and levels and how they are built, the world screen with its pan and zoom.
 - [computer.md](docs/architecture/computer.md): the computer player: its levels, its characters and the game against it.
 - [stats.md](docs/architecture/stats.md): the statistics API and the page Statistieken.
 - [app.md](docs/architecture/app.md): screens, the router, scrolling between screens, the footer.

@@ -924,11 +924,17 @@ Issue #265, milestone `12 · Eurazië`, in two pull requests: #266 the map's dat
   That gives 256 borders, 171 of them over land: Russia with Kazakhstan, China, Mongolia, North Korea, Georgia and Azerbaijan, Egypt with Israel and Palestine over land, Russia with Japan over sea.
   Only Brunei and Timor-Leste have one neighbour (Malaysia and Indonesia), since Mongolia now borders Russia too.
   A few sea borders differ from the maps': 17 are new (Lithuania and Sweden, for one) and three of the old ones are gone (Italy and Libya, Romania and Turkey, Russia and Sweden), since the sea is shared out afresh among the countries on the map.
-  Lithuania and Sweden are new neighbours that share a primary shape (`goldbar`); the shapes' table doesn't change in this issue, so #267 decides (a world on Eurasia can't have two neighbours play with the same shape as their primary).
+  Lithuania and Sweden are new neighbours that shared a primary shape (`goldbar`), which #267 settled (below).
   Alternatives: borders added by hand; the sea of Europe's and Asia's maps.
 - **One projection and one file: Lambert azimuthal equal-area centred on 80° E 45° N, a frame of 15,069 × 10,951 km** (2026-12-27), simplified to 2 km without islands under 5 km², as the others: 475 kB, 112 kB with brotli, built in about ten seconds with the other two.
   Centres tried gave frames from 13,107 × 11,961 km (100° E 40° N) to 16,117 × 10,479 km (60° E 50° N); 80° E 45° N, 15,069 × 10,951 km, keeps the frame nearest to the estimated 17,000 × 10,000 km and the centre nearest the middle of the land, at the price of a frame 5% larger in area than 100° E would give.
   Alternatives: another projection; a coarser map; a Designer first.
+- **Lithuania's primary shape becomes `thorn` (`LTU: ['thorn', 'bowtie']`), Sweden keeps `goldbar`** (2026-12-27, #267, decided by Vincent).
+  Why: a world on Eurasia can't have two neighbours play with the same shape as their primary, and the two are neighbours over sea there; `thorn` is a primary of no country on Eurasia that borders Lithuania, and `shapes.test.ts` now checks the neighbours of all three maps and the spread.
+  This changes Lithuania on the Europe map too; its secondary shape and Sweden's two stay.
+  Alternatives: Sweden changes instead; a shape rule per map.
+- **The maximum zoom of Eurasia is ×64** (2026-12-27, #267): The frames are 6,384 km wide for Europe, 11,236 for Asia and 15,069 for Eurasia, so at the maximum zoom the screen shows about 400 km of Europe (×16), 350 km of Asia (×32) and 235 km of Eurasia (×64): its smallest countries (Singapore, Bahrain, Malta, Luxembourg) are then at least as large as on the other maps at theirs.
+  Alternatives: ×32 (a screen of 470 km: Singapore and Bahrain smaller than on Asia), ×128 (the 2 km detail of the map would show).
 - **Name: "Eurazië" in Dutch and Frisian, "Eurasia" in English; the map's label says "De kaart van Europa, Azië en Noord-Afrika."** (2026-12-27); the Frisian is Vincent's to check.
   Why: the five North African countries are on it too, so the label says what is on it.
 - **Assumed, until Vincent says otherwise** (2026-12-27): one to eight players, three lives and the same fields as on the other maps, and a world is won when all 93 countries are yours; the start difficulty is computed from the map (25 easy, 35 medium and 33 hard starts); Europa stays the tile chosen first; a country you chose stays when you switch map and it is on that map too.
