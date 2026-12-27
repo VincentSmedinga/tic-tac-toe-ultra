@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { fn } from 'storybook/test'
+import '../online/Online.css'
+import './WorldScreen.css'
 import { WorldCard } from './WorldCard.tsx'
 
 /**
