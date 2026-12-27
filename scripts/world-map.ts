@@ -1,6 +1,6 @@
 /**
  * The maps of the world mode: `node scripts/world-map.ts` (or `pnpm world-map`) writes, for each
- * map (Europe and Asia), its countries' module in `shared/world/` (the countries, their land, level
+ * map (Europe, Asia and Eurasia), its countries' module in `shared/world/` (the countries, their land, level
  * and neighbours) and its map to draw (their land and sea and the land outside the map).
  *
  * It downloads one pinned release of Natural Earth (public domain) into `node_modules/.cache/`,
@@ -27,9 +27,18 @@ import prettier from 'prettier'
 import { neighbors } from 'topojson-client'
 import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from 'geojson'
 import type { GeometryCollection, Topology } from 'topojson-specification'
-import { ASIA_LEVELS, EUROPE_LEVELS, levelOf, OUTSIDE } from '../shared/world/country.ts'
+import {
+  ASIA_LEVELS,
+  EURASIA_LEVELS,
+  EUROPE_LEVELS,
+  levelOf,
+  OUTSIDE,
+} from '../shared/world/country.ts'
 import type { Levels } from '../shared/world/country.ts'
 import type { MapId } from '../shared/world/maps.ts'
+
+/** The maps this script builds: the ones a world is played on, and Eurasia, which isn't one yet. */
+type BuiltMapId = MapId | 'eurasia'
 
 /** Natural Earth 1:10m admin 0, of release v5.1.2 (2022-05-13), each file pinned by its SHA-256. */
 const NATURAL_EARTH = {
@@ -53,7 +62,7 @@ type Box = readonly [number, number, number, number]
 
 /** Everything that makes one map; the method (the sea, the neighbours, the detail) is shared. */
 interface MapConfig {
-  readonly id: MapId
+  readonly id: BuiltMapId
   /** Its countries, by ISO 3166 alpha-3, after `renamed`. */
   readonly countries: readonly string[]
   /** Natural Earth's code where it isn't the ISO code. */
@@ -66,6 +75,13 @@ interface MapConfig {
   readonly islandsLeftOut: readonly { readonly code: string; readonly box: Box }[]
   /** A country split at a meridian: the part west of `east` is in the map, the rest outside. */
   readonly split?: { readonly code: string; readonly east: number }
+  /**
+   * For a map whose land crosses 180°, the longitude it begins at: a polygon that lies west of it
+   * is moved 360° east, so Chukotka and Alaska are whole (the data cuts them at 180°), and then
+   * everything is turned by the projection's central longitude, so that no longitude passes 180°
+   * (mapshaper drops what does). The projection is the same one, only its centre is 0° east.
+   */
+  readonly shiftBelow?: number
   /** The Golan Heights, cut from the default file, go to this country. */
   readonly golan?: string
   /** Snap the countries' vertices together on import (in degrees), so the Golan shares its edges. */
@@ -185,6 +201,80 @@ const ASIA: MapConfig = {
   map: 'asia-map.topo.json',
 }
 
+/**
+ * Eurasia: the 93 countries of Europe and Asia together, Russia whole (Chukotka east of 180° too),
+ * from the Atlantic to Japan and from Iceland and Svalbard to Timor-Leste. What either map leaves
+ * out stays out; what is left in the frame is `OUT`.
+ */
+// prettier-ignore
+const EURASIA: MapConfig = {
+  id: 'eurasia',
+  countries: [
+    'AFG', 'ALB', 'ARE', 'ARM', 'AUT', 'AZE', 'BEL', 'BGD', 'BGR', 'BHR', 'BIH', 'BLR',
+    'BRN', 'BTN', 'CHE', 'CHN', 'CYP', 'CZE', 'DEU', 'DNK', 'DZA', 'EGY', 'ESP', 'EST',
+    'FIN', 'FRA', 'GBR', 'GEO', 'GRC', 'HRV', 'HUN', 'IDN', 'IND', 'IRL', 'IRN', 'IRQ',
+    'ISL', 'ISR', 'ITA', 'JOR', 'JPN', 'KAZ', 'KGZ', 'KHM', 'KOR', 'KOS', 'KWT', 'LAO',
+    'LBN', 'LBY', 'LKA', 'LTU', 'LUX', 'LVA', 'MAR', 'MDA', 'MKD', 'MLT', 'MMR', 'MNE',
+    'MNG', 'MYS', 'NLD', 'NOR', 'NPL', 'OMN', 'PAK', 'PHL', 'POL', 'PRK', 'PRT', 'PSE',
+    'QAT', 'ROU', 'RUS', 'SAU', 'SGP', 'SRB', 'SVK', 'SVN', 'SWE', 'SYR', 'THA', 'TJK',
+    'TKM', 'TLS', 'TUN', 'TUR', 'TWN', 'UKR', 'UZB', 'VNM', 'YEM',
+  ],
+  renamed: { PSX: 'PSE' }, // Palestine
+  merged: {
+    VAT: 'ITA', // Vatican City
+    SMR: 'ITA', // San Marino
+    MCO: 'FRA', // Monaco
+    LIE: 'CHE', // Liechtenstein
+    AND: 'ESP', // Andorra
+    GIB: 'ESP', // Gibraltar
+    JEY: 'GBR', // Jersey
+    GGY: 'GBR', // Guernsey
+    IMN: 'GBR', // Isle of Man
+    ALD: 'FIN', // Åland
+    FRO: 'DNK', // the Faroes
+    HKG: 'CHN', // Hong Kong
+    MAC: 'CHN', // Macau
+    CYN: 'CYP', // Northern Cyprus
+    CNM: 'CYP', // the UN buffer zone
+    ESB: 'CYP', // Dhekelia, a British base
+    WSB: 'CYP', // Akrotiri, a British base
+    SAH: 'MAR', // Western Sahara
+  },
+  // What Asia leaves out.
+  leftOut: [
+    'MDV', // the Maldives
+    'IOT', // Chagos
+    'IOA', // Christmas Island and the Cocos Islands
+    'PGA', // the Spratly Islands
+    'SCR', // Scarborough Reef
+  ],
+  // What Europe leaves out by its clip (west of 25° W, south of 15° N), and Japan's far islands.
+  islandsLeftOut: [
+    { code: 'PRT', box: [-32, 36, -24, 40] }, // the Azores
+    { code: 'FRA', box: [-62, 0, -50, 20] }, // French Guiana, Guadeloupe and Martinique
+    { code: 'FRA', box: [40, -25, 60, -10] }, // Réunion and Mayotte
+    { code: 'NLD', box: [-70, 10, -60, 20] }, // the Caribbean Netherlands
+    { code: 'NOR', box: [0, -60, 10, -50] }, // Bouvet Island
+    { code: 'JPN', box: [132, 0, 180, 30] },
+  ],
+  golan: 'SYR',
+  snap: 0.0001,
+  shiftBelow: -150,
+  outside: [-60, -45, 225, 89],
+  centre: [80, 45],
+  levels: EURASIA_LEVELS,
+  module: {
+    file: 'eurasia-countries.ts',
+    codes: 'EURASIA_COUNTRY_CODES',
+    type: 'EurasiaCountryCode',
+    countries: 'EURASIA_COUNTRIES',
+    codesDoc: 'The countries of Eurasia, by ISO 3166 alpha-3 code (and `KOS` for Kosovo).',
+    countriesDoc:
+      'The 93 countries of Eurasia, their land in km², their level and their neighbours over land and over sea.',
+  },
+  map: 'eurasia-map.topo.json',
+}
+
 /** Sea around the land, in metres, on every side of the frame. */
 const MARGIN = 150_000
 /** The coasts that share out the sea are simplified to this, in metres. */
@@ -248,6 +338,15 @@ const collection = (features: Feature<Shape, { code: Owner }>[]): Collection => 
 const polygonsOf = (shape: Shape): Position[][][] =>
   shape.type === 'Polygon' ? [shape.coordinates] : shape.coordinates
 
+/** A shape turned for a map that crosses 180° (see `shiftBelow`): its longitudes as degrees east of `turn`. */
+function turned(shape: Shape, below: number, turn: number): Shape {
+  const coordinates = polygonsOf(shape).map((polygon) => {
+    const east = polygon[0]?.some(([x = 0]) => x < below) ? 360 : 0
+    return polygon.map((ring) => ring.map(([x = 0, ...rest]) => [x + east - turn, ...rest]))
+  })
+  return { type: 'MultiPolygon', coordinates }
+}
+
 /** Whether a polygon's outer ring lies wholly inside the box, in degrees. */
 const within = ([outer = []]: Position[][], [w, s, e, n]: Box): boolean =>
   outer.every(([x = 0, y = 0]) => x >= w && x <= e && y >= s && y <= n)
@@ -284,22 +383,20 @@ async function landOf(config: MapConfig): Promise<{ land: Collection; frame: num
   const leftOut = new Set<string>(config.leftOut)
   const source = await naturalEarth(NATURAL_EARTH.dutch)
   const features: Feature<Shape, { code: Owner }>[] = []
+  const [centreLon, centreLat] = config.centre
+  // A map that crosses 180° is turned as the last step of each feature, and its Golan with it.
+  const turn = (shape: Shape): Shape =>
+    config.shiftBelow === undefined ? shape : turned(shape, config.shiftBelow, centreLon)
   for (const feature of source.features) {
     const a3 = feature.properties.ADM0_A3
     if (leftOut.has(a3)) continue
     const iso = config.renamed[a3] ?? a3
     const code: Owner = world.has(iso) ? iso : (config.merged[a3] ?? OUTSIDE)
     const islands = config.islandsLeftOut.filter((rule) => rule.code === code)
-    if (islands.length === 0) {
-      features.push({ ...feature, properties: { code } })
-      continue
-    }
     const kept = polygonsOf(feature.geometry).filter((p) => !islands.some((r) => within(p, r.box)))
-    features.push({
-      ...feature,
-      geometry: { type: 'MultiPolygon', coordinates: kept },
-      properties: { code },
-    })
+    const geometry: Shape =
+      islands.length === 0 ? feature.geometry : { type: 'MultiPolygon', coordinates: kept }
+    features.push({ ...feature, geometry: turn(geometry), properties: { code } })
   }
   let all = collection(features)
   // A country split at a meridian: west of it in the map, the rest outside.
@@ -323,12 +420,19 @@ async function landOf(config: MapConfig): Promise<{ land: Collection; frame: num
       ...east.features.map((f) => ({ ...f, properties: { code: OUTSIDE } })),
     ])
   }
-  if (config.golan) all.features.push(...(await golanOf(source, config.golan)))
-  const [lon, lat] = config.centre
-  const projection = `+proj=laea +lat_0=${lat} +lon_0=${lon} +x_0=0 +y_0=0 +ellps=GRS80 +units=m`
+  if (config.golan) {
+    const golan = await golanOf(source, config.golan)
+    all.features.push(...golan.map((f) => ({ ...f, geometry: turn(f.geometry) })))
+  }
+  const lon0 = config.shiftBelow === undefined ? centreLon : 0
+  const projection = `+proj=laea +lat_0=${centreLat} +lon_0=${lon0} +x_0=0 +y_0=0 +ellps=GRS80 +units=m`
+  // The box of the land outside is in degrees too, so it is turned with the land.
+  const [ow, os, oe, on] = config.outside
+  const turnedBox = config.shiftBelow === undefined ? 0 : centreLon
+  const outsideBox = [ow - turnedBox, os, oe - turnedBox, on]
   const dissolve = `-proj ${projection} -dissolve code copy-fields=code`
   const outside = await run<Collection>(
-    `-i all.json -filter "code==='${OUTSIDE}'" -clip bbox=${config.outside.join(',')} ${dissolve} -o o.json`,
+    `-i all.json -filter "code==='${OUTSIDE}'" -clip bbox=${outsideBox.join(',')} ${dissolve} -o o.json`,
     { 'all.json': all },
     'o.json',
   )
@@ -543,7 +647,7 @@ async function mapOf(land: Collection, claims: Collection): Promise<string> {
 
 const kB = (bytes: number) => `${Math.round(bytes / 1024)} kB`
 
-for (const config of [EUROPE, ASIA]) {
+for (const config of [EUROPE, ASIA, EURASIA]) {
   const { land, frame } = await landOf(config)
   const claims = await claimsOf(land, frame)
   const territories = await run<Collection>(

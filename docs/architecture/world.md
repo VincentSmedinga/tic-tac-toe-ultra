@@ -5,22 +5,26 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 
 ## The maps
 
-- There are two maps, Europe (47 countries) and Asia (48), and a world is played on one of them; `MAP_IDS` of `shared/world/maps.ts` names them (`europe`, `asia`) and `WORLD_MAPS` gives each as the rules take it.
-- Per map: its countries' module, its map to draw, its `WorldMap` with the characters, and its level thresholds (`EUROPE_LEVELS`, `ASIA_LEVELS` in `country.ts`).
+- There are two maps to play on, Europe (47 countries) and Asia (48), and a world is played on one of them; `MAP_IDS` of `shared/world/maps.ts` names them (`europe`, `asia`) and `WORLD_MAPS` gives each as the rules take it.
+- A third map, Eurasia (93 countries), is built and tested but not offered yet: it is not in `MAP_IDS` and nothing imports its drawing (#266; #267 makes it a map id and plays on it).
+- Per map: its countries' module, its map to draw, its `WorldMap` with the characters, and its level thresholds (`EUROPE_LEVELS`, `ASIA_LEVELS`, `EURASIA_LEVELS` in `country.ts`).
 
-|                         | Europe                                                         | Asia                                                                   |
-| ----------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Countries' module       | `countries.ts` (`COUNTRIES`, `CountryCode`)                    | `asia-countries.ts` (`ASIA_COUNTRIES`, `AsiaCountryCode`)              |
-| Map to draw             | `map.topo.json`                                                | `asia-map.topo.json`                                                   |
-| Rules' map              | `EUROPE` (`europe.ts`)                                         | `ASIA` (`asia.ts`)                                                     |
-| Countries, borders      | 47, 129                                                        | 48, 114 (76 over land)                                                 |
-| Levels (km²)            | under 55,000, up to 250,000: 16 / 16 / 15                      | under 80,000, up to 400,000: 16 / 16 / 16                              |
-| Projection centre       | 10° E 52° N                                                    | 86° E 30° N                                                            |
-| Frame                   | 6,384 × 7,462 km                                               | 11,236 × 7,360 km                                                      |
-| Map size                | 215 kB, 53 kB with brotli                                      | 286 kB, 68 kB with brotli                                              |
-| Outside the map (`OUT`) | the Middle East, the Caucasus, Greenland, Russia east of 60° E | all of Russia, Africa, the rest of Europe, Papua New Guinea, Australia |
+|                         | Europe                                                         | Asia                                                                   | Eurasia                                                                                 |
+| ----------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Countries' module       | `countries.ts` (`COUNTRIES`, `CountryCode`)                    | `asia-countries.ts` (`ASIA_COUNTRIES`, `AsiaCountryCode`)              | `eurasia-countries.ts` (`EURASIA_COUNTRIES`, `EurasiaCountryCode`)                      |
+| Map to draw             | `map.topo.json`                                                | `asia-map.topo.json`                                                   | `eurasia-map.topo.json`                                                                 |
+| Rules' map              | `EUROPE` (`europe.ts`)                                         | `ASIA` (`asia.ts`)                                                     | `EURASIA` (`eurasia.ts`)                                                                |
+| Countries, borders      | 47, 129                                                        | 48, 114 (76 over land)                                                 | 93, 256 (171 over land)                                                                 |
+| Levels (km²)            | under 55,000, up to 250,000: 16 / 16 / 15                      | under 80,000, up to 400,000: 16 / 16 / 16                              | under 65,000, up to 320,000: 31 / 31 / 31                                               |
+| Projection centre       | 10° E 52° N                                                    | 86° E 30° N                                                            | 80° E 45° N                                                                             |
+| Frame                   | 6,384 × 7,462 km                                               | 11,236 × 7,360 km                                                      | 15,069 × 10,951 km                                                                      |
+| Map size                | 215 kB, 53 kB with brotli                                      | 286 kB, 68 kB with brotli                                              | 475 kB, 112 kB with brotli                                                              |
+| Outside the map (`OUT`) | the Middle East, the Caucasus, Greenland, Russia east of 60° E | all of Russia, Africa, the rest of Europe, Papua New Guinea, Australia | Africa south of Egypt and Algeria, Greenland, the Americas, Australia, Papua New Guinea |
 
 - Turkey and Cyprus are on both maps, with the same code and character; their level is the same on both (`asia-countries.test.ts`).
+- Eurasia has the 93 countries of the two maps once each (`eurasia-countries.test.ts` against both modules), Russia whole (about 16.95 million km², hard) and its own levels, so eleven countries have another level than on their own map; Turkey and Cyprus keep theirs.
+- What Europe's and Asia's builds leave out stays out of Eurasia (the lists under The build); the characters and the shapes are the same tables by code, unchanged.
+- Two neighbours on Eurasia, Lithuania and Sweden, share a primary shape; `shapes.test.ts` checks the neighbours of Europe and Asia only (#267 decides).
 
 ## The data
 
@@ -33,6 +37,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - `OUT` (`OUTSIDE` in `country.ts`) is the land outside the map; it is drawn and claims sea, but it is nobody's neighbour and can't be chosen.
 - A map's coordinates are metres in Lambert azimuthal equal-area centred on its centre, with y to the north; `bbox` is the frame, the land plus 150 km on every side, which the sea fills.
 - Every map is simplified to 2 km without islands under 5 km².
+- Eurasia's file is 475 kB (112 kB with brotli): the three maps are built in about ten seconds in one run, Eurasia taking about half of it and its sea 140,000 points (Europe 58,000, Asia 79,000).
 - A map is never imported statically, so it stays out of the app's main script and the Worker: the world screen loads it with a lazy `import()` or with `fetch` of a hashed file (`map.test.ts` fails on a static import of any `*map.topo.json` in `src/`, `shared/` or `server/`).
 - The world screen fetches only the map of its world (`loadWorldMap(mapId)`, `loadMap.test.ts`); the service worker keeps both files with the app's other files.
 - No static file of a map sits under `/wereld/`, which is a page address.
@@ -40,8 +45,8 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 ## The build
 
 - `scripts/world-map.ts` builds every map, each from one `MapConfig`: its countries, what Natural Earth names otherwise (`renamed`), what is merged into a neighbour (`merged`), what is left out as sea (`leftOut`, `islandsLeftOut`), a country split at a meridian (`split`), the Golan (`golan`), `snap`, the clips, the projection's centre, the level thresholds and the output files.
-- One run writes every map; it takes about five seconds, and running it twice gives the same files.
-- Europe's files must come out byte for byte the same after a change to the script: check `git diff shared/world/countries.ts shared/world/map.topo.json`.
+- One run writes every map; it takes about ten seconds, and running it twice gives the same files.
+- Europe's and Asia's files must come out byte for byte the same after a change to the script: check `git diff shared/world/countries.ts shared/world/map.topo.json shared/world/asia-countries.ts shared/world/asia-map.topo.json`.
 - It downloads Natural Earth 1:10m admin 0 of one release, pinned by its commit, into `node_modules/.cache/world-map/<commit>/`, and checks each file's SHA-256; it is never committed.
 - Every map is made from the Dutch point-of-view file; the default (de facto) file is only read for the Golan Heights.
 - The Dutch file leaves the Golan in no country: Asia's build takes Israel of the default file, less the Dutch file's Israel, Lebanon, Syria, Palestine and Jordan, drops slivers under 5 km², and gives the rest to Syria.
@@ -50,6 +55,8 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - Baikonur and the Siachen Glacier are features of their own only in the default file; the Dutch file already has them in Kazakhstan and India.
 - Europe: Russia is cut at 60° E and everything west of 25° W (the Azores) is left out, before the data is projected.
 - Asia: the Maldives, Chagos, Christmas Island with the Cocos Islands, the Spratly Islands and Scarborough Reef are left out, and so are Japan's islands south-east of 132° E and 30° N (Ogasawara, the Volcano Islands, Minamitorishima).
+- Eurasia: Natural Earth cuts Russia at 180°, so a map that crosses it sets `shiftBelow`: a polygon west of 150° W (Chukotka, Wrangel Island, Alaska) is moved 360° east, then all longitudes are turned by the projection's central longitude and projected with it at 0°; mapshaper silently drops what lies east of 180° when it projects, which is why the longitudes are turned and not just moved.
+- Eurasia: the Azores, French Guiana, the French Antilles, Réunion, Mayotte, the Caribbean Netherlands and Bouvet Island are left out as islands (`islandsLeftOut`), what Europe's clip cuts off; Asia's five far places and Japan's far islands as there; the merged areas are those of both configs, the Golan is Syria's and the countries snap together as on Asia.
 - The sea: a point every 4 km along every coast (simplified to 2 km), each moved up to 25 m by a fixed sequence (exactly straight rows give d3-delaunay slivers), a Voronoi diagram of the points over the frame, and each cell to the owner of its point.
 - A country's territory is its land plus its sea.
 - The neighbours are computed from the full-detail land, never from the simplified map: simplifying removes small pieces of land and can remove a border.
@@ -64,11 +71,12 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 
 - The method is the same for every map: two countries are neighbours when their territories share an edge; touching at a single point doesn't count.
 - A border is over land when their land shares an edge, and otherwise over sea.
-- Every border is found from both sides, and each map is one connected graph (`countries.test.ts` for Europe, `asia-countries.test.ts` for Asia).
+- Every border is found from both sides, and each map is one connected graph (`countries.test.ts` for Europe, `asia-countries.test.ts` for Asia, `eurasia-countries.test.ts` for Eurasia).
 - Every country has at least two neighbours, except Brunei (Malaysia), Mongolia (China) and Timor-Leste (Indonesia) in Asia, which have exactly one, since their other neighbours are outside the map (`asia-countries.test.ts`).
-- Europe has 47 countries and 129 borders, Asia 48 and 114 (76 over land); a country added or merged in a config changes the counts the tests check.
-- The levels are 16 / 16 / 15 in Europe and 16 / 16 / 16 in Asia, each by its own thresholds.
-- Every country of a map has a shape in its map to draw, and the map has no country that isn't in its module, apart from `OUT` (`map.test.ts`, per map).
+- Eurasia: every country has at least two neighbours, except Brunei (Malaysia) and Timor-Leste (Indonesia), which have exactly one; Mongolia has China and Russia.
+- Europe has 47 countries and 129 borders, Asia 48 and 114 (76 over land), Eurasia 93 and 256 (171 over land); a country added or merged in a config changes the counts the tests check.
+- The levels are 16 / 16 / 15 in Europe, 16 / 16 / 16 in Asia and 31 / 31 / 31 in Eurasia, each by its own thresholds.
+- Every country of a map has a shape in its map to draw, and the map has no country that isn't in its module, apart from `OUT` (`map.test.ts`, per map, Eurasia's too).
 
 ## Rules
 

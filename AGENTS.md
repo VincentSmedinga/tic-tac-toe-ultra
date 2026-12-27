@@ -67,7 +67,7 @@ Node 26.12 or newer within 26, and pnpm 12 (a global pnpm: Node no longer ships 
 - `pnpm storybook`: the style guide on http://localhost:6100, with the three looks and light or dark in the toolbar.
 - `pnpm build-storybook`: build the style guide into `storybook-static/` (CI does, and deploys it; it is not part of the game).
 - `pnpm icons`: make the app icon's files in `public/` again, from the shapes' paths (`scripts/icons.ts`).
-- `pnpm world-map`: make the countries, neighbours and map of every world map (Europe and Asia) in `shared/world/` again, from the pinned Natural Earth release it downloads (`scripts/world-map.ts`).
+- `pnpm world-map`: make the countries, neighbours and map of every world map (Europe, Asia and Eurasia) in `shared/world/` again, from the pinned Natural Earth release it downloads (`scripts/world-map.ts`).
 - `node scripts/bot-games.ts`: play games between computers with fixed seeds and print how many were won and drawn, per field, number of players and levels (`--games 20`, `--only 15x15`), or with `--teams` the battles of a world with squires (200 games a row, the attacker first), with `--tools` rows with and without the eraser and the bomb; the results are in `docs/architecture/computer.md`.
 - `node scripts/play-style-train.ts`: play bots of every character and level against random opponents and make `shared/play-style-model.ts` again, the tables the card "Zo speel jij" reads a player with; it prints how often eight games name the right character and level (`--games 40`, `--no-write`), see `docs/architecture/computer.md`.
 
@@ -78,7 +78,7 @@ Tests sit next to the code as `*.test.ts(x)`: in `src/` they run in jsdom, in `s
 - `shared/game/`: the game engine and the computer player, pure TypeScript with no browser or Node APIs, for both the app and the server.
 - `shared/`: what the app and the server share: the engine, `protocol.ts` and `house-protocol.ts` (the WebSocket messages, zod), `world-protocol.ts` (the messages of `/api/worlds`), `room.ts`, `house.ts` and `bots.ts`.
 - `shared/play-style.ts`: reads a player's character and level from their games, with its tables `play-style-model.ts` (made by `scripts/play-style-train.ts`).
-- `shared/world/`: the world mode: the rules of a world, and the countries, neighbours and map of each map, Europe and Asia (made by `scripts/world-map.ts`).
+- `shared/world/`: the world mode: the rules of a world, and the countries, neighbours and map of each map, Europe, Asia and Eurasia (made by `scripts/world-map.ts`).
 - `src/`: the React app: board, shapes, lobby, replay, statistics, settings, info and the world screen (`src/world/`).
 - `server/`: the Worker (`index.ts`) and the rooms, houses, worlds and archive (Durable Objects); the server is authoritative.
 - `service-worker/`: the service worker's source and the build step that writes `sw.js`.
@@ -93,7 +93,7 @@ Read the file for the area you work in before changing it:
 - [game-engine.md](docs/architecture/game-engine.md): the rules, `shared/`, players as shapes, the analysis of a game.
 - [server.md](docs/architecture/server.md): rooms, routes, messages, tokens, the archive, worlds.
 - [house.md](docs/architecture/house.md): the house, where the family meets: its server, messages and screen.
-- [world.md](docs/architecture/world.md): the world mode: the rules of a world, its two maps (Europe and Asia) with their countries, neighbours and levels and how they are built, the world screen with its pan and zoom.
+- [world.md](docs/architecture/world.md): the world mode: the rules of a world, its three maps (Europe, Asia and Eurasia, which nobody plays on yet) with their countries, neighbours and levels and how they are built, the world screen with its pan and zoom.
 - [computer.md](docs/architecture/computer.md): the computer player: its levels, its characters and the game against it.
 - [stats.md](docs/architecture/stats.md): the statistics API and the page Statistieken.
 - [app.md](docs/architecture/app.md): screens, the router, scrolling between screens, the footer.

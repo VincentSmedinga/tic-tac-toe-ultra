@@ -3,6 +3,7 @@ import { BOT_CHARACTERS } from '../game/index.ts'
 import { ASIA_COUNTRY_CODES } from './asia-countries.ts'
 import { CHARACTERS, COUNTRIES_BY_CHARACTER } from './characters.ts'
 import { COUNTRY_CODES } from './countries.ts'
+import { EURASIA_COUNTRY_CODES } from './eurasia-countries.ts'
 
 /** The countries of both maps, once each: Turkey and Cyprus are on both. */
 const COUNTRIES = [...new Set<string>([...COUNTRY_CODES, ...ASIA_COUNTRY_CODES])]
@@ -13,6 +14,10 @@ describe('the characters of the countries', () => {
     const listed = Object.values(COUNTRIES_BY_CHARACTER).flat()
     expect([...listed].sort()).toEqual([...COUNTRIES].sort())
     for (const code of COUNTRIES) expect(BOT_CHARACTERS).toContain(CHARACTERS[code])
+  })
+
+  it('covers the 93 countries of Eurasia, which are those of both maps', () => {
+    expect([...EURASIA_COUNTRY_CODES].sort()).toEqual([...COUNTRIES].sort())
   })
 
   it('is the table the family filled in', () => {
