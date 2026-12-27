@@ -29,13 +29,13 @@
 
 .world-advice-halo {
   stroke: var(--world-advice-halo);
-  stroke-width: 8px;
+  stroke-width: 5px;
 }
 
 .world-advice-line {
   stroke: var(--world-advice-line);
-  stroke-width: 4px;
-  stroke-dasharray: 12 6;
+  stroke-width: 2.5px;
+  stroke-dasharray: 9 5;
 }
 
 .world-advice-pin {

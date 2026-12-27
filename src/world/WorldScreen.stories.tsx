@@ -486,7 +486,7 @@ export const AdviceOffScreen: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
   decorators: [
     (Story) => (
-      <PressingTimes find=".world-zoom .world-icon-button" times={5}>
+      <PressingTimes find=".world-zoom .world-icon-button" times={3}>
         <Story />
       </PressingTimes>
     ),
@@ -498,7 +498,7 @@ export const AdviceOffScreenWide: Story = {
   args: inEurasia,
   decorators: [
     (Story) => (
-      <PressingTimes find=".world-zoom .world-icon-button" times={5}>
+      <PressingTimes find=".world-zoom .world-icon-button" times={3}>
         <Story />
       </PressingTimes>
     ),
