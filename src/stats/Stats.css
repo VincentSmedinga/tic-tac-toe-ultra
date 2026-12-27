@@ -337,7 +337,7 @@ html[data-look='calm'] .stats-split {
   gap: 0.5rem;
 }
 
-/* "Zo speel jij", a card above the list of played games: a stats card with its own small heading. */
+/* "Zo speel jij", the first card of Statistieken: a stats card with its own small heading. */
 .play-style {
   align-items: center;
   margin-block: 0.5rem;
@@ -357,4 +357,26 @@ html[data-look='calm'] .stats-split {
 .play-style-character,
 .play-style-level {
   font-weight: 600;
+}
+
+/* The empty card: one dot per game that is needed, filled for each one kept. */
+.play-style-steps {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.play-style-steps span {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.play-style-steps span[data-kept] {
+  background: currentColor;
+}
+
+.play-style-counts {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
 }

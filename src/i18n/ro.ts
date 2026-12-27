@@ -704,6 +704,22 @@ export const ro: Dictionary = {
   'style.who.hint': 'Așa vede acest dispozitiv cum joci.',
   'style.who.player': 'Jucătorul {number} ({shape})',
   'style.who.nobody': 'Niciunul dintre noi',
+  'style.need': {
+    one: 'Mai trebuie {count} joc.',
+    few: 'Mai trebuie {count} jocuri.',
+    other: 'Mai trebuie {count} de jocuri.',
+  },
+  'style.progress': 'Păstrate pe acest dispozitiv: {kept} din {needed}.',
+  'style.intro': 'Când acest dispozitiv cunoaște trei jocuri de-ale tale, vezi aici cum joci.',
+  'style.counts.title': 'Care jocuri contează?',
+  'style.counts.tools': 'Jocurile cu bombă și radieră nu contează.',
+  'style.counts.squires': 'Jocurile cu scutieri nu contează.',
+  'style.counts.moves': 'Trebuie să faci singur destule mutări: cinci, sau trei pe 3×3.',
+  'style.counts.who':
+    'Pe un singur ecran te alegi singur la „{who}”. La „{nobody}” nu se păstrează nimic.',
+  'style.kept.title': 'Jocuri păstrate',
+  'style.kept.count': 'Acest dispozitiv păstrează acum {games}.',
+  'style.open': 'Vezi cum joci',
 
   // The world (docs/architecture/world.md): the map screen.
   'world.title': 'Lume',

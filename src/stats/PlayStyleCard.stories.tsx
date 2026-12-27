@@ -7,7 +7,7 @@ import { clearRecordedGames, recordGame } from './playStyleRecord.ts'
 import type { Bot } from '../../shared/game/index.ts'
 
 /**
- * "Zo speel jij", above the list of played games: a guess at the character and level the last
+ * "Zo speel jij", the first card of Statistieken: a guess at the character and level the last
  * games of this device look most like. Below eight games it is marked "voorlopig"; where the level
  * is Makkelijk or Moeilijk it adds that the character is not certain yet.
  */
@@ -33,6 +33,22 @@ const meta = {
 
 export default meta
 type Story = StoryObj<typeof meta>
+
+/** Nothing kept yet, or one or two games: how many are still needed and which games count. */
+export const NoneKept: Story = {
+  name: 'Nog geen spellen',
+  render: () => <Kept bot={{ level: 'medium', character: 'builder' }} games={0} />,
+}
+
+export const OneKept: Story = {
+  name: 'Eén spel bewaard',
+  render: () => <Kept bot={{ level: 'medium', character: 'builder' }} games={1} />,
+}
+
+export const TwoKept: Story = {
+  name: 'Twee spellen bewaard',
+  render: () => <Kept bot={{ level: 'medium', character: 'builder' }} games={2} />,
+}
 
 /** Eight games: no "voorlopig". */
 export const Eight: Story = {

@@ -10,6 +10,7 @@ import type { ShapeId } from '../shapes/shapes.ts'
 import { statsApi } from './api.ts'
 import type { StatsApi } from './api.ts'
 import { HeatMap, Bars } from './Charts.tsx'
+import { PlayStyleCard } from './PlayStyleCard.tsx'
 import { duration } from './format.ts'
 import '../online/Online.css'
 import './Stats.css'
@@ -48,6 +49,9 @@ export function StatsPage({ api = statsApi }: StatsPageProps) {
   return (
     <div className="stats">
       <h2>{t('stats.title')}</h2>
+
+      {/* Read from this device alone, so it is there while the numbers load and when they fail. */}
+      <PlayStyleCard />
 
       {stats === null && !failed && <p role="status">{t('stats.loading')}</p>}
 

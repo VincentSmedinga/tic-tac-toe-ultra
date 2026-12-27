@@ -675,6 +675,18 @@ export const nl = {
   'style.who.hint': 'Zo ziet dit toestel hoe jij speelt.',
   'style.who.player': 'Speler {number} ({shape})',
   'style.who.nobody': 'Niemand van ons',
+  'style.need': { one: 'Nog {count} spel nodig.', other: 'Nog {count} spellen nodig.' },
+  'style.progress': 'Bewaard op dit toestel: {kept} van {needed}.',
+  'style.intro': 'Als dit toestel drie van je spellen kent, zie je hier hoe je speelt.',
+  'style.counts.title': 'Welke spellen tellen mee?',
+  'style.counts.tools': 'Spellen met bom en gum tellen niet mee.',
+  'style.counts.squires': 'Spellen met schildknapen tellen niet mee.',
+  'style.counts.moves': 'Je moet zelf genoeg zetten doen: vijf, of drie op 3×3.',
+  'style.counts.who':
+    'Op één scherm kies je onder “{who}” wie je bent. Bij “{nobody}” wordt niets bewaard.',
+  'style.kept.title': 'Bewaarde spellen',
+  'style.kept.count': 'Dit toestel bewaart nu {games}.',
+  'style.open': 'Bekijk hoe je speelt',
 
   // The world (docs/architecture/world.md): the map screen.
   'world.title': 'Wereld',
