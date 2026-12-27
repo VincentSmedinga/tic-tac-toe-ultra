@@ -131,12 +131,17 @@ describe('adviseAttack', () => {
       { id: 'ann', shape: 'cross', name: 'Ann', country: 'AAA' },
       { id: 'bob', shape: 'circle', name: 'Bob', country: 'ZZZ' },
     ])
-    // own: Ann holds BBB; busy: Bob is fighting for CCC; locked and not-neighbour need no case here.
-    const own = owned(two, { BBB: ann })
-    expect(advise(own, map)?.country).not.toBe('BBB')
-    const fighting = startBattle(own, map, 'bob', 'DDD', everybody, START + 1)
+    // The country that would win is BBB (easy, opens the most).
+    expect(advise(two, map)?.country).toBe('BBB')
+    // busy: Bob is fighting for BBB.
+    const fighting = startBattle(owned(two, { EEE: bob }), map, 'bob', 'BBB', everybody, START + 1)
     if (!fighting.ok) throw new Error(fighting.error)
-    expect(advise(fighting.world, map)?.country).not.toBe('DDD')
+    expect(advise(fighting.world, map)?.country).toBe('CCC')
+    // own: BBB is Ann's, so it is not advised and CCC is.
+    expect(advise(owned(two, { BBB: ann }), map)?.country).toBe('CCC')
+    // locked: BBB is held by Bob, who is away.
+    const away = owned(two, { BBB: bob })
+    expect(advise(away, map, 'ann', new Set(['ann']))?.country).toBe('CCC')
   })
 
   it('skips a country whose holder is away (locked) and one it does not border', () => {

@@ -137,6 +137,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - A candidate's level is that of the bot that defends it (`defenderOf`, so a country another bot country took plays as that one), raised to the level of its defender's helper when that is higher (`helpersOf`).
 - The advice comes from the lowest level among the candidates and says which it is: `easy` is a sure win, `medium` a likely draw with a win possible, `hard` no good choice yet, and then no country is advised.
 - Within that level it is the country that opens the most: each neighbour (over land or sea) that the player doesn't hold, can't attack yet and a bot country holds counts 2 if `easy`, 1 if `medium` and 0 if `hard`, by the same effective level.
+- "Can't attack yet" means it borders none of the player's countries: a neighbour that is only busy or locked is already attackable and counts for nothing.
 - The highest sum wins and a tie goes to the lower country code, so two runs give the same answer.
 - It is null when there is nothing to attack (the world is over, the player is out, or every border is a player's, busy or locked).
 - It ignores the bots' characters (#269 found none that stands out), the player's shape, their own squire, lives and earlier games.
