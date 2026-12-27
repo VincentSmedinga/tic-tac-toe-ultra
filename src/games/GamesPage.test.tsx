@@ -12,7 +12,14 @@ import { GamesPage } from './GamesPage.tsx'
 import { exampleGames } from '../stats/exampleGames.ts'
 import { clearRecordedGames, recordGame } from '../stats/playStyleRecord.ts'
 import { realGeometry } from '../world/testMap.ts'
-import { ASIA_GOING, SHARED_GOING, SOLO_GOING, SOLO_OVER, SOLO_WON } from './worlds-fixture.ts'
+import {
+  ASIA_GOING,
+  EURASIA_GOING,
+  SHARED_GOING,
+  SOLO_GOING,
+  SOLO_OVER,
+  SOLO_WON,
+} from './worlds-fixture.ts'
 
 const idOf = (n: number) => n.toString().padStart(16, 'g')
 
@@ -352,6 +359,20 @@ describe('the worlds on Spellen', () => {
     expect(asia.querySelectorAll('path.world-land[data-holder="me"]')).toHaveLength(3)
     expect(asia.querySelectorAll('path.world-land[data-holder="bot"]')).toHaveLength(45)
     expect(map.mock.calls.map(([id]) => id).sort()).toEqual(['asia', 'europe'])
+  })
+
+  it('names a world on Eurasia, draws it on its own map and fetches that file for it', async () => {
+    const map = vi.fn(loadMap)
+    const { container } = render(
+      <GamesPage api={fakeApi([{ games: [] }], [EURASIA_GOING])} loadMap={map} />,
+    )
+    const eurasia = await screen.findByRole('link', { name: /^Eurazië Jij vanuit Nederland/ })
+    expect(eurasia).toHaveTextContent('3 van 93 landen · 7 × 7')
+    await vi.waitFor(() => {
+      expect(container.querySelectorAll('svg.world-mini')).toHaveLength(1)
+    })
+    expect(eurasia.querySelectorAll('path.world-land[data-holder="me"]')).toHaveLength(3)
+    expect(map).toHaveBeenCalledExactlyOnceWith('eurasia')
   })
 
   it('fetches only the maps the worlds are on', async () => {

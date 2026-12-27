@@ -148,6 +148,8 @@ describe('a message from the server', () => {
     })
     const asia = { ...lobby, lobby: { map: 'asia', countries: { X: 'JPN' } } }
     expect(parseServerMessage(JSON.stringify(asia))).toMatchObject({ lobby: { map: 'asia' } })
+    const eurasia = { ...lobby, lobby: { map: 'eurasia', countries: { X: 'NLD', O: 'JPN' } } }
+    expect(parseServerMessage(JSON.stringify(eurasia))).toMatchObject({ lobby: { map: 'eurasia' } })
   })
 
   it('is read with a field outside the limits of what a room can be asked for', () => {
@@ -315,6 +317,10 @@ describe('what a room is made with', () => {
     const game = { width: 7, height: 7, winLength: 5 }
     const world = { ...game, world: true }
     expect(roomSettingsSchema.parse({ ...world, map: 'asia' })).toEqual({ ...world, map: 'asia' })
+    expect(roomSettingsSchema.parse({ ...world, map: 'eurasia' })).toEqual({
+      ...world,
+      map: 'eurasia',
+    })
     expect(roomSettingsSchema.safeParse({ ...world, map: 'europe' }).success).toBe(true)
     expect(roomSettingsSchema.safeParse({ ...world, map: 'africa' }).success).toBe(false)
     expect(roomSettingsSchema.safeParse({ ...game, map: 'asia' }).success).toBe(false)

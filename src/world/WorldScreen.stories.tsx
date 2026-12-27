@@ -398,6 +398,24 @@ export const AsiaWide: Story = {
   ],
 }
 
+/** A world on Eurasia: you began in Poland and won Germany and Czechia. */
+const inEurasia = {
+  mode: 'play',
+  mapId: 'eurasia',
+  world: sampleWorld(['DEU', 'CZE'], 0, 'POL', 'eurasia'),
+  me: ME,
+  onAttack: () => undefined,
+} as const
+
+/** Eurazië on a phone: the wide map is a band across the width, with sea above and below. */
+export const EurasiaPhone: Story = {
+  args: inEurasia,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+}
+
+/** Eurazië on a wide screen. */
+export const Eurasia: Story = { args: inEurasia }
+
 /** A long name on a phone: "Verenigde Arabische Emiraten" wraps in the card and in its button. */
 export const AsiaLongName: Story = {
   args: { ...inAsia, world: sampleWorld([], 0, 'QAT', 'asia') },

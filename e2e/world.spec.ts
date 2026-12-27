@@ -170,6 +170,94 @@ test('one player starts a world in Asia, plays a battle in it and finds it in Sp
   expect(errors).toEqual([])
 })
 
+test('one player starts a world on Eurasia, plays a battle in it and finds it in Spellen under Eurazië', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/bot')
+  await page.getByRole('button', { name: 'Wereld', exact: true }).click()
+
+  // Three tiles, Europa chosen first; Eurazië is the third.
+  const maps = page.getByRole('group', { name: 'Kaart' })
+  await expect(maps.getByRole('button')).toHaveText([
+    'Europa 47 landen',
+    'Azië 48 landen',
+    'Eurazië 93 landen',
+  ])
+  await expect(maps.getByRole('button', { name: 'Europa 47 landen' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await maps.getByRole('button', { name: 'Eurazië 93 landen' }).click()
+  await expect(maps.getByRole('button', { name: 'Eurazië 93 landen' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByText(/alle 93 landen van jou/)).toBeVisible()
+
+  // The Netherlands, chosen from Lijst on the map of Eurasia.
+  await page.getByRole('button', { name: 'Kies op de kaart' }).click()
+  const choosing = page.getByRole('dialog', { name: 'Kies je land' })
+  await expect(choosing.getByText('Eurazië · 93 landen')).toBeVisible()
+  await choosing.getByRole('button', { name: 'Lijst' }).click()
+  const all = page.getByRole('dialog', { name: 'Alle landen' })
+  await all.getByRole('listitem').filter({ hasText: 'Nederland' }).getByRole('button').click()
+  await expect(page.getByText(/^Nederland · \w+ start$/)).toBeVisible()
+  await page.getByRole('button', { name: 'Start de wereld' }).click()
+  await expect(page).toHaveURL(/\/wereld\/[\w-]{16}$/)
+
+  // The world is Eurasia's: its name in the bar and its 93 countries.
+  const world = page.getByRole('dialog', { name: 'Eurazië' })
+  await expect(world.getByText('1 van 93 landen')).toBeVisible()
+  await expect(
+    world.getByRole('img', {
+      name: /^De kaart van Europa, Azië en Noord-Afrika\. Jij hebt Nederland\./,
+    }),
+  ).toBeVisible()
+
+  // Attack Belgium, an easy neighbour, from Lijst.
+  await world.getByRole('button', { name: 'Lijst' }).click()
+  await page
+    .getByRole('dialog', { name: 'Aanvallen' })
+    .getByRole('button', { name: 'Val België aan' })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Aanval op België' })).toBeVisible()
+
+  // Take the first free cell every turn, until the game is over.
+  const status = page.locator('.game-status')
+  const free = page.locator('.cell[aria-disabled="false"]')
+  for (let turn = 0; turn < 30; turn++) {
+    await expect(status).toContainText(/Jij begint|Jij bent aan de beurt|gewonnen|Gelijkspel/, {
+      timeout: 15_000,
+    })
+    if (/gewonnen|Gelijkspel/.test((await status.textContent()) ?? '')) break
+    await free.first().click()
+  }
+
+  // The world answers, and the map follows what it says.
+  const result = page.getByRole('status').filter({ has: page.getByRole('heading') })
+  await expect(result).toBeVisible({ timeout: 15_000 })
+  const said = (await result.getByRole('heading').textContent()) ?? ''
+  await page.getByRole('button', { name: 'Terug naar de kaart' }).click()
+  if (said === 'België is van jou!') {
+    await expect(page.getByText('2 van 93 landen')).toBeVisible()
+  } else {
+    expect(said === 'Gelijkspel! Er verandert niets' || said.startsWith('België wint.')).toBe(true)
+    await expect(page.getByText('1 van 93 landen')).toBeVisible()
+  }
+
+  // Spellen lists it under the name of its map, with the small map of Eurasia.
+  await page.goto('/spellen')
+  const card = page
+    .getByRole('region', { name: 'Werelden' })
+    .getByRole('link', { name: /^Eurazië Jij vanuit Nederland .* Verder spelen/ })
+  await expect(card).toContainText('van 93 landen')
+  await expect(card.locator('svg.world-mini path.world-land').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 /** The lines of three of a 7 × 7 field, as cells `[row, column]` from 1. */
 const LINES = [
   [0, 1],

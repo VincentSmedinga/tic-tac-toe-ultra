@@ -69,7 +69,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - `invite` takes `world: true` for a world its people play together (#160, [world.md](world.md)) instead of one game: the field must be one a world is played on (`isWorldField`: more than 36 cells) and at most eight play, the one who invites counted (`WORLD_PLAYERS`); both are checked by the schema (`house-protocol.test.ts`).
 - Bots are never part of it: the countries are the bots; the schema refuses `bots` with `world` (`house-protocol.test.ts`, `house-session.test.ts`).
 - The invitation keeps `world`, and the state's `invitation` says it, to the one who invites and to the invited.
-- `invite` with `world` may name the world's map (`map`: `europe` or `asia`, #182), Europe without one; a map without `world` is refused by the schema (`house-protocol.test.ts`).
+- `invite` with `world` may name the world's map (`map`: `europe`, `asia` or `eurasia`, #182, #267), Europe without one; a map without `world` is refused by the schema (`house-protocol.test.ts`).
 - The invitation and the game of the house keep the map, and the state says it in `invitation.map` and in each of `worlds`; an invitation or a game stored before maps has none and is Europe (`mapOf` in `house-logic.ts`, `house-logic.test.ts`).
 - When it is over (the same rules as above) the house makes the room with `createForHouse(…, world)`, where `world` is the map: the lobby of a world on that map with every seat taken and its shape (`newHouseLobbyRoom` in `room-logic.ts`); the first seat is the one who invited.
 - In that lobby everybody chooses a country, and the first seat starts the world, see [world.md](world.md), Together.

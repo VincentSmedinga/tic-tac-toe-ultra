@@ -39,6 +39,15 @@ export const ASIA_GOING = listed(
   'asia',
 )
 
+/** Alone from the Netherlands on Eurasia: three countries after two battles won. */
+export const EURASIA_GOING = listed(
+  'eurasia-going-world',
+  sampleWorld(['BEL', 'DEU'], 0, 'NLD', 'eurasia'),
+  START + 22 * DAY,
+  ME,
+  'eurasia',
+)
+
 function shared(): World {
   const made = createWorld(EUROPE, {
     players: [

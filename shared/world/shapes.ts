@@ -38,7 +38,7 @@ export const COUNTRY_SHAPES: ShapeTable = {
   ITA: ['triangle', 'ogham'],
   KOS: ['star', 'braille'],
   LBY: ['infinity', 'heart'],
-  LTU: ['goldbar', 'bowtie'],
+  LTU: ['thorn', 'bowtie'],
   LUX: ['fort', 'middle'],
   LVA: ['eye', 'oval'],
   MAR: ['waves', 'bowl'],

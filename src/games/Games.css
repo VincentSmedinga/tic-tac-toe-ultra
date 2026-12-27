@@ -125,10 +125,15 @@
   background: color-mix(in srgb, var(--world-out), white var(--world-sea-lighten));
 }
 
-/* Asia is wider than it is tall (`bbox` of asia-map.topo.json, about 3 to 2). */
+/* Asia is wider than it is tall (`bbox` of asia-map.topo.json, about 3 to 2), Eurasia about 11 to 8. */
 .world-item-map[data-map='asia'] {
   width: 7.5rem;
   aspect-ratio: 3 / 2;
+}
+
+.world-item-map[data-map='eurasia'] {
+  width: 7.5rem;
+  aspect-ratio: 11 / 8;
 }
 
 .world-item-words {

@@ -3,6 +3,7 @@ import { SHAPE_IDS, type ShapeId } from '../shapes.ts'
 import { ASIA_COUNTRY_CODES } from './asia-countries.ts'
 import { ASIA } from './asia.ts'
 import { COUNTRY_CODES } from './countries.ts'
+import { EURASIA } from './eurasia.ts'
 import { EUROPE } from './europe.ts'
 import { COUNTRY_SHAPES, botShapeFor } from './shapes.ts'
 
@@ -20,8 +21,8 @@ describe('the shapes of the countries', () => {
     }
   })
 
-  it('gives no two neighbours, by land or sea, the same primary or the same secondary shape', () => {
-    for (const map of [EUROPE, ASIA]) {
+  it('gives no two neighbours, by land or sea, on any of the three maps, the same primary or the same secondary shape', () => {
+    for (const map of [EUROPE, ASIA, EURASIA]) {
       for (const { code, land, sea } of map) {
         for (const other of [...land, ...sea]) {
           const [a1, a2] = COUNTRY_SHAPES[code] ?? []
