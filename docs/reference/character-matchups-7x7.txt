@@ -1,0 +1,276 @@
+Node v24.24.0, Apple M5, 400 games a row
+
+Field 7 × 7, 5 in a row, attacker first; wins – losses – draws of the attacker, and the 95 % interval of its share of wins
+
+| Levels (attacker – defender) | Defender | Attacker | Won – lost – drawn | Wins 95 % | Clearly |
+| --- | --- | --- | --- | --- | --- |
+| easy – easy | balanced | balanced | 208 – 137 – 55 | 47–57 % |  |
+| easy – easy | balanced | defender | 181 – 129 – 90 | 40–50 % |  |
+| easy – easy | balanced | attacker | 213 – 145 – 42 | 48–58 % |  |
+| easy – easy | balanced | wild | 209 – 138 – 53 | 47–57 % |  |
+| easy – easy | balanced | builder | 197 – 171 – 32 | 44–54 % |  |
+| easy – easy | defender | balanced | 230 – 95 – 75 | 53–62 % |  |
+| easy – easy | defender | defender | 191 – 109 – 100 | 43–53 % |  |
+| easy – easy | defender | attacker | 232 – 105 – 63 | 53–63 % |  |
+| easy – easy | defender | wild | 203 – 122 – 75 | 46–56 % |  |
+| easy – easy | defender | builder | 208 – 137 – 55 | 47–57 % |  |
+| easy – easy | attacker | balanced | 214 – 145 – 41 | 49–58 % |  |
+| easy – easy | attacker | defender | 185 – 147 – 68 | 41–51 % |  |
+| easy – easy | attacker | attacker | 214 – 150 – 36 | 49–58 % |  |
+| easy – easy | attacker | wild | 219 – 143 – 38 | 50–60 % |  |
+| easy – easy | attacker | builder | 207 – 162 – 31 | 47–57 % |  |
+| easy – easy | wild | balanced | 235 – 118 – 47 | 54–63 % |  |
+| easy – easy | wild | defender | 185 – 142 – 73 | 41–51 % |  |
+| easy – easy | wild | attacker | 232 – 139 – 29 | 53–63 % |  |
+| easy – easy | wild | wild | 203 – 134 – 63 | 46–56 % |  |
+| easy – easy | wild | builder | 196 – 163 – 41 | 44–54 % |  |
+| easy – easy | builder | balanced | 229 – 140 – 31 | 52–62 % |  |
+| easy – easy | builder | defender | 201 – 145 – 54 | 45–55 % |  |
+| easy – easy | builder | attacker | 236 – 140 – 24 | 54–64 % |  |
+| easy – easy | builder | wild | 214 – 144 – 42 | 49–58 % |  |
+| easy – easy | builder | builder | 225 – 148 – 27 | 51–61 % |  |
+| easy – easy | all five | balanced | 1116 – 635 – 249 | 53.6–58.0 % |  |
+| easy – easy | all five | defender | 943 – 672 – 385 | 45.0–49.3 % | less |
+| easy – easy | all five | attacker | 1127 – 679 – 194 | 54.2–58.5 % |  |
+| easy – easy | all five | wild | 1048 – 681 – 271 | 50.2–54.6 % |  |
+| easy – easy | all five | builder | 1033 – 781 – 186 | 49.5–53.8 % |  |
+| easy – medium | balanced | balanced | 1 – 367 – 32 | 0–1 % |  |
+| easy – medium | balanced | defender | 0 – 363 – 37 | 0–1 % |  |
+| easy – medium | balanced | attacker | 1 – 373 – 26 | 0–1 % |  |
+| easy – medium | balanced | wild | 0 – 382 – 18 | 0–1 % |  |
+| easy – medium | balanced | builder | 0 – 390 – 10 | 0–1 % |  |
+| easy – medium | defender | balanced | 0 – 332 – 68 | 0–1 % |  |
+| easy – medium | defender | defender | 0 – 326 – 74 | 0–1 % |  |
+| easy – medium | defender | attacker | 0 – 343 – 57 | 0–1 % |  |
+| easy – medium | defender | wild | 0 – 364 – 36 | 0–1 % |  |
+| easy – medium | defender | builder | 1 – 383 – 16 | 0–1 % |  |
+| easy – medium | attacker | balanced | 0 – 387 – 13 | 0–1 % |  |
+| easy – medium | attacker | defender | 1 – 379 – 20 | 0–1 % |  |
+| easy – medium | attacker | attacker | 1 – 387 – 12 | 0–1 % |  |
+| easy – medium | attacker | wild | 2 – 388 – 10 | 0–2 % |  |
+| easy – medium | attacker | builder | 3 – 389 – 8 | 0–2 % |  |
+| easy – medium | wild | balanced | 1 – 371 – 28 | 0–1 % |  |
+| easy – medium | wild | defender | 0 – 342 – 58 | 0–1 % |  |
+| easy – medium | wild | attacker | 3 – 369 – 28 | 0–2 % |  |
+| easy – medium | wild | wild | 1 – 371 – 28 | 0–1 % |  |
+| easy – medium | wild | builder | 1 – 384 – 15 | 0–1 % |  |
+| easy – medium | builder | balanced | 0 – 377 – 23 | 0–1 % |  |
+| easy – medium | builder | defender | 0 – 377 – 23 | 0–1 % |  |
+| easy – medium | builder | attacker | 5 – 376 – 19 | 1–3 % |  |
+| easy – medium | builder | wild | 0 – 376 – 24 | 0–1 % |  |
+| easy – medium | builder | builder | 3 – 389 – 8 | 0–2 % |  |
+| easy – medium | all five | balanced | 2 – 1834 – 164 | 0.0–0.4 % |  |
+| easy – medium | all five | defender | 1 – 1787 – 212 | 0.0–0.3 % |  |
+| easy – medium | all five | attacker | 10 – 1848 – 142 | 0.3–0.9 % |  |
+| easy – medium | all five | wild | 3 – 1881 – 116 | 0.1–0.4 % |  |
+| easy – medium | all five | builder | 8 – 1935 – 57 | 0.2–0.8 % |  |
+| easy – hard | balanced | balanced | 0 – 389 – 11 | 0–1 % |  |
+| easy – hard | balanced | defender | 0 – 387 – 13 | 0–1 % |  |
+| easy – hard | balanced | attacker | 0 – 391 – 9 | 0–1 % |  |
+| easy – hard | balanced | wild | 0 – 397 – 3 | 0–1 % |  |
+| easy – hard | balanced | builder | 0 – 398 – 2 | 0–1 % |  |
+| easy – hard | defender | balanced | 0 – 388 – 12 | 0–1 % |  |
+| easy – hard | defender | defender | 0 – 387 – 13 | 0–1 % |  |
+| easy – hard | defender | attacker | 0 – 388 – 12 | 0–1 % |  |
+| easy – hard | defender | wild | 0 – 391 – 9 | 0–1 % |  |
+| easy – hard | defender | builder | 0 – 393 – 7 | 0–1 % |  |
+| easy – hard | attacker | balanced | 0 – 393 – 7 | 0–1 % |  |
+| easy – hard | attacker | defender | 0 – 389 – 11 | 0–1 % |  |
+| easy – hard | attacker | attacker | 0 – 391 – 9 | 0–1 % |  |
+| easy – hard | attacker | wild | 0 – 395 – 5 | 0–1 % |  |
+| easy – hard | attacker | builder | 0 – 396 – 4 | 0–1 % |  |
+| easy – hard | wild | balanced | 0 – 393 – 7 | 0–1 % |  |
+| easy – hard | wild | defender | 0 – 391 – 9 | 0–1 % |  |
+| easy – hard | wild | attacker | 0 – 397 – 3 | 0–1 % |  |
+| easy – hard | wild | wild | 0 – 396 – 4 | 0–1 % |  |
+| easy – hard | wild | builder | 0 – 397 – 3 | 0–1 % |  |
+| easy – hard | builder | balanced | 0 – 391 – 9 | 0–1 % |  |
+| easy – hard | builder | defender | 0 – 386 – 14 | 0–1 % |  |
+| easy – hard | builder | attacker | 0 – 391 – 9 | 0–1 % |  |
+| easy – hard | builder | wild | 0 – 395 – 5 | 0–1 % |  |
+| easy – hard | builder | builder | 0 – 398 – 2 | 0–1 % |  |
+| easy – hard | all five | balanced | 0 – 1954 – 46 | 0.0–0.2 % |  |
+| easy – hard | all five | defender | 0 – 1940 – 60 | 0.0–0.2 % |  |
+| easy – hard | all five | attacker | 0 – 1958 – 42 | 0.0–0.2 % |  |
+| easy – hard | all five | wild | 0 – 1974 – 26 | 0.0–0.2 % |  |
+| easy – hard | all five | builder | 0 – 1982 – 18 | 0.0–0.2 % |  |
+| medium – easy | balanced | balanced | 393 – 0 – 7 | 96–99 % |  |
+| medium – easy | balanced | defender | 375 – 0 – 25 | 91–96 % |  |
+| medium – easy | balanced | attacker | 395 – 0 – 5 | 97–99 % |  |
+| medium – easy | balanced | wild | 388 – 0 – 12 | 95–98 % |  |
+| medium – easy | balanced | builder | 395 – 2 – 3 | 97–99 % |  |
+| medium – easy | defender | balanced | 395 – 0 – 5 | 97–99 % |  |
+| medium – easy | defender | defender | 366 – 0 – 34 | 88–94 % | less |
+| medium – easy | defender | attacker | 397 – 0 – 3 | 98–100 % |  |
+| medium – easy | defender | wild | 388 – 0 – 12 | 95–98 % |  |
+| medium – easy | defender | builder | 396 – 1 – 3 | 97–100 % |  |
+| medium – easy | attacker | balanced | 392 – 0 – 8 | 96–99 % |  |
+| medium – easy | attacker | defender | 371 – 0 – 29 | 90–95 % | less |
+| medium – easy | attacker | attacker | 393 – 2 – 5 | 96–99 % |  |
+| medium – easy | attacker | wild | 392 – 1 – 7 | 96–99 % |  |
+| medium – easy | attacker | builder | 396 – 2 – 2 | 97–100 % |  |
+| medium – easy | wild | balanced | 391 – 0 – 9 | 96–99 % |  |
+| medium – easy | wild | defender | 388 – 0 – 12 | 95–98 % |  |
+| medium – easy | wild | attacker | 393 – 0 – 7 | 96–99 % |  |
+| medium – easy | wild | wild | 388 – 0 – 12 | 95–98 % |  |
+| medium – easy | wild | builder | 394 – 1 – 5 | 97–99 % |  |
+| medium – easy | builder | balanced | 396 – 0 – 4 | 97–100 % |  |
+| medium – easy | builder | defender | 387 – 0 – 13 | 95–98 % |  |
+| medium – easy | builder | attacker | 394 – 2 – 4 | 97–99 % |  |
+| medium – easy | builder | wild | 397 – 0 – 3 | 98–100 % |  |
+| medium – easy | builder | builder | 396 – 1 – 3 | 97–100 % |  |
+| medium – easy | all five | balanced | 1967 – 0 – 33 | 97.7–98.8 % |  |
+| medium – easy | all five | defender | 1887 – 0 – 113 | 93.3–95.3 % | less |
+| medium – easy | all five | attacker | 1972 – 4 – 24 | 98.0–99.0 % |  |
+| medium – easy | all five | wild | 1953 – 1 – 46 | 96.9–98.2 % |  |
+| medium – easy | all five | builder | 1977 – 7 – 16 | 98.3–99.2 % |  |
+| medium – medium | balanced | balanced | 24 – 6 – 370 | 4–9 % |  |
+| medium – medium | balanced | defender | 4 – 2 – 394 | 0–3 % |  |
+| medium – medium | balanced | attacker | 28 – 12 – 360 | 5–10 % |  |
+| medium – medium | balanced | wild | 16 – 9 – 375 | 2–6 % |  |
+| medium – medium | balanced | builder | 53 – 44 – 303 | 10–17 % | more |
+| medium – medium | defender | balanced | 30 – 2 – 368 | 5–11 % |  |
+| medium – medium | defender | defender | 5 – 0 – 395 | 1–3 % |  |
+| medium – medium | defender | attacker | 32 – 7 – 361 | 6–11 % |  |
+| medium – medium | defender | wild | 16 – 7 – 377 | 2–6 % |  |
+| medium – medium | defender | builder | 46 – 35 – 319 | 9–15 % |  |
+| medium – medium | attacker | balanced | 36 – 9 – 355 | 7–12 % |  |
+| medium – medium | attacker | defender | 13 – 2 – 385 | 2–5 % |  |
+| medium – medium | attacker | attacker | 44 – 22 – 334 | 8–14 % |  |
+| medium – medium | attacker | wild | 30 – 15 – 355 | 5–11 % |  |
+| medium – medium | attacker | builder | 65 – 43 – 292 | 13–20 % |  |
+| medium – medium | wild | balanced | 38 – 4 – 358 | 7–13 % |  |
+| medium – medium | wild | defender | 11 – 1 – 388 | 2–5 % |  |
+| medium – medium | wild | attacker | 38 – 16 – 346 | 7–13 % |  |
+| medium – medium | wild | wild | 22 – 5 – 373 | 4–8 % |  |
+| medium – medium | wild | builder | 51 – 23 – 326 | 10–16 % |  |
+| medium – medium | builder | balanced | 85 – 7 – 308 | 18–26 % |  |
+| medium – medium | builder | defender | 67 – 4 – 329 | 13–21 % |  |
+| medium – medium | builder | attacker | 72 – 27 – 301 | 15–22 % |  |
+| medium – medium | builder | wild | 70 – 14 – 316 | 14–22 % |  |
+| medium – medium | builder | builder | 80 – 45 – 275 | 16–24 % |  |
+| medium – medium | all five | balanced | 213 – 28 – 1759 | 9.4–12.1 % |  |
+| medium – medium | all five | defender | 100 – 9 – 1891 | 4.1–6.0 % | less |
+| medium – medium | all five | attacker | 214 – 84 – 1702 | 9.4–12.1 % |  |
+| medium – medium | all five | wild | 154 – 50 – 1796 | 6.6–9.0 % |  |
+| medium – medium | all five | builder | 295 – 190 – 1515 | 13.3–16.4 % | more |
+| medium – hard | balanced | balanced | 0 – 12 – 388 | 0–1 % |  |
+| medium – hard | balanced | defender | 0 – 9 – 391 | 0–1 % |  |
+| medium – hard | balanced | attacker | 0 – 41 – 359 | 0–1 % |  |
+| medium – hard | balanced | wild | 0 – 51 – 349 | 0–1 % |  |
+| medium – hard | balanced | builder | 0 – 142 – 258 | 0–1 % |  |
+| medium – hard | defender | balanced | 0 – 20 – 380 | 0–1 % |  |
+| medium – hard | defender | defender | 0 – 4 – 396 | 0–1 % |  |
+| medium – hard | defender | attacker | 0 – 27 – 373 | 0–1 % |  |
+| medium – hard | defender | wild | 0 – 55 – 345 | 0–1 % |  |
+| medium – hard | defender | builder | 0 – 113 – 287 | 0–1 % |  |
+| medium – hard | attacker | balanced | 1 – 23 – 376 | 0–1 % |  |
+| medium – hard | attacker | defender | 0 – 15 – 385 | 0–1 % |  |
+| medium – hard | attacker | attacker | 6 – 71 – 323 | 1–3 % |  |
+| medium – hard | attacker | wild | 1 – 62 – 337 | 0–1 % |  |
+| medium – hard | attacker | builder | 0 – 127 – 273 | 0–1 % |  |
+| medium – hard | wild | balanced | 0 – 13 – 387 | 0–1 % |  |
+| medium – hard | wild | defender | 0 – 9 – 391 | 0–1 % |  |
+| medium – hard | wild | attacker | 4 – 60 – 336 | 0–3 % |  |
+| medium – hard | wild | wild | 1 – 57 – 342 | 0–1 % |  |
+| medium – hard | wild | builder | 4 – 134 – 262 | 0–3 % |  |
+| medium – hard | builder | balanced | 0 – 9 – 391 | 0–1 % |  |
+| medium – hard | builder | defender | 0 – 0 – 400 | 0–1 % |  |
+| medium – hard | builder | attacker | 0 – 42 – 358 | 0–1 % |  |
+| medium – hard | builder | wild | 0 – 65 – 335 | 0–1 % |  |
+| medium – hard | builder | builder | 0 – 137 – 263 | 0–1 % |  |
+| medium – hard | all five | balanced | 1 – 77 – 1922 | 0.0–0.3 % |  |
+| medium – hard | all five | defender | 0 – 37 – 1963 | 0.0–0.2 % |  |
+| medium – hard | all five | attacker | 10 – 241 – 1749 | 0.3–0.9 % |  |
+| medium – hard | all five | wild | 2 – 290 – 1708 | 0.0–0.4 % |  |
+| medium – hard | all five | builder | 4 – 653 – 1343 | 0.1–0.5 % |  |
+| hard – easy | balanced | balanced | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | balanced | defender | 399 – 0 – 1 | 99–100 % |  |
+| hard – easy | balanced | attacker | 399 – 0 – 1 | 99–100 % |  |
+| hard – easy | balanced | wild | 398 – 0 – 2 | 98–100 % |  |
+| hard – easy | balanced | builder | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | defender | balanced | 399 – 0 – 1 | 99–100 % |  |
+| hard – easy | defender | defender | 399 – 0 – 1 | 99–100 % |  |
+| hard – easy | defender | attacker | 398 – 0 – 2 | 98–100 % |  |
+| hard – easy | defender | wild | 399 – 0 – 1 | 99–100 % |  |
+| hard – easy | defender | builder | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | attacker | balanced | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | attacker | defender | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | attacker | attacker | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | attacker | wild | 399 – 0 – 1 | 99–100 % |  |
+| hard – easy | attacker | builder | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | wild | balanced | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | wild | defender | 398 – 0 – 2 | 98–100 % |  |
+| hard – easy | wild | attacker | 399 – 0 – 1 | 99–100 % |  |
+| hard – easy | wild | wild | 399 – 0 – 1 | 99–100 % |  |
+| hard – easy | wild | builder | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | builder | balanced | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | builder | defender | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | builder | attacker | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | builder | wild | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | builder | builder | 400 – 0 – 0 | 99–100 % |  |
+| hard – easy | all five | balanced | 1999 – 0 – 1 | 99.7–100.0 % |  |
+| hard – easy | all five | defender | 1996 – 0 – 4 | 99.5–99.9 % |  |
+| hard – easy | all five | attacker | 1996 – 0 – 4 | 99.5–99.9 % |  |
+| hard – easy | all five | wild | 1995 – 0 – 5 | 99.4–99.9 % |  |
+| hard – easy | all five | builder | 2000 – 0 – 0 | 99.8–100.0 % |  |
+| hard – medium | balanced | balanced | 170 – 0 – 230 | 38–47 % |  |
+| hard – medium | balanced | defender | 92 – 0 – 308 | 19–27 % | less |
+| hard – medium | balanced | attacker | 184 – 0 – 216 | 41–51 % |  |
+| hard – medium | balanced | wild | 149 – 0 – 251 | 33–42 % |  |
+| hard – medium | balanced | builder | 165 – 0 – 235 | 37–46 % |  |
+| hard – medium | defender | balanced | 161 – 0 – 239 | 36–45 % |  |
+| hard – medium | defender | defender | 88 – 0 – 312 | 18–26 % | less |
+| hard – medium | defender | attacker | 180 – 0 – 220 | 40–50 % |  |
+| hard – medium | defender | wild | 152 – 0 – 248 | 33–43 % |  |
+| hard – medium | defender | builder | 175 – 0 – 225 | 39–49 % |  |
+| hard – medium | attacker | balanced | 192 – 0 – 208 | 43–53 % |  |
+| hard – medium | attacker | defender | 101 – 0 – 299 | 21–30 % |  |
+| hard – medium | attacker | attacker | 167 – 2 – 231 | 37–47 % |  |
+| hard – medium | attacker | wild | 131 – 0 – 269 | 28–37 % |  |
+| hard – medium | attacker | builder | 195 – 0 – 205 | 44–54 % |  |
+| hard – medium | wild | balanced | 169 – 0 – 231 | 38–47 % |  |
+| hard – medium | wild | defender | 95 – 0 – 305 | 20–28 % | less |
+| hard – medium | wild | attacker | 167 – 0 – 233 | 37–47 % |  |
+| hard – medium | wild | wild | 164 – 0 – 236 | 36–46 % |  |
+| hard – medium | wild | builder | 166 – 0 – 234 | 37–46 % |  |
+| hard – medium | builder | balanced | 279 – 0 – 121 | 65–74 % |  |
+| hard – medium | builder | defender | 197 – 0 – 203 | 44–54 % | less |
+| hard – medium | builder | attacker | 276 – 0 – 124 | 64–73 % |  |
+| hard – medium | builder | wild | 269 – 0 – 131 | 63–72 % |  |
+| hard – medium | builder | builder | 284 – 0 – 116 | 66–75 % |  |
+| hard – medium | all five | balanced | 971 – 0 – 1029 | 46.4–50.7 % |  |
+| hard – medium | all five | defender | 573 – 0 – 1427 | 26.7–30.7 % | less |
+| hard – medium | all five | attacker | 974 – 2 – 1024 | 46.5–50.9 % |  |
+| hard – medium | all five | wild | 865 – 0 – 1135 | 41.1–45.4 % |  |
+| hard – medium | all five | builder | 985 – 0 – 1015 | 47.1–51.4 % |  |
+| hard – hard | balanced | balanced | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | balanced | defender | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | balanced | attacker | 400 – 0 – 0 | 99–100 % |  |
+| hard – hard | balanced | wild | 400 – 0 – 0 | 99–100 % |  |
+| hard – hard | balanced | builder | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | defender | balanced | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | defender | defender | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | defender | attacker | 29 – 0 – 371 | 5–10 % |  |
+| hard – hard | defender | wild | 400 – 0 – 0 | 99–100 % | more |
+| hard – hard | defender | builder | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | attacker | balanced | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | attacker | defender | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | attacker | attacker | 400 – 0 – 0 | 99–100 % |  |
+| hard – hard | attacker | wild | 400 – 0 – 0 | 99–100 % |  |
+| hard – hard | attacker | builder | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | wild | balanced | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | wild | defender | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | wild | attacker | 400 – 0 – 0 | 99–100 % |  |
+| hard – hard | wild | wild | 400 – 0 – 0 | 99–100 % |  |
+| hard – hard | wild | builder | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | builder | balanced | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | builder | defender | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | builder | attacker | 400 – 0 – 0 | 99–100 % |  |
+| hard – hard | builder | wild | 400 – 0 – 0 | 99–100 % |  |
+| hard – hard | builder | builder | 0 – 0 – 400 | 0–1 % |  |
+| hard – hard | all five | balanced | 0 – 0 – 2000 | 0.0–0.2 % |  |
+| hard – hard | all five | defender | 0 – 0 – 2000 | 0.0–0.2 % |  |
+| hard – hard | all five | attacker | 1629 – 0 – 371 | 79.7–83.1 % |  |
+| hard – hard | all five | wild | 2000 – 0 – 0 | 99.8–100.0 % | more |
+| hard – hard | all five | builder | 0 – 0 – 2000 | 0.0–0.2 % |  |

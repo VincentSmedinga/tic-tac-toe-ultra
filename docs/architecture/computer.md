@@ -277,6 +277,47 @@ Proposals only; none of this is changed.
 - The draws are not helped by squires, so the question of #203 (a country's character varying per battle) stands as it was; this measurement says nothing against C ("wait until the family has played worlds with squires") and nothing for A or B, since a person with a squire was not measured.
 - A bot country with a hard squire is much stronger than the same country alone (a medium country against a hard attacker: 72 wins of 200 for the attacker alone, 41 helped); if that is too strong when a bot takes your countries, the defender's helper could be capped at its leader's level, which a later issue could decide.
 
+### Which character against which (#269)
+
+`node scripts/bot-games.ts --advice` and `node scripts/bot-games.ts --advice --only 15x15` on 2026-12-27 (Node 24.24, Apple M5, 400 games a row, a few minutes each); two runs gave the same numbers.
+It plays an attacker of each of the five characters against a defender of each of the five, for the nine pairs of levels (`easy`, `medium` and `hard` against the same), on 7 × 7 with five in a row, the attacker making the first move as in a battle; `--only 15x15` plays 15 × 15 with five in a row at `medium` against `medium`.
+Every game has its own seed (the same for every row), a bot stands in for the person, and no level, taste or rule was changed.
+The full output, row by row, is in `docs/reference/character-matchups-7x7.txt` and `character-matchups-15x15.txt`.
+
+The margin is the 95 % interval (Wilson) of the share of wins: with 400 games it is about ±2.5 points for a share near 10 % and ±5 in the middle; summed over the five defenders (2000 games) about ±1.5 near 10 % and ±2 in the middle.
+"Clearly" means that the interval of one attacker character lies wholly above (`more`) or below (`less`) those of all four others; a difference smaller than the margin is nothing.
+
+Wins – losses – draws of the attacker, summed over the five defender characters (2000 games a cell), 7 × 7, five in a row:
+
+| Levels (attacker against defender) | balanced         | defender               | attacker         | wild                | builder                 |
+| ---------------------------------- | ---------------- | ---------------------- | ---------------- | ------------------- | ----------------------- |
+| easy against easy                  | 1116 – 635 – 249 | 943 – 672 – 385 (less) | 1127 – 679 – 194 | 1048 – 681 – 271    | 1033 – 781 – 186        |
+| easy against medium                | 2 – 1834 – 164   | 1 – 1787 – 212         | 10 – 1848 – 142  | 3 – 1881 – 116      | 8 – 1935 – 57           |
+| easy against hard                  | 0 – 1954 – 46    | 0 – 1940 – 60          | 0 – 1958 – 42    | 0 – 1974 – 26       | 0 – 1982 – 18           |
+| medium against easy                | 1967 – 0 – 33    | 1887 – 0 – 113 (less)  | 1972 – 4 – 24    | 1953 – 1 – 46       | 1977 – 7 – 16           |
+| medium against medium              | 213 – 28 – 1759  | 100 – 9 – 1891 (less)  | 214 – 84 – 1702  | 154 – 50 – 1796     | 295 – 190 – 1515 (more) |
+| medium against hard                | 1 – 77 – 1922    | 0 – 37 – 1963          | 10 – 241 – 1749  | 2 – 290 – 1708      | 4 – 653 – 1343          |
+| hard against easy                  | 1999 – 0 – 1     | 1996 – 0 – 4           | 1996 – 0 – 4     | 1995 – 0 – 5        | 2000 – 0 – 0            |
+| hard against medium                | 971 – 0 – 1029   | 573 – 0 – 1427 (less)  | 974 – 2 – 1024   | 865 – 0 – 1135      | 985 – 0 – 1015          |
+| hard against hard                  | 0 – 0 – 2000     | 0 – 0 – 2000           | 1629 – 0 – 371   | 2000 – 0 – 0 (more) | 0 – 0 – 2000            |
+
+15 × 15, five in a row, `medium` against `medium` (2000 games a cell): `balanced` 1110 – 607 – 283, `defender` 610 – 544 – 846 (less), `attacker` 1111 – 807 – 82, `wild` 916 – 903 – 181, `builder` 1118 – 845 – 37.
+
+- **The Verdediger is the one that stands out, downwards.** As attacker it wins clearly less than the others at `easy` against `easy`, `medium` against `easy`, `medium` against `medium` (5 % of the games, against 9 to 16 %), `hard` against `medium` (29 %, against 41 to 51 %) and on 15 × 15 (31 %, against 44 to 58 %). It draws instead, so it rarely loses either.
+- **Nothing stands out upwards in the same way.** `balanced`, `attacker` and `builder` lie within each other's margin in `hard` against `medium`, in `easy` against `easy` and on 15 × 15; the Wildebras is a little lower in `hard` against `medium` (41 to 45 %, against 46 to 51 %) and on 15 × 15 (44 to 48 %, against 53 to 58 %), but not below all four others.
+- **`medium` against `medium`, 7 × 7: the Bouwer wins more** (13 to 16 % of the games, `balanced` and `attacker` 9 to 12 %), but 76 % of all games are drawn and the Bouwer also loses 10 % of them: a gain of about four points in a game that is mostly drawn.
+- **`hard` against `hard` is not a share.** A `hard` bot plays almost the same game every time, so the 400 games of a row are mostly one game repeated (400 – 0 – 0 or 0 – 0 – 400) and the margin means nothing. What it shows is exact: a `hard` `wild` wins against every `hard` defender, a `hard` `attacker` beats three of five defenders and draws against the rest, `balanced`, `defender` and `builder` draw everything. That is how a bot with look-ahead and that taste plays, not what a person can do.
+- **Against a stronger defender nobody wins** (`easy` or `medium` against `hard`, `easy` against `medium`: at most 1 % wins), and against an `easy` defender everybody wins (`medium` or `hard` attacker: 94 to 100 %); no character changes that, except that the Verdediger is a little weaker against `easy`.
+- The attacker's character against a particular defender character shows differences in single rows (400 games), most of them within the margin; the only ones beyond it are the Verdediger's as attacker and the strength of the defender's character: a `builder` defender at `medium` loses to a `hard` attacker in about 70 % of the games (any attacker character but the Verdediger), against 40 to 50 % for the other defenders. That is about the country, which the card already says through its level and character, not about which way of playing to advise.
+
+#### Recommendation for the Analyst (#270)
+
+- **A tip that rests on this table can be one sentence at most: "don't play like the Verdediger"**, that is, don't only block. It holds at every level pair where someone can win at all (its interval lies wholly below those of the other four) and on 15 × 15. It says nothing per country.
+- **A tip per defender character cannot be made.** For none of the five defender characters does one attacker character beat the other three at the same level pair beyond the margin, except the Bouwer at `medium` against `medium` (a small gain in games that are mostly drawn, and not on 15 × 15), and the `hard` against `hard` cases, which are single fixed games.
+- Where the answer is "nothing stands out": every pair with an `easy` or `hard` defender at `medium` or below, `hard` against `medium` among `balanced`, `attacker`, `builder`, and 15 × 15 among `balanced`, `attacker` and `builder`.
+- If #270 is built at all, it is the one sentence above, the same for every country; a tip that says "this country is weak against builders" is not supported by these numbers, so #270 can be closed unbuilt if a general sentence is not worth a card.
+- Not measured: a person's play (a bot of a character stands in), more levels than three, tools and squires.
+
 ### Tools: the eraser and the bomb (#227)
 
 Measured before the Bouwer, with four characters.

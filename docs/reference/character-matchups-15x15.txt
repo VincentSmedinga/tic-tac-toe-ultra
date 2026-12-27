@@ -1,0 +1,36 @@
+Node v24.24.0, Apple M5, 400 games a row
+
+Field 15 × 15, 5 in a row, attacker first; wins – losses – draws of the attacker, and the 95 % interval of its share of wins
+
+| Levels (attacker – defender) | Defender | Attacker | Won – lost – drawn | Wins 95 % | Clearly |
+| --- | --- | --- | --- | --- | --- |
+| medium – medium | balanced | balanced | 194 – 150 – 56 | 44–53 % |  |
+| medium – medium | balanced | defender | 54 – 113 – 233 | 10–17 % | less |
+| medium – medium | balanced | attacker | 202 – 185 – 13 | 46–55 % |  |
+| medium – medium | balanced | wild | 157 – 206 – 37 | 35–44 % |  |
+| medium – medium | balanced | builder | 217 – 176 – 7 | 49–59 % |  |
+| medium – medium | defender | balanced | 172 – 55 – 173 | 38–48 % |  |
+| medium – medium | defender | defender | 26 – 18 – 356 | 4–9 % | less |
+| medium – medium | defender | attacker | 228 – 112 – 60 | 52–62 % |  |
+| medium – medium | defender | wild | 150 – 141 – 109 | 33–42 % |  |
+| medium – medium | defender | builder | 212 – 164 – 24 | 48–58 % |  |
+| medium – medium | attacker | balanced | 244 – 147 – 9 | 56–66 % |  |
+| medium – medium | attacker | defender | 143 – 179 – 78 | 31–41 % | less |
+| medium – medium | attacker | attacker | 242 – 157 – 1 | 56–65 % |  |
+| medium – medium | attacker | wild | 208 – 183 – 9 | 47–57 % |  |
+| medium – medium | attacker | builder | 235 – 164 – 1 | 54–63 % |  |
+| medium – medium | wild | balanced | 265 – 98 – 37 | 61–71 % |  |
+| medium – medium | wild | defender | 168 – 89 – 143 | 37–47 % |  |
+| medium – medium | wild | attacker | 227 – 167 – 6 | 52–62 % |  |
+| medium – medium | wild | wild | 202 – 178 – 20 | 46–55 % |  |
+| medium – medium | wild | builder | 223 – 173 – 4 | 51–61 % |  |
+| medium – medium | builder | balanced | 235 – 157 – 8 | 54–63 % |  |
+| medium – medium | builder | defender | 219 – 145 – 36 | 50–60 % |  |
+| medium – medium | builder | attacker | 212 – 186 – 2 | 48–58 % |  |
+| medium – medium | builder | wild | 199 – 195 – 6 | 45–55 % |  |
+| medium – medium | builder | builder | 231 – 168 – 1 | 53–62 % |  |
+| medium – medium | all five | balanced | 1110 – 607 – 283 | 53.3–57.7 % |  |
+| medium – medium | all five | defender | 610 – 544 – 846 | 28.5–32.6 % | less |
+| medium – medium | all five | attacker | 1111 – 807 – 82 | 53.4–57.7 % |  |
+| medium – medium | all five | wild | 916 – 903 – 181 | 43.6–48.0 % |  |
+| medium – medium | all five | builder | 1118 – 845 – 37 | 53.7–58.1 % |  |
