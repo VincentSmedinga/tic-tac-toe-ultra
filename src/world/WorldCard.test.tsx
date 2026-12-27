@@ -117,9 +117,14 @@ describe('the advice on a card', () => {
       'Our advice. A draw is likely, but you can win. It opens 1 country after it.',
     ],
     ['en', 'medium', 0, 'Our advice. A draw is likely, but you can win.'],
-    ['fy', 'easy', 3, 'Us advys. Dat wynst do wis. It iepenet 3 lannen dernei.'],
-    ['fy', 'medium', 1, 'Us advys. In lykspul is wierskynlik, winne kin. It iepenet 1 lân dernei.'],
-    ['fy', 'easy', 0, 'Us advys. Dat wynst do wis.'],
+    ['fy', 'easy', 3, 'Us advys. Dat winst grif. It iepenet 3 lannen dernei.'],
+    [
+      'fy',
+      'medium',
+      1,
+      'Us advys. In lykspul is wierskynlik; in oerwinning is mooglik. It iepenet 1 lân dernei.',
+    ],
+    ['fy', 'easy', 0, 'Us advys. Dat winst grif.'],
   ])('says in %s what a %s advice with %i countries opened is', (id, level, count, text) => {
     setLanguage(id)
     card(stateOf({ kind: 'bot', country: 'FRA' }), ATTACK, { level, count })

@@ -214,12 +214,12 @@ describe.each([
     id: 'fy',
     mark: 'Advys',
     name: 'Denemarken, Maklik, advys',
-    easy: 'Us advys. Dat wynst do wis. It iepenet 4 lannen dernei.',
-    hard: 'Noch gjin goede kar: elk lân dat do oanfalle kinst is dreech.',
+    easy: 'Us advys. Dat winst grif. It iepenet 4 lannen dernei.',
+    hard: 'Noch gjin goede kar: elk lân datst oanfalle kinst, is dreech.',
     attack: 'Fal Denemarken oan',
     go: /^Advys: .*, gean nei de kaart$/,
     medium:
-      /^Us advys\. In lykspul is wierskynlik, winne kin\. It iepenet \d+ (lân|lannen) dernei\.$/,
+      /^Us advys\. In lykspul is wierskynlik; in oerwinning is mooglik\. It iepenet \d+ (lân|lannen) dernei\.$/,
   },
 ] as const)('the advice in $id', (texts) => {
   it('has no Dutch on the map, the card or the strip', async () => {
