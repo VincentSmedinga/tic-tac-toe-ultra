@@ -139,7 +139,8 @@ describe('adviseAttack', () => {
     expect(advise(fighting.world, map)?.country).toBe('CCC')
     // own: BBB is Ann's, so it is not advised and CCC is.
     expect(advise(owned(two, { BBB: ann }), map)?.country).toBe('CCC')
-    // locked: BBB is held by Bob, who is away.
+    // locked: a player's country is never a candidate, so `locked` can't arise; this only shows
+    // that a country held by an absent player is not advised.
     const away = owned(two, { BBB: bob })
     expect(advise(away, map, 'ann', new Set(['ann']))?.country).toBe('CCC')
   })
