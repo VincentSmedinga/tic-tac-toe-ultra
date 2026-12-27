@@ -688,6 +688,7 @@ export const fy: Dictionary = {
   'world.choose.count': '{map} · {all} lannen',
   'world.map.name.europe': 'Europa',
   'world.map.name.asia': 'Aazje',
+  'world.map.name.eurasia': 'Eurazië',
   'world.count': '{have} fan {all} lannen',
   'world.close': 'Slute',
   'world.lives': '{left} fan {total} libbens oer',
@@ -700,6 +701,7 @@ export const fy: Dictionary = {
   'world.map.labelChoose': '{map} Kies it lân dêr’t do yn begjinst.',
   'world.map.which.europe': 'De kaart fan Europa en Noard-Afrika.',
   'world.map.which.asia': 'De kaart fan Aazje.',
+  'world.map.which.eurasia': 'De kaart fan Europa, Aazje en Noard-Afrika.',
   'world.loading': 'De kaart wurdt laden…',
   'world.failed': 'De wrâld koe net laden wurde. Dyn foarútgong is net wei.',
   'world.retry': 'Besykje it opnij',
@@ -903,5 +905,5 @@ export const fy: Dictionary = {
   'world.end.wonBy': '{name} wint de wrâld!',
   'info.world.title': 'Wrâld',
   'info.world.body':
-    'Kies by Tsjin in bot foar Wrâld en ferover Europa en Noard-Afrika of Aazje, lân foar lân. Do begjinst yn ien lân en falst in lân oan dat grinzet oan ien fan dyn lannen. Elk lân spilet as in bot: in lyts lân is Maklik, in grut lân Dreech. Wynst do, dan is it lân fan dy. Ferlieze do, dan bist ien fan dyn trije libbens kwyt, mar gjin lân. As alle lannen fan dy binne, hast de wrâld wûn; as dyn libbens op binne, is it foarby. Dyn wrâld wurdt bewarre en giet letter op dit apparaat fierder mei Fierder spylje. Do kinst in wrâld ek tegearre spylje: kies Wrâld asto in keamer makkest. Elkenien kiest in lân, en dêrnei falle jim de lannen fan de bots en fan elkoar oan.',
+    'Kies by Tsjin in bot foar Wrâld en ferover Europa en Noard-Afrika, Aazje of beide tegearre (Eurazië), lân foar lân. Do begjinst yn ien lân en falst in lân oan dat grinzet oan ien fan dyn lannen. Elk lân spilet as in bot: in lyts lân is Maklik, in grut lân Dreech. Wynst do, dan is it lân fan dy. Ferlieze do, dan bist ien fan dyn trije libbens kwyt, mar gjin lân. As alle lannen fan dy binne, hast de wrâld wûn; as dyn libbens op binne, is it foarby. Dyn wrâld wurdt bewarre en giet letter op dit apparaat fierder mei Fierder spylje. Do kinst in wrâld ek tegearre spylje: kies Wrâld asto in keamer makkest. Elkenien kiest in lân, en dêrnei falle jim de lannen fan de bots en fan elkoar oan.',
 }

@@ -7,6 +7,7 @@ import type { MapGeometry, WorldTopology } from './geometry.ts'
 const FILES: Readonly<Record<MapId, string>> = {
   europe: 'map.topo.json',
   asia: 'asia-map.topo.json',
+  eurasia: 'eurasia-map.topo.json',
 }
 
 const built = new Map<MapId, MapGeometry>()

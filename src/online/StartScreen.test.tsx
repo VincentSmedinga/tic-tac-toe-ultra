@@ -325,6 +325,29 @@ describe('StartScreen', () => {
       })
     })
 
+    it('makes a room for a world on Eurasia with a third tile, Europa still first', async () => {
+      const api = fakeApi()
+      const user = userEvent.setup()
+      render(<StartScreen api={api} loadMap={load} />)
+      await openOptions(user)
+      const card = within(screen.getByRole('region', { name: 'Een nieuwe kamer starten' }))
+      await user.click(card.getByRole('button', { name: 'Wereld' }))
+      const maps = within(card.getByRole('group', { name: 'Kaart' }))
+      expect(maps.getAllByRole('button').map((tile) => tile.textContent)).toEqual([
+        'Europa 47 landen',
+        'Azië 48 landen',
+        'Eurazië 93 landen',
+      ])
+      await user.click(maps.getByRole('button', { name: 'Eurazië 93 landen' }))
+      expect(
+        screen.getByRole('button', {
+          name: /^Wereld · Eurazië · 2 spelers · 7 × 7, vijf op een rij · Aanpassen/,
+        }),
+      ).toBeVisible()
+      await user.click(card.getByRole('button', { name: 'Nieuwe kamer' }))
+      expect(api.createRoom).toHaveBeenCalledWith(expect.objectContaining({ map: 'eurasia' }))
+    })
+
     it('has the field to choose in the card of the new room, and makes the room with it', async () => {
       const api = fakeApi()
       const user = userEvent.setup()
@@ -606,6 +629,8 @@ describe.each([
     maps: 'Map',
     asia: 'Asia 48 countries',
     summary: /^World · Asia · 2 players · 7 × 7, five in a row · Change/,
+    eurasia: 'Eurasia 93 countries',
+    eurasiaSummary: /^World · Eurasia · 2 players/,
   },
   {
     language: 'fy',
@@ -625,6 +650,8 @@ describe.each([
     maps: 'Kaart',
     asia: 'Aazje 48 lannen',
     summary: /^Wrâld · Aazje · 2 spilers · 7 × 7, fiif op in rige · Oanpasse/,
+    eurasia: 'Eurazië 93 lannen',
+    eurasiaSummary: /^Wrâld · Eurazië · 2 spilers/,
   },
 ] as const)(
   'the start screen in $language',
@@ -645,6 +672,8 @@ describe.each([
     maps,
     asia,
     summary,
+    eurasia,
+    eurasiaSummary,
   }) => {
     it('says everything in the language, also what went wrong and the way back to a room', async () => {
       setLanguage(language)
@@ -679,6 +708,10 @@ describe.each([
         within(screen.getByRole('group', { name: maps })).getByRole('button', { name: asia }),
       )
       expect(screen.getByRole('button', { name: summary })).toBeVisible()
+      await user.click(
+        within(screen.getByRole('group', { name: maps })).getByRole('button', { name: eurasia }),
+      )
+      expect(screen.getByRole('button', { name: eurasiaSummary })).toBeVisible()
       expect(dutchLeaks(language)).toEqual([])
     })
 

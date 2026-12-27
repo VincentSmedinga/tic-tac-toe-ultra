@@ -38,7 +38,7 @@ export interface View {
  * Singapore and Bahrain are only 13 and 15 px on a phone at ×16; ×32 is about as close as Europe's
  * ×16, where the 2 km detail of the map still looks smooth (docs/plan.md, World).
  */
-export const MAX_ZOOMS: Readonly<Record<MapId, number>> = { europe: 16, asia: 32 }
+export const MAX_ZOOMS: Readonly<Record<MapId, number>> = { europe: 16, asia: 32, eurasia: 64 }
 
 /** The maximum zoom when no map gives one: Europe's. */
 export const MAX_ZOOM = MAX_ZOOMS.europe

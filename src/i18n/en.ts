@@ -683,6 +683,7 @@ export const en: Dictionary = {
   'world.choose.count': '{map} · {all} countries',
   'world.map.name.europe': 'Europe',
   'world.map.name.asia': 'Asia',
+  'world.map.name.eurasia': 'Eurasia',
   'world.count': '{have} of {all} countries',
   'world.close': 'Close',
   'world.lives': '{left} of {total} lives left',
@@ -695,6 +696,7 @@ export const en: Dictionary = {
   'world.map.labelChoose': '{map} Choose the country you begin in.',
   'world.map.which.europe': 'The map of Europe and North Africa.',
   'world.map.which.asia': 'The map of Asia.',
+  'world.map.which.eurasia': 'The map of Europe, Asia and North Africa.',
   'world.loading': 'The map is loading…',
   'world.failed': 'The world could not be loaded. Your progress is not lost.',
   'world.retry': 'Try again',
@@ -900,5 +902,5 @@ export const en: Dictionary = {
   'world.end.wonBy': '{name} wins the world!',
   'info.world.title': 'World',
   'info.world.body':
-    'Choose World under Against a bot and conquer Europe and North Africa, or Asia, country by country. You begin in one country and attack a country that borders one of yours. Every country plays as a bot: a small country is Easy, a big one Hard. If you win, the country is yours. If you lose, you lose one of your three lives, but no country. When every country is yours you have won the world; when your lives are gone it is over. Your world is kept, and you go on with it later on this device with Keep playing. You can also play a world together: choose World when you make a room. Everybody chooses a country, and then you attack the countries of the bots and of each other.',
+    'Choose World under Against a bot and conquer Europe and North Africa, Asia, or both together (Eurasia), country by country. You begin in one country and attack a country that borders one of yours. Every country plays as a bot: a small country is Easy, a big one Hard. If you win, the country is yours. If you lose, you lose one of your three lives, but no country. When every country is yours you have won the world; when your lives are gone it is over. Your world is kept, and you go on with it later on this device with Keep playing. You can also play a world together: choose World when you make a room. Everybody chooses a country, and then you attack the countries of the bots and of each other.',
 }

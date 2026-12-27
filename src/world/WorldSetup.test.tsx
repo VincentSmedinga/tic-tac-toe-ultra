@@ -154,13 +154,18 @@ describe('the map of a new world', () => {
   const tile = (name: RegExp) =>
     within(screen.getByRole('group', { name: 'Kaart' })).getByRole('button', { name })
 
-  it('starts with two tiles, Europa chosen, each with its name and number of countries', () => {
+  it('starts with three tiles, Europa chosen, each with its name and number of countries', () => {
     shown()
     const group = within(screen.getByRole('group', { name: 'Kaart' }))
     const tiles = group.getAllByRole('button')
-    expect(tiles.map((each) => each.textContent)).toEqual(['Europa 47 landen', 'Azië 48 landen'])
+    expect(tiles.map((each) => each.textContent)).toEqual([
+      'Europa 47 landen',
+      'Azië 48 landen',
+      'Eurazië 93 landen',
+    ])
     expect(tile(/^Europa/)).toHaveAttribute('aria-pressed', 'true')
     expect(tile(/^Azië/)).toHaveAttribute('aria-pressed', 'false')
+    expect(tile(/^Eurazië/)).toHaveAttribute('aria-pressed', 'false')
     // The picture is decoration: the words say which map it is.
     for (const each of tiles) {
       expect(each.querySelector('.map-tile-picture')).toHaveAttribute('aria-hidden', 'true')
@@ -209,6 +214,20 @@ describe('the map of a new world', () => {
     expect(fake.world().owners).toHaveProperty('TWN')
   })
 
+  it('plays a world on Eurasia, keeping the country you chose when it is on that map too', async () => {
+    const { user, fake } = shown()
+    await choose(user, 'NLD', 'Nederland')
+    await user.click(tile(/^Eurazië/))
+    // The start difficulty is computed from this map, so it may differ from Europe's.
+    expect(screen.getByText(/^Nederland · \w+ start$/)).toBeVisible()
+    await user.click(button('Start de wereld'))
+    await waitFor(() => {
+      expect(fake.calls).toContain('createWorld')
+    })
+    expect(fake.world().players[0]).toMatchObject({ country: 'NLD' })
+    expect(Object.keys(fake.world().owners)).toHaveLength(93)
+  })
+
   it('forgets your country when it is not on the other map', async () => {
     const { user } = shown()
     await choose(user, 'NLD', 'Nederland')
@@ -235,9 +254,9 @@ describe('the map of a new world', () => {
     load.mockClear()
     shown()
     await waitFor(() => {
-      expect(document.querySelectorAll('.map-tile svg.world-mini')).toHaveLength(2)
+      expect(document.querySelectorAll('.map-tile svg.world-mini')).toHaveLength(3)
     })
-    expect(load.mock.calls.map(([id]) => id).sort()).toEqual(['asia', 'europe'])
+    expect(load.mock.calls.map(([id]) => id).sort()).toEqual(['asia', 'eurasia', 'europe'])
   })
 })
 

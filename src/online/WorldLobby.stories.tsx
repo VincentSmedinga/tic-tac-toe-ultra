@@ -76,6 +76,11 @@ export const AsiaWithCountries: Story = {
   args: { state: lobby([anna, sanne, ties], { X: 'JPN', O: 'IND' }, 'X', 'asia') },
 }
 
+/** A room for a world on Eurasia: countries of both halves, and the map's own line. */
+export const EurasiaWithCountries: Story = {
+  args: { state: lobby([anna, sanne, ties], { X: 'NLD', O: 'JPN' }, 'X', 'eurasia') },
+}
+
 /** Somebody else was a moment earlier with the country you picked. */
 export const CountryTaken: Story = {
   args: { state: lobby([anna, sanne], { O: 'ESP' }), refused: 'country-taken' },

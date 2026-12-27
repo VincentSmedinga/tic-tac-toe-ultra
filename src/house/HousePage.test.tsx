@@ -579,6 +579,40 @@ describe('inviting in the house', () => {
     ).toBeVisible()
   })
 
+  it('invites to a world on Eurasia with the third tile, and says the map in the invitation', async () => {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(house([free('a', 'Anna', 'heart'), free('b', 'Bas', 'star')]))
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    await user.click(form.getByRole('button', { name: 'Wereld' }))
+    const maps = within(form.getByRole('group', { name: 'Kaart' }))
+    expect(maps.getByRole('button', { name: 'Europa 47 landen' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(maps.getByRole('button', { name: 'Eurazië 93 landen' }))
+    await user.click(form.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'invite', world: true, map: 'eurasia' })
+    socket.receive({
+      ...house([
+        { id: 'a', name: 'Anna', shape: 'heart', status: 'invited' },
+        { id: 'b', name: 'Bas', shape: 'star', status: 'inviting' },
+      ]),
+      invitation: {
+        from: 'b',
+        field: { width: 7, height: 7, winLength: 5 },
+        world: true,
+        map: 'eurasia',
+        people: [{ id: 'a', answer: 'open' }],
+      },
+    })
+    expect(
+      screen.getByRole('region', { name: 'Bas nodigt je uit voor een wereld in Eurazië' }),
+    ).toBeVisible()
+  })
+
   it('asks for a shape before inviting, and says so when nobody is free', async () => {
     const { sockets } = setup()
     await enter()
