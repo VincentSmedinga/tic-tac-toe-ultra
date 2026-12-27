@@ -664,6 +664,18 @@ export const en: Dictionary = {
   'style.who.hint': 'This is how this device sees how you play.',
   'style.who.player': 'Player {number} ({shape})',
   'style.who.nobody': 'None of us',
+  'style.need': { one: '{count} more game needed.', other: '{count} more games needed.' },
+  'style.progress': 'Kept on this device: {kept} of {needed}.',
+  'style.intro': 'Once this device knows three of your games, you see here how you play.',
+  'style.counts.title': 'Which games count?',
+  'style.counts.tools': 'Games with bomb and eraser don’t count.',
+  'style.counts.squires': 'Games with squires don’t count.',
+  'style.counts.moves': 'You have to make enough moves yourself: five, or three on 3×3.',
+  'style.counts.who':
+    'On one screen you pick yourself under “{who}”. With “{nobody}” nothing is kept.',
+  'style.kept.title': 'Kept games',
+  'style.kept.count': 'This device keeps {games} now.',
+  'style.open': 'See how you play',
 
   // The world (docs/architecture/world.md): the map screen.
   'world.title': 'World',

@@ -34,7 +34,9 @@ The decisions are in [docs/plan.md](../plan.md), Decisions, "Statistics (#48)".
 
 ## Play style (#257)
 
-- `stats/PlayStyleCard.tsx` shows "Zo speel jij" on the page of played games, above its list, also for a device with no online games; it reads the games of the device itself, never the server (see [computer.md](computer.md), Reading a player).
-- It shows nothing with fewer than three kept games; it is read out as sentences, its button starts "Tegen een bot" with a bot of that level and character (`wantBot`, kept in memory only).
-- "Wis mijn speelstijl" on the settings page clears the kept games (`clearRecordedGames`), after which the card is gone.
-- `GamesPage.test.tsx` and `playStyleRecord.test.ts` check where the card shows and that nothing of the record is sent.
+- `stats/PlayStyleCard.tsx` shows "Zo speel jij" at the top of Statistieken, above the totals; it reads the games of the device itself, never the server, so it is there while the numbers load and when they fail (see [computer.md](computer.md), Reading a player).
+- With fewer than three kept games the card stays and says how many are still needed ("Nog 2 spellen nodig"), how far the device is and which games count (no eraser or bomb, no squires, enough own moves, "Wie ben jij?" on one screen); it is read out as sentences.
+- With three or more its button starts "Tegen een bot" with a bot of that level and character (`wantBot`, kept in memory only).
+- The card is not on the page of played games (`/spellen`).
+- The settings page has a card "Bewaarde spellen" with the number of kept games, a link "Bekijk hoe je speelt" to Statistieken and "Wis mijn speelstijl" (`clearRecordedGames`), after which the card on Statistieken is the empty one again.
+- `StatsPage.test.tsx` and `GamesPage.test.tsx` check where the card shows, and `playStyleRecord.test.ts` that nothing of the record is sent.

@@ -669,6 +669,18 @@ export const fy: Dictionary = {
   'style.who.hint': 'Sa sjocht dit apparaat hoe’t do spilest.',
   'style.who.player': 'Spiler {number} ({shape})',
   'style.who.nobody': 'Nimmen fan ús',
+  'style.need': { one: 'Noch {count} spultsje nedich.', other: 'Noch {count} spultsjes nedich.' },
+  'style.progress': 'Bewarre op dit apparaat: {kept} fan {needed}.',
+  'style.intro': 'As dit apparaat trije fan dyn spultsjes kent, sjochsto hjir hoe’t do spilest.',
+  'style.counts.title': 'Hokker spultsjes telle mei?',
+  'style.counts.tools': 'Spultsjes mei bom en gom telle net mei.',
+  'style.counts.squires': 'Spultsjes mei skyldknapen telle net mei.',
+  'style.counts.moves': 'Do moatst sels genôch sets dwaan: fiif, of trije op 3×3.',
+  'style.counts.who':
+    'Op ien skerm kiest do ûnder “{who}” wa’t do bist. Mei “{nobody}” wurdt neat bewarre.',
+  'style.kept.title': 'Bewarre spultsjes',
+  'style.kept.count': 'Dit apparaat bewarret no {games}.',
+  'style.open': 'Sjoch hoe’t do spilest',
 
   // The world (docs/architecture/world.md): the map screen.
   'world.title': 'Wrâld',

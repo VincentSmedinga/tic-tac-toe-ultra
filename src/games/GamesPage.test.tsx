@@ -68,17 +68,12 @@ afterEach(() => {
 })
 
 describe('GamesPage', () => {
-  it('shows the card "Zo speel jij" from the games of this device, also without online games', async () => {
+  it('has no card "Zo speel jij": it moved to Statistieken', async () => {
     for (const game of exampleGames({ level: 'medium', character: 'builder' }, 4)) recordGame(game)
-    render(<GamesPage api={fakeApi([{ games: [] }])} />)
-    expect(await screen.findByRole('region', { name: 'Zo speel jij' })).toBeVisible()
-    clearRecordedGames()
-  })
-
-  it('has no card without games of this device', async () => {
     render(<GamesPage api={fakeApi([{ games: [] }])} />)
     await screen.findByText(/nog geen spel online gespeeld/)
     expect(screen.queryByRole('region', { name: 'Zo speel jij' })).not.toBeInTheDocument()
+    clearRecordedGames()
   })
 
   it('asks for the games of this browser', async () => {
