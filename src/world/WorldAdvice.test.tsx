@@ -173,6 +173,20 @@ describe('the advice when the country is off the screen, in Dutch', () => {
     expect(screen.queryByRole('button', { name: /ga naar de kaart$/ })).toBeNull()
   })
 
+  it('comes after the zoom buttons in the order of the tab key, and Escape puts the card away first', async () => {
+    const { user } = await shown(props())
+    for (let step = 0; step < 8; step++) {
+      await user.click(screen.getByRole('button', { name: 'Inzoomen' }))
+    }
+    const zoomOut = screen.getByRole('button', { name: 'Uitzoomen' })
+    const go = screen.getByRole('button', { name: /ga naar de kaart$/ })
+    expect(zoomOut.compareDocumentPosition(go) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.click(go)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: /Gekozen land/ })).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Eurazië' })).toBeInTheDocument()
+  })
+
   it('gives the focus to the button of the card when it is used with the keyboard', async () => {
     const { user } = await shown(props())
     for (let step = 0; step < 8; step++) {

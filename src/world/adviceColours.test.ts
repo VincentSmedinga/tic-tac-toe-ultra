@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { contrast } from '../styles/color.ts'
 import { themes } from '../styles/tokens.ts'
 import advice from './Advice.css?raw'
+import drawn from '../styles/look-drawn.css?raw'
+import playful from '../styles/look-playful.css?raw'
+import calm from '../styles/look-calm.css?raw'
 
 /** The `--name: #hex` tokens of the light and the dark scheme of a stylesheet. */
 function tokens(css: string): readonly [Record<string, string>, Record<string, string>] {
@@ -50,5 +53,20 @@ describe.each([
     expect(
       contrast(get(gold, '--world-advice-line'), get(gold, '--world-advice-halo')),
     ).toBeGreaterThanOrEqual(3)
+  })
+})
+
+/**
+ * The three looks (Getekend, Speels, Rustig) take their colours from the scheme's tokens: none of
+ * them sets the page colour or the gold, so the tests above hold in each of them.
+ */
+describe('the three looks', () => {
+  it.each([
+    ['Getekend', drawn],
+    ['Speels', playful],
+    ['Rustig', calm],
+  ])('leave the page colour and the gold of the advice to the scheme in %s', (_, css) => {
+    expect(css).not.toMatch(/--page\s*:/)
+    expect(css).not.toMatch(/--world-advice/)
   })
 })

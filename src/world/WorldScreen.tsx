@@ -187,6 +187,8 @@ export function WorldScreen(props: WorldScreenProps) {
     return adviseAttack(world, map, me, here)
   }, [mode, world, model, lost, failed, map, me, present])
   const advised = advice?.country ?? null
+  // The line under the bar that says there is no good choice; a challenge has the screen's attention.
+  const noGoodChoice = advice?.level === 'hard' && !challenge
 
   // Who is whose squire, and yours among them.
   const squires = useMemo(() => (world ? squiresIn(world) : undefined), [world])
@@ -635,7 +637,7 @@ export function WorldScreen(props: WorldScreenProps) {
               lost ||
               waitingFor !== null ||
               news.length > 0 ||
-              advice?.level === 'hard') && (
+              noGoodChoice) && (
               <div className="world-strip">
                 {lost ? (
                   <p role="status">{t('world.lost')}</p>
@@ -650,7 +652,7 @@ export function WorldScreen(props: WorldScreenProps) {
                     {news.join(' ')}
                   </p>
                 )}
-                {advice?.level === 'hard' && !challenge && (
+                {noGoodChoice && (
                   <p role="status" className="world-advice-none">
                     {t('world.advice.hard')}
                   </p>
