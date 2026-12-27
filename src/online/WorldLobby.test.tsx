@@ -134,10 +134,10 @@ describe.each([
     asiaMap: 'De kaart fan Aazje. Keazen: Japan troch Do en Yndia troch Sanne.',
     asiaCount: 'Aazje · 48 lannen',
     beginTurkey: 'Begjin yn Turkije',
-    eurasiaField: 'Wrâld · Eurazië · fjild: 7 × 7, fiif op in rige · 3 spilers',
+    eurasiaField: 'Wrâld · Euraazje · fjild: 7 × 7, fiif op in rige · 3 spilers',
     eurasiaMap:
       'De kaart fan Europa, Aazje en Noard-Afrika. Keazen: Nederlân troch Do en Japan troch Sanne.',
-    eurasiaCount: 'Eurazië · 93 lannen',
+    eurasiaCount: 'Euraazje · 93 lannen',
   },
 ] as const)('the room of a world in $language', (text) => {
   const { language } = text

@@ -935,7 +935,7 @@ Issue #265, milestone `12 · Eurazië`, in two pull requests: #266 the map's dat
   Alternatives: Sweden changes instead; a shape rule per map.
 - **The maximum zoom of Eurasia is ×64** (2026-12-27, #267): The frames are 6,384 km wide for Europe, 11,236 for Asia and 15,069 for Eurasia, so at the maximum zoom the screen shows about 400 km of Europe (×16), 350 km of Asia (×32) and 235 km of Eurasia (×64): its smallest countries (Singapore, Bahrain, Malta, Luxembourg) are then at least as large as on the other maps at theirs.
   Alternatives: ×32 (a screen of 470 km: Singapore and Bahrain smaller than on Asia), ×128 (the 2 km detail of the map would show).
-- **Name: "Eurazië" in Dutch and Frisian, "Eurasia" in English; the map's label says "De kaart van Europa, Azië en Noord-Afrika."** (2026-12-27); the Frisian is Vincent's to check.
+- **Name: "Eurazië" in Dutch, "Euraazje" in Frisian, "Eurasia" in English; the map's label says "De kaart van Europa, Azië en Noord-Afrika."** (2026-12-27); Vincent read the Frisian on 2026-12-27 and changed the name from "Eurazië" to "Euraazje".
   Why: the five North African countries are on it too, so the label says what is on it.
 - **Assumed, until Vincent says otherwise** (2026-12-27): one to eight players, three lives and the same fields as on the other maps, and a world is won when all 93 countries are yours; the start difficulty is computed from the map (25 easy, 35 medium and 33 hard starts); Europa stays the tile chosen first; a country you chose stays when you switch map and it is on that map too.
 - **Not now:** more maps (Africa, the Americas); a world over several maps; a different number of lives, field or level per map; a separate line per map on the page Statistieken; changing a character or a shape.

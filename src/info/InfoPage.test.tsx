@@ -81,7 +81,7 @@ describe('InfoPage', () => {
     [
       'fy',
       'Wrâld',
-      /ferover Europa en Noard-Afrika, Aazje of beide tegearre \(Eurazië\), lân foar lân/,
+      /ferover Europa en Noard-Afrika, Aazje of beide tegearre \(Euraazje\), lân foar lân/,
     ],
   ] as const)('says so in %s too', (language, title, text) => {
     setLanguage(language)

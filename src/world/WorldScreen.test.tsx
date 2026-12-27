@@ -632,10 +632,10 @@ describe.each([
   },
   {
     id: 'fy',
-    heading: 'Eurazië',
+    heading: 'Euraazje',
     count: '3 fan 93 lannen',
     label: /^De kaart fan Europa, Aazje en Noard-Afrika\. Do hast /,
-    chooseCount: 'Eurazië · 93 lannen',
+    chooseCount: 'Euraazje · 93 lannen',
     choose: 'Kies dyn lân',
     list: 'Lyst',
     all: 'Alle lannen',

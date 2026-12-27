@@ -14,7 +14,7 @@ const load: LoadMap = (id) => Promise.resolve(realGeometry(id))
 describe.each([
   ['nl', 'Eurazië is van jou! Alle 93 landen, in 23 dagen.'],
   ['en', 'Eurasia is yours! All 93 countries, in 23 days.'],
-  ['fy', 'Eurazië is fan dy! Alle 93 lannen, yn 23 dagen.'],
+  ['fy', 'Euraazje is fan dy! Alle 93 lannen, yn 23 dagen.'],
 ] as const)('the end of a world on Eurasia in %s', (language, heading) => {
   it('says the map’s name and all 93 countries, over a small map of Eurasia', async () => {
     setLanguage(language)

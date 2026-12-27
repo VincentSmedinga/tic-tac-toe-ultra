@@ -650,8 +650,8 @@ describe.each([
     maps: 'Kaart',
     asia: 'Aazje 48 lannen',
     summary: /^Wrâld · Aazje · 2 spilers · 7 × 7, fiif op in rige · Oanpasse/,
-    eurasia: 'Eurazië 93 lannen',
-    eurasiaSummary: /^Wrâld · Eurazië · 2 spilers/,
+    eurasia: 'Euraazje 93 lannen',
+    eurasiaSummary: /^Wrâld · Euraazje · 2 spilers/,
   },
 ] as const)(
   'the start screen in $language',
