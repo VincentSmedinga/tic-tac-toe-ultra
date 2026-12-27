@@ -14,7 +14,11 @@ function stateOf(holder: CountryState['holder'], code = 'FRA'): CountryState {
   return { code, level: 'medium', character: 'wild', holder, open: true, blocked: null }
 }
 
-function card(state: CountryState, info: CardInfo) {
+function card(
+  state: CountryState,
+  info: CardInfo,
+  advice?: { level: 'easy' | 'medium'; count: number },
+) {
   return render(
     <WorldCard
       code={state.code}
@@ -24,6 +28,7 @@ function card(state: CountryState, info: CardInfo) {
       onClose={vi.fn()}
       onAttack={vi.fn()}
       onStart={vi.fn()}
+      advice={advice}
     />,
   )
 }
@@ -87,5 +92,48 @@ describe('the shapes on the card of a bot country', () => {
       easy: 1,
     })
     expect(start.container.querySelector('.world-card-shapes')).toBeNull()
+  })
+})
+
+describe('the advice on a card', () => {
+  afterEach(() => {
+    setLanguage('nl')
+  })
+
+  it.each<[LanguageId, 'easy' | 'medium', number, string]>([
+    ['nl', 'easy', 3, 'Ons advies. Dat win je zeker. Het opent 3 landen erna.'],
+    [
+      'nl',
+      'medium',
+      1,
+      'Ons advies. Een gelijkspel is waarschijnlijk, winnen kan. Het opent 1 land erna.',
+    ],
+    ['nl', 'easy', 0, 'Ons advies. Dat win je zeker.'],
+    ['en', 'easy', 3, 'Our advice. You are sure to win this one. It opens 3 countries after it.'],
+    [
+      'en',
+      'medium',
+      1,
+      'Our advice. A draw is likely, but you can win. It opens 1 country after it.',
+    ],
+    ['en', 'medium', 0, 'Our advice. A draw is likely, but you can win.'],
+    ['fy', 'easy', 3, 'Us advys. Dat wynst do wis. It iepenet 3 lannen dernei.'],
+    ['fy', 'medium', 1, 'Us advys. In lykspul is wierskynlik, winne kin. It iepenet 1 lân dernei.'],
+    ['fy', 'easy', 0, 'Us advys. Dat wynst do wis.'],
+  ])('says in %s what a %s advice with %i countries opened is', (id, level, count, text) => {
+    setLanguage(id)
+    card(stateOf({ kind: 'bot', country: 'FRA' }), ATTACK, { level, count })
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(dutchLeaks(id)).toEqual([])
+  })
+
+  it('has no block without advice, and none on a card without a button to attack', () => {
+    card(stateOf({ kind: 'bot', country: 'FRA' }), ATTACK)
+    expect(screen.queryByText(/Ons advies/)).toBeNull()
+  })
+
+  it('does not say a percentage', () => {
+    card(stateOf({ kind: 'bot', country: 'FRA' }), ATTACK, { level: 'easy', count: 2 })
+    expect(screen.getByText(/Ons advies/).textContent).not.toMatch(/%/)
   })
 })

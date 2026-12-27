@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { EUROPE } from '../../shared/world/europe.ts'
 import { WorldScreen } from './WorldScreen.tsx'
 import { ME, sampleWorld } from './sample.ts'
 
@@ -425,6 +426,81 @@ export const AsiaLongName: Story = {
       <Pressing find='path.world-target[data-code="ARE"]'>
         <Story />
       </Pressing>
+    ),
+  ],
+}
+
+/** Europe with every country at one level: the advice then has that level. */
+const allAt = (level: 'medium' | 'hard') => EUROPE.map((country) => ({ ...country, level }))
+
+/**
+ * The advice (issue #275): Denmark has a dashed gold outline and the pin "Advies" with a flag, and
+ * its button for a screen reader ends with "advies". Every striped country stays tappable.
+ */
+export const AdvicePhone: Story = {
+  args: playing,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+}
+
+/** The card of the advised country: the reason in a gold block under how it plays. */
+export const AdviceCard: Story = {
+  args: playing,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <Pressing find='path.world-target[data-code="DNK"]'>
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
+/** Medium: a draw is likely and a win is possible, said in words. */
+export const AdviceMedium: Story = {
+  args: { ...playing, map: allAt('medium') },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <Pressing find='path.world-target[aria-label$=", advies"], path.world-target[aria-label$=", advice"], path.world-target[aria-label$=", advys"]'>
+        <Story />
+      </Pressing>
+    ),
+  ],
+}
+
+/** Every country you can attack is hard: no mark, and one line under the bar. */
+export const AdviceNoGoodChoice: Story = {
+  args: { ...playing, map: allAt('hard') },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+}
+
+/** No advice: the connection is lost, so nothing is marked and attacking waits. */
+export const AdviceNone: Story = {
+  args: { ...playing, lost: true },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+}
+
+/** Zoomed in on Eurazië, the advised country is off screen: a button on the edge goes to it. */
+export const AdviceOffScreen: Story = {
+  args: inEurasia,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <PressingTimes find=".world-zoom .world-icon-button" times={5}>
+        <Story />
+      </PressingTimes>
+    ),
+  ],
+}
+
+/** The same on a wide screen, where the button keeps clear of the bar, the zoom buttons and the card. */
+export const AdviceOffScreenWide: Story = {
+  args: inEurasia,
+  decorators: [
+    (Story) => (
+      <PressingTimes find=".world-zoom .world-icon-button" times={5}>
+        <Story />
+      </PressingTimes>
     ),
   ],
 }

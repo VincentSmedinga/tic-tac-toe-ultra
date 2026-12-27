@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import type { MapId } from '../../shared/world/maps.ts'
 import type { CountryCode, World, WorldMap } from '../../shared/world/rules.ts'
+import { adviseAttack } from '../../shared/world/advice.ts'
 import { DEFAULT_WORLD_FIELD, helpersOf, isIn } from '../../shared/world/rules.ts'
 import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
@@ -16,7 +17,8 @@ import { countryName } from './countryNames.ts'
 import { Hearts } from './Hearts.tsx'
 import type { MapGeometry } from './geometry.ts'
 import { loadWorldMap } from './loadMap.ts'
-import { MAX_ZOOMS, ZOOM_STEP, fitBox, unionOf, wholeMap } from './mapView.ts'
+import { MAX_ZOOMS, ZOOM_STEP, clampView, fitBox, unionOf, wholeMap } from './mapView.ts'
+import { edgeSpot, isOnScreen } from './adviceMark.ts'
 import type { Box, Size } from './mapView.ts'
 import { SquireRow } from './SquireRow.tsx'
 import type { SquireSide } from './SquireRow.tsx'
@@ -35,6 +37,7 @@ import { WorldMapView } from './WorldMapView.tsx'
 import { mineBordering, sortCountries, stepTowards, viewStart, viewWorld } from './view.ts'
 import type { Taken } from './view.ts'
 import '../online/Online.css'
+import './Advice.css'
 import './WorldScreen.css'
 
 /** The frame used while the map is loading. */
@@ -174,6 +177,16 @@ export function WorldScreen(props: WorldScreenProps) {
     if (!world) return null
     return viewWorld(world, map, me, present)
   }, [mode, map, taken, world, me, present])
+
+  // The advice: which country to attack next. Worked out here from the world the screen has, so it
+  // moves with every battle and every move of others; nothing while the world isn't there, the
+  // connection is lost, or there is nothing to advise (a world over, nothing to attack, choose mode).
+  const advice = useMemo(() => {
+    if (mode !== 'play' || !world || !model || lost || failed) return null
+    const here = present ?? new Set(world.players.map(({ id }) => id))
+    return adviseAttack(world, map, me, here)
+  }, [mode, world, model, lost, failed, map, me, present])
+  const advised = advice?.country ?? null
 
   // Who is whose squire, and yours among them.
   const squires = useMemo(() => (world ? squiresIn(world) : undefined), [world])
@@ -491,6 +504,22 @@ export function WorldScreen(props: WorldScreenProps) {
   const sheetOpen = picking && !challenge && side?.kind === 'choice' && !needsRetry
   if (picking && !sheetOpen) setPicking(false)
 
+  // The advised country when it is off the map's picture: where the button on the edge goes.
+  const advisedLand = advised && geometry ? geometry.land[advised] : undefined
+  const advisedAway =
+    advised &&
+    advisedLand &&
+    geometry &&
+    opened &&
+    !needsRetry &&
+    !isOnScreen(advisedLand.box, view, size, geometry.frame)
+      ? {
+          code: advised,
+          at: advisedLand.label,
+          ...edgeSpot(advisedLand.label, view, size, geometry.frame, chosen !== null),
+        }
+      : null
+
   const retryNow = () => {
     if (loaded.status === 'failed') retry()
     onRetry?.()
@@ -528,6 +557,7 @@ export function WorldScreen(props: WorldScreenProps) {
               homes={homes}
               chosen={chosen}
               squires={squires}
+              advised={advised}
               targets={open}
               name={mapName}
               onSelect={select}
@@ -601,7 +631,11 @@ export function WorldScreen(props: WorldScreenProps) {
           </header>
 
           <div className="world-under">
-            {(presence !== null || lost || waitingFor !== null || news.length > 0) && (
+            {(presence !== null ||
+              lost ||
+              waitingFor !== null ||
+              news.length > 0 ||
+              advice?.level === 'hard') && (
               <div className="world-strip">
                 {lost ? (
                   <p role="status">{t('world.lost')}</p>
@@ -614,6 +648,11 @@ export function WorldScreen(props: WorldScreenProps) {
                 {news.length > 0 && (
                   <p role="status" className="world-news">
                     {news.join(' ')}
+                  </p>
+                )}
+                {advice?.level === 'hard' && !challenge && (
+                  <p role="status" className="world-advice-none">
+                    {t('world.advice.hard')}
                   </p>
                 )}
               </div>
@@ -675,6 +714,47 @@ export function WorldScreen(props: WorldScreenProps) {
           </div>
         </div>
 
+        {advisedAway && (
+          <button
+            type="button"
+            className="world-advice-go"
+            style={{ left: `${advisedAway.x}px`, top: `${advisedAway.y}px` }}
+            aria-label={t('world.advice.goName', { country: nameOf(advisedAway.code) })}
+            onClick={(event) => {
+              // The map moves to the country and its card opens, as choosing it does; nothing is attacked.
+              goTo({
+                ...clampView(
+                  { cx: advisedAway.at.x, cy: advisedAway.at.y, zoom: view.zoom },
+                  size,
+                  geometry?.frame ?? NO_FRAME,
+                  maxZoom,
+                ),
+              })
+              select(advisedAway.code, event.detail === 0 ? 'keyboard' : 'pointer')
+            }}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              aria-hidden="true"
+              style={{ transform: `rotate(${String(advisedAway.angle)}deg)` }}
+            >
+              <path
+                d="M4 12h15M13 6l6 6-6 6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span aria-hidden="true">
+              {t('world.advice.go', { country: nameOf(advisedAway.code) })}
+            </span>
+          </button>
+        )}
+
         <div className="world-card-slot" aria-live="polite" aria-atomic="true">
           {challenge && world && (
             <section
@@ -727,6 +807,11 @@ export function WorldScreen(props: WorldScreenProps) {
                   : undefined
               }
               waiting={lost || waitingFor !== null}
+              advice={
+                advice?.country === chosen
+                  ? { level: advice.level, count: advice.count }
+                  : undefined
+              }
               row={
                 side && (
                   <SquireRow

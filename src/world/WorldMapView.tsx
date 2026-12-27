@@ -15,6 +15,7 @@ import { SquireDots, SquireLinks } from './SquireMarks.tsx'
 import type { Squire } from './squires.ts'
 import { START_NAMES } from './startNames.ts'
 import type { CountryState } from './view.ts'
+import './Advice.css'
 
 /** How big the label of a country is, how wide the stripes are and how far apart, in pixels. */
 const LABEL_PX = 12
@@ -32,6 +33,8 @@ interface WorldMapViewProps {
   chosen: CountryCode | null
   /** Who is whose squire; none when choosing where to begin. */
   squires?: ReadonlyMap<CountryCode, Squire> | undefined
+  /** The country the advice names, marked with an outline and a pin; none when there is no advice. */
+  advised?: CountryCode | null | undefined
   /** The countries that can be reached with the keyboard, in the order of the tab key. */
   targets: readonly CountryCode[]
   /** What the map is called for a screen reader. */
@@ -61,6 +64,7 @@ export function WorldMapView({
   homes,
   chosen,
   squires,
+  advised = null,
   targets,
   name,
   onSelect,
@@ -202,7 +206,8 @@ export function WorldMapView({
           const state = states.get(code)
           if (!land || !state) return null
           const how = t(state.start ? START_NAMES[state.start] : LEVEL_NAMES[state.level])
-          const label = `${countryName(t, code)}, ${how}`
+          const named = `${countryName(t, code)}, ${how}`
+          const label = code === advised ? t('world.advice.name', { name: named }) : named
           return (
             <path
               key={code}
@@ -223,6 +228,13 @@ export function WorldMapView({
 
         {chosen && geometry.land[chosen] && (
           <path className="world-chosen" d={geometry.land[chosen].d} />
+        )}
+
+        {advised && geometry.land[advised] && (
+          <g aria-hidden="true">
+            <path className="world-advice-halo" d={geometry.land[advised].d} />
+            <path className="world-advice-line" d={geometry.land[advised].d} />
+          </g>
         )}
 
         {homes.map(({ code, shape }) => {
@@ -269,10 +281,51 @@ export function WorldMapView({
           })}
         </g>
 
+        {advised && geometry.land[advised] && (
+          <AdvicePin
+            spot={geometry.land[advised].label}
+            unit={unit}
+            text={t('world.advice.label')}
+          />
+        )}
+
         {squires && (
           <SquireLinks geometry={geometry} unit={unit} squires={squires} chosen={chosen} />
         )}
       </svg>
     </div>
+  )
+}
+
+/**
+ * The pin on the advised country: the word, a small flag and a point down at the middle of the
+ * country, just above its name. Drawn in screen pixels, so it is made again from the zoom.
+ */
+function AdvicePin({
+  spot,
+  unit,
+  text,
+}: {
+  spot: { x: number; y: number }
+  unit: number
+  text: string
+}) {
+  const width = 38 + text.length * 7.5
+  return (
+    <g
+      className="world-advice-pin"
+      aria-hidden="true"
+      transform={`translate(${spot.x} ${spot.y - 15 * unit}) scale(${unit})`}
+    >
+      <rect x={-width / 2} y={-24} width={width} height={24} rx={12} />
+      <path
+        className="world-advice-flag"
+        d={`M${-width / 2 + 11} -18v12M${-width / 2 + 11} -18l10 3.5l-10 3.5z`}
+      />
+      <text x={-width / 2 + 28} y={-12} fontSize={12.5} dominantBaseline="central">
+        {text}
+      </text>
+      <path className="world-advice-tip" d="M-6 0l6 9l6 -9z" />
+    </g>
   )
 }

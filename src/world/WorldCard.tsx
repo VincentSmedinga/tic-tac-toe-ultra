@@ -13,6 +13,7 @@ import { countryName } from './countryNames.ts'
 import { START_NAMES } from './startNames.ts'
 import type { CountryState } from './view.ts'
 import type { PlainKey } from '../i18n/types.ts'
+import './Advice.css'
 
 const HINTS = {
   balanced: 'computer.character.balanced.hint',
@@ -72,6 +73,8 @@ interface WorldCardProps {
   waiting?: boolean
   /** Called with the button when a country is chosen by keyboard, which gets the focus. */
   actionRef?: React.RefObject<HTMLButtonElement | null>
+  /** The advice names this country: how sure the win is, and how many countries it opens. */
+  advice?: { readonly level: 'easy' | 'medium'; readonly count: number } | undefined
   /** What stands above the button of a country you can attack: who goes with you (`SquireRow`). */
   row?: React.ReactNode
 }
@@ -94,6 +97,7 @@ export function WorldCard({
   squire,
   waiting = false,
   actionRef,
+  advice,
   row,
 }: WorldCardProps) {
   const t = useText()
@@ -136,6 +140,12 @@ export function WorldCard({
       {play && (
         <p className="world-card-level">
           {t('world.card.level', { level, character, hint: t(HINTS[state.character]) })}
+        </p>
+      )}
+      {advice && info.kind === 'attack' && (
+        <p className="world-card-advice">
+          {t(advice.level === 'easy' ? 'world.advice.easy' : 'world.advice.medium')}
+          {advice.count > 0 && ` ${t('world.advice.opens', { count: advice.count })}`}
         </p>
       )}
       {shapes && (
