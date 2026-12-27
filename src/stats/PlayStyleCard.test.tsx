@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { dutchLeaks } from '../i18n/testing.ts'
@@ -19,12 +19,38 @@ afterEach(() => {
 })
 
 describe('PlayStyleCard', () => {
-  it('shows nothing without games, and nothing with fewer than three', () => {
-    const { container, rerender } = render(<PlayStyleCard />)
-    expect(container).toBeEmptyDOMElement()
-    keep(exampleGames({ level: 'medium', character: 'builder' }, 2))
+  it('is still there without games, and says how many are needed and which games count', () => {
+    render(<PlayStyleCard />)
+    const card = screen.getByRole('region', { name: 'Zo speel jij' })
+    expect(card).toHaveTextContent('Nog 3 spellen nodig.')
+    expect(card).toHaveTextContent('Bewaard op dit toestel: 0 van 3.')
+    expect(card).toHaveTextContent('Spellen met bom en gum tellen niet mee.')
+    expect(card).toHaveTextContent('Spellen met schildknapen tellen niet mee.')
+    expect(card).toHaveTextContent('Je moet zelf genoeg zetten doen: vijf, of drie op 3×3.')
+    expect(card).toHaveTextContent(
+      'Op één scherm kies je onder “Wie ben jij?” wie je bent. Bij “Niemand van ons” wordt niets bewaard.',
+    )
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('counts down with one and two games, in singular and plural', () => {
+    keep(exampleGames({ level: 'medium', character: 'builder' }, 1))
+    const { rerender } = render(<PlayStyleCard />)
+    expect(screen.getByRole('region')).toHaveTextContent('Nog 2 spellen nodig.')
+    expect(screen.getByRole('region')).toHaveTextContent('Bewaard op dit toestel: 1 van 3.')
+    keep(exampleGames({ level: 'medium', character: 'attacker' }, 1))
     rerender(<PlayStyleCard />)
-    expect(container).toBeEmptyDOMElement()
+    expect(screen.getByRole('region')).toHaveTextContent('Nog 1 spel nodig.')
+  })
+
+  it('is the empty card again, needing three, once the record is cleared', () => {
+    keep(exampleGames({ level: 'medium', character: 'builder' }, 5))
+    render(<PlayStyleCard />)
+    expect(screen.getByRole('region')).toHaveTextContent('Voorlopig')
+    act(() => {
+      clearRecordedGames()
+    })
+    expect(screen.getByRole('region')).toHaveTextContent('Nog 3 spellen nodig.')
   })
 
   it('says a guess at the character and the level in words, marked voorlopig below eight games', () => {
@@ -93,5 +119,19 @@ describe('PlayStyleCard', () => {
     const card = screen.getByRole('region', { name: 'Sa spylje do' })
     expect(card).toHaveTextContent('Liket it measte op it karakter Bouwer.')
     expect(card).toHaveTextContent('Foarriedich: basearre op dyn lêste 5 spultsjes.')
+  })
+})
+
+describe('PlayStyleCard without a guess in other languages', () => {
+  it.each([
+    ['en', 'How you play', '3 more games needed.', 'Games with squires don’t count.'],
+    ['fy', 'Sa spylje do', 'Noch 3 spultsjes nedich.', 'Spultsjes mei skyldknapen telle net mei.'],
+  ] as const)('says it in %s', (language, title, need, squires) => {
+    setLanguage(language)
+    render(<PlayStyleCard />)
+    const card = screen.getByRole('region', { name: title })
+    expect(card).toHaveTextContent(need)
+    expect(card).toHaveTextContent(squires)
+    expect(dutchLeaks(language)).toEqual([])
   })
 })

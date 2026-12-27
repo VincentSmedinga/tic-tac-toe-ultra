@@ -25,6 +25,22 @@ describe('SettingsPage', () => {
     clearRecordedGames()
   })
 
+  it('has a card of its own for the kept games, with the number and a link to the guess', () => {
+    const { rerender } = render(<SettingsPage />)
+    expect(screen.queryByRole('region', { name: 'Bewaarde spellen' })).not.toBeInTheDocument()
+    for (const game of exampleGames({ level: 'medium', character: 'builder' }, 2)) recordGame(game)
+    rerender(<SettingsPage />)
+    const card = within(screen.getByRole('region', { name: 'Bewaarde spellen' }))
+    expect(card.getByText('Dit toestel bewaart nu 2 spellen.')).toBeVisible()
+    expect(card.getByRole('link', { name: 'Bekijk hoe je speelt' })).toHaveAttribute(
+      'href',
+      '/statistieken',
+    )
+    // Not the title of the guess: that card is on Statistieken.
+    expect(screen.queryByRole('region', { name: 'Zo speel jij' })).not.toBeInTheDocument()
+    clearRecordedGames()
+  })
+
   it('has how the game looks, the language, the name and the way to the page about the game', () => {
     render(<SettingsPage />)
     expect(screen.getByRole('heading', { level: 2, name: 'Instellingen' })).toBeVisible()
@@ -55,6 +71,20 @@ describe('SettingsPage', () => {
     window.localStorage.setItem('tic-tac-toe-ultra.name', 'Sam')
     render(<SettingsPage />)
     expect(screen.getByRole('textbox', { name: 'Je naam (hoeft niet)' })).toHaveValue('Sam')
+  })
+
+  it.each([
+    ['en', 'Kept games', 'This device keeps 2 games now.', 'See how you play'],
+    ['fy', 'Bewarre spultsjes', 'Dit apparaat bewarret no 2 spultsjes.', 'Sjoch hoe’t do spilest'],
+  ] as const)('has the kept games in %s', (language, title, count, link) => {
+    setLanguage(language)
+    for (const game of exampleGames({ level: 'medium', character: 'builder' }, 2)) recordGame(game)
+    render(<SettingsPage />)
+    const card = within(screen.getByRole('region', { name: title }))
+    expect(card.getByText(count)).toBeVisible()
+    expect(card.getByRole('link', { name: link })).toHaveAttribute('href', '/statistieken')
+    expect(dutchLeaks(language)).toEqual([])
+    clearRecordedGames()
   })
 
   it('leaves out the app where there is nothing to install or to say', () => {

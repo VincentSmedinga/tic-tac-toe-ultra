@@ -61,8 +61,12 @@ export function SettingsPage() {
 
       {kept > 0 && (
         <section className="choice" aria-labelledby="settings-style">
-          <h2 id="settings-style">{t('style.title')}</h2>
+          <h2 id="settings-style">{t('style.kept.title')}</h2>
+          <p>{t('style.kept.count', { games: t('count.games', { count: kept }) })}</p>
           <p>{t('style.clearHelp')}</p>
+          <p>
+            <Link to="/statistieken">{t('style.open')}</Link>
+          </p>
           <button
             type="button"
             className="button button-quiet"

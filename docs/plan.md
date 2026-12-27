@@ -449,6 +449,9 @@ A card "Zo speel jij" guesses which character and level of the computer a person
 - **The closest existing character and level, no free weights** (2026-12-22, #257).
   Why: readable ("je speelt als een Bouwer") and the bots are already tested for balance.
   Alternative: a personal character with its own weights.
+- **The card is on Statistieken, always shown, and says what is still missing; the card on Instellingen is about the kept games** (2026-12-27, #264).
+  Why: a child looked for how he plays and found only a card with the same title on Instellingen that holds just the explanation and the erase button; the guess sat on the page of played games and showed nothing before the third game. People look for how they play under statistics, and a card that is absent gives no way to learn it exists.
+  Alternatives: keeping it on `/spellen` with only a link; only the explanation without the number; only a new title on Instellingen.
 - **First shown to the player, with a bot that plays like them; the player's own country and a squire later** (2026-12-22, #257).
   Why: a small step that shows whether the idea works.
 - **On one screen the player says which seat is theirs ("Wie ben jij?"), and "Niemand van ons" is on until they have said** (2026-12-22, #257; the default 2026-12-23).

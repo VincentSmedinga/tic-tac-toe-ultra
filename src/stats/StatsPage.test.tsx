@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import type { Stats } from '../../shared/protocol.ts'
@@ -8,11 +8,39 @@ import { OUTLINE_FIELDS } from '../../shared/room.ts'
 import { computeStats } from '../../shared/stats.ts'
 import type { StatsApi } from './api.ts'
 import { StatsPage } from './StatsPage.tsx'
+import { exampleGames } from './exampleGames.ts'
+import { clearRecordedGames, recordGame } from './playStyleRecord.ts'
 import { EMPTY, NINE } from './stats-fixture.ts'
 
 const apiWith = (stats: Stats): StatsApi => ({ getStats: vi.fn(() => Promise.resolve(stats)) })
 
+afterEach(() => {
+  clearRecordedGames()
+})
+
 describe('StatsPage', () => {
+  it('has the card "Zo speel jij" first, while the numbers load and when they fail', async () => {
+    const pending: StatsApi = { getStats: vi.fn(() => new Promise<Stats>(() => undefined)) }
+    const { unmount } = render(<StatsPage api={pending} />)
+    expect(screen.getByRole('region', { name: 'Zo speel jij' })).toHaveTextContent(
+      'Nog 3 spellen nodig.',
+    )
+    unmount()
+    const failing: StatsApi = { getStats: vi.fn(() => Promise.reject(new Error('down'))) }
+    render(<StatsPage api={failing} />)
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Zo speel jij' })).toBeVisible()
+  })
+
+  it('puts the card above the totals, and shows the guess with three kept games', async () => {
+    for (const game of exampleGames({ level: 'medium', character: 'builder' }, 4)) recordGame(game)
+    render(<StatsPage api={apiWith(NINE)} />)
+    const card = screen.getByRole('region', { name: 'Zo speel jij' })
+    expect(card).toHaveTextContent('Voorlopig: gebaseerd op je laatste 4 spellen.')
+    const totals = await screen.findByRole('region', { name: 'Samen gespeeld' })
+    expect(card.compareDocumentPosition(totals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('says it is fetching, then shows the title', async () => {
     render(<StatsPage api={apiWith(NINE)} />)
     expect(screen.getByRole('status')).toHaveTextContent('Statistieken ophalen')
