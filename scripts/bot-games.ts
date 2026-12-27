@@ -6,7 +6,10 @@
  * docs/architecture/computer.md, "What it was measured against". `--teams` plays the battles of a
  * world with squires instead (bot-teams.ts, "Teams" there), 200 games a row unless `--games` says
  * otherwise. `--tools` plays 7 × 7 and 15 × 15 with and without the eraser and the bomb, and twelve
- * players on 19 × 19 for the time a move takes ("Tools" there).
+ * players on 19 × 19 for the time a move takes ("Tools" there). `--advice` plays an attacker of each
+ * character against a defender of each, for the nine pairs of levels, on 7 × 7 with five in a row
+ * (`--only 15x15` on 15 × 15, `medium` only), 400 games a row unless `--games` says otherwise
+ * ("Which character against which" there).
  *
  * The games are the same every time: every game has its own seed, and the seats and characters move
  * round one place each game, so no seat or character is favoured. The time a move takes is measured
@@ -16,6 +19,7 @@ import { cpus } from 'node:os'
 import { parseArgs } from 'node:util'
 import { applyMove, BOT_CHARACTERS, chooseMove, createGame, Solver } from '../shared/game/index.ts'
 import type { Bot, BotLevel, GameConfig, GameState } from '../shared/game/index.ts'
+import { adviceRows, clearly, LEVEL_PAIRS, playAdviceGame, wilson } from './bot-advice.ts'
 import { playTeamGame, seeded, teamRows, timedMove } from './bot-teams.ts'
 
 const PLAYERS = [
@@ -233,17 +237,90 @@ const { values } = parseArgs({
     only: { type: 'string', default: '' },
     teams: { type: 'boolean', default: false },
     tools: { type: 'boolean', default: false },
+    advice: { type: 'boolean', default: false },
   },
 })
-const games = Number(values.games ?? (values.teams ? '200' : '100'))
+const games = Number(values.games ?? (values.teams ? '200' : values.advice ? '400' : '100'))
 console.log(
   `Node ${process.version}, ${cpus()[0]?.model ?? 'unknown machine'}, ${games.toString()} games a row`,
 )
 console.log()
-if (values.teams) {
+if (values.advice) {
+  printAdvice()
+} else if (values.teams) {
   printTeams()
 } else {
   printRows(values.tools ? toolRows() : rows())
+}
+
+/**
+ * Which attacker character does well against which defender: per pair of levels and defender
+ * character a table of the five attackers, with the 95 % interval of the share of wins and which
+ * attackers lie clearly above or below all the others.
+ */
+function printAdvice(): void {
+  const big = plain(values.only).includes('15x15')
+  const field = big
+    ? { width: 15, height: 15, winLength: 5 }
+    : { width: 7, height: 7, winLength: 5 }
+  const pairs = big
+    ? LEVEL_PAIRS.filter((pair) => pair.attacker === 'medium' && pair.defender === 'medium')
+    : LEVEL_PAIRS
+  const [warmUp] = adviceRows('easy', 'easy')
+  if (warmUp !== undefined) playAdviceGame(warmUp, 0, field)
+  console.log(
+    `Field ${field.width.toString()} × ${field.height.toString()}, ${field.winLength.toString()} in a row, attacker first; wins – losses – draws of the attacker, and the 95 % interval of its share of wins`,
+  )
+  console.log()
+  console.log(
+    '| Levels (attacker – defender) | Defender | Attacker | Won – lost – drawn | Wins 95 % | Clearly |',
+  )
+  console.log('| --- | --- | --- | --- | --- | --- |')
+  for (const { attacker, defender } of pairs) {
+    const rows = adviceRows(attacker, defender)
+    const groups = BOT_CHARACTERS.length
+    // Over all five defenders, per attacker character: the rows that tell most (5 × `games`).
+    const pooled = BOT_CHARACTERS.map(() => ({ won: 0, lost: 0, drawn: 0 }))
+    for (let group = 0; group < rows.length / groups; group++) {
+      const members = rows.slice(group * groups, (group + 1) * groups)
+      const counts = members.map((row) => {
+        const tally = { won: 0, lost: 0, drawn: 0 }
+        for (let game = 0; game < games; game++) tally[playAdviceGame(row, game, field)]++
+        return tally
+      })
+      const { up, down } = clearly(
+        counts.map(({ won }) => won),
+        games,
+      )
+      members.forEach((row, index) => {
+        const tally = counts[index]
+        if (tally === undefined) return
+        const sum = pooled[index]
+        if (sum !== undefined) {
+          sum.won += tally.won
+          sum.lost += tally.lost
+          sum.drawn += tally.drawn
+        }
+        const [low, high] = wilson(tally.won, games)
+        const mark = up.includes(index) ? 'more' : down.includes(index) ? 'less' : ''
+        console.log(
+          `| ${attacker} – ${defender} | ${row.defender.character} | ${row.attacker.character} | ${tally.won.toString()} – ${tally.lost.toString()} – ${tally.drawn.toString()} | ${Math.round(100 * low).toString()}–${Math.round(100 * high).toString()} % | ${mark} |`,
+        )
+      })
+    }
+    const total = games * groups
+    const { up, down } = clearly(
+      pooled.map(({ won }) => won),
+      total,
+    )
+    pooled.forEach((tally, index) => {
+      const [low, high] = wilson(tally.won, total)
+      const mark = up.includes(index) ? 'more' : down.includes(index) ? 'less' : ''
+      console.log(
+        `| ${attacker} – ${defender} | all five | ${BOT_CHARACTERS[index] ?? ''} | ${tally.won.toString()} – ${tally.lost.toString()} – ${tally.drawn.toString()} | ${(100 * low).toFixed(1)}–${(100 * high).toFixed(1)} % | ${mark} |`,
+      )
+    })
+  }
 }
 
 /** The battles with squires: the attacker's wins, losses and draws, row by row. */
