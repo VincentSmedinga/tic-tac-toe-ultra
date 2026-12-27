@@ -416,6 +416,32 @@ html[data-world] body {
   padding-right: 1rem;
 }
 
+.world-card-shapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  align-items: center;
+  margin-top: 0.4rem;
+}
+
+.world-card p.world-card-shape {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.15rem 0 0;
+}
+
+.world-card p.world-card-shape-second {
+  /* The second shape is smaller: it is only played when you have the first. */
+  font-size: 0.9rem;
+}
+
+.world-card p.world-card-shape-hint {
+  flex-basis: 100%;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
 .world-challenge .world-card-name {
   display: flex;
   gap: 0.5rem;

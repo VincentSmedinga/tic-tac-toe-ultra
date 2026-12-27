@@ -2,9 +2,8 @@ import { applyMove, createGame } from '../shared/game/index.ts'
 import type { GameConfig, GameState, Move } from '../shared/game/index.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { StoredPlayer } from '../shared/protocol.ts'
-import { SHAPE_IDS } from '../shared/shapes.ts'
-import type { ShapeId } from '../shared/shapes.ts'
 import { WORLD_MAPS } from '../shared/world/maps.ts'
+import { COUNTRY_SHAPES, botShapeFor, type ShapeTable } from '../shared/world/shapes.ts'
 import {
   createWorld,
   finishBattle,
@@ -172,14 +171,17 @@ export const CLOSE_UNKNOWN_WORLD = 4404
 export class WorldSession {
   private readonly host: WorldHost
   private readonly only: WorldMap | undefined
+  private readonly shapes: ShapeTable
 
   /**
    * Every world is played on the map it names (`WORLD_MAPS`); a test may pass `only`, one map that
-   * every world of this session is played on, such as a small hand-made one.
+   * every world of this session is played on, such as a small hand-made one, with the `shapes` of
+   * its countries.
    */
-  constructor(host: WorldHost, only?: WorldMap) {
+  constructor(host: WorldHost, only?: WorldMap, shapes: ShapeTable = COUNTRY_SHAPES) {
     this.host = host
     this.only = only
+    this.shapes = shapes
   }
 
   /** The map a world is played on: the one it names, and Europe when it names none. */
@@ -318,7 +320,7 @@ export class WorldSession {
       id: this.host.newId(),
       country,
       defender: { country: defender.country, level: defender.level, character: defender.character },
-      shapes: [player.shape, botShape(player.shape)],
+      shapes: [player.shape, botShapeFor(defender.country, player.shape, this.shapes)],
       ...(helpers === undefined ? {} : { helpers }),
     }
     this.commit({
@@ -651,7 +653,7 @@ export class WorldSession {
       id: challenge.id,
       country: country.code,
       defender: { country: country.code, level: country.level, character: country.character },
-      shapes: [attacker.shape, botShape(attacker.shape)],
+      shapes: [attacker.shape, botShapeFor(country.code, attacker.shape, this.shapes)],
       attacker: attacker.id,
     }
     return {
@@ -811,13 +813,6 @@ function finishedGame(config: GameConfig, moves: readonly Move[]): GameState | n
     state = result.state
   }
   return state.status.kind === 'playing' ? null : state
-}
-
-/** The shape a bot country plays with: the first one, in the order of the shapes, that the attacker doesn't have. */
-export function botShape(attacker: ShapeId): ShapeId {
-  const shape = SHAPE_IDS.find((id) => id !== attacker)
-  if (shape === undefined) throw new Error('unreachable: there are thirty-six shapes')
-  return shape
 }
 
 /** The world with this attacker's fight as if nobody helped: what an app from before squires meets. */

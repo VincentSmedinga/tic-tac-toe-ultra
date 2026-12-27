@@ -711,6 +711,9 @@ export const nl = {
   'world.card.takenBy': 'Gekozen door {name}',
   'world.card.near': 'Dit land grenst aan {country}, het land van {name}. Kies een ander land.',
   'world.card.noAttack': 'Je kunt dit land nu niet aanvallen.',
+  'world.card.shape.first': 'Speelt met: {shape}',
+  'world.card.shape.second': 'Of met: {shape}',
+  'world.card.shape.hint': 'Speel jij {first}? Dan speelt dit land met {second}.',
   'world.list.attack.title': 'Aanvallen',
   'world.list.attack.intro': {
     one: 'Je grenst aan {count} land, de makkelijkste eerst.',

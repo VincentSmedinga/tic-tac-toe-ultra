@@ -700,6 +700,9 @@ export const en: Dictionary = {
   'world.card.takenBy': 'Chosen by {name}',
   'world.card.near': 'This country borders {country}, the country of {name}. Choose another one.',
   'world.card.noAttack': 'You can’t attack this country right now.',
+  'world.card.shape.first': 'Plays with: {shape}',
+  'world.card.shape.second': 'Or with: {shape}',
+  'world.card.shape.hint': 'Are you playing {first}? Then this country plays with {second}.',
   'world.list.attack.title': 'Attack',
   'world.list.attack.intro': {
     one: 'You border {count} country, the easiest first.',

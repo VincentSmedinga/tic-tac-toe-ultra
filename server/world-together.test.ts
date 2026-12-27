@@ -4,6 +4,7 @@ import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
 import { ASIA } from '../shared/world/asia.ts'
 import type { WorldMap } from '../shared/world/rules.ts'
+import type { ShapeTable } from '../shared/world/shapes.ts'
 import {
   attackAnswerSchema,
   attackSchema,
@@ -41,6 +42,17 @@ const MAP: WorldMap = [
   { code: 'ZZB', level: 'easy', character: 'balanced', land: [], sea: [] },
   { code: 'ZZC', level: 'easy', character: 'balanced', land: [], sea: [] },
 ]
+
+/** The shapes of the small map's countries: the bots of BBB and DDD play the circle first. */
+const SHAPES: ShapeTable = {
+  AAA: ['star', 'plus'],
+  BBB: ['circle', 'heart'],
+  CCC: ['circle', 'fort'],
+  DDD: ['circle', 'moon'],
+  ZZA: ['circle', 'heart'],
+  ZZB: ['circle', 'heart'],
+  ZZC: ['circle', 'heart'],
+}
 
 const FIELD = { width: 7, height: 7, winLength: 5 }
 const WORLD_ID = 'world00000000001'
@@ -184,7 +196,7 @@ function placed(
 /** A shared world as it is made: the players begin apart, in ZZA, ZZB, … */
 async function sharedApart(settings: SharedWorld = THREE) {
   const host = new FakeWorldHost()
-  const session = new WorldSession(host, MAP)
+  const session = new WorldSession(host, MAP, SHAPES)
   const apart = settings.players.map((player, index) => ({
     ...player,
     country: ZEES[index] ?? 'ZZA',
@@ -327,13 +339,13 @@ describe('making a world together', () => {
       [player(0), player(1, { country: 'ZZZ' })],
     ]
     for (const players of cases) {
-      const session = new WorldSession(new FakeWorldHost(), MAP)
+      const session = new WorldSession(new FakeWorldHost(), MAP, SHAPES)
       expect(await session.createTogether(WORLD_ID, { field: FIELD, players })).toEqual({
         ok: false,
         error: 'bad-world',
       })
     }
-    const small = new WorldSession(new FakeWorldHost(), MAP)
+    const small = new WorldSession(new FakeWorldHost(), MAP, SHAPES)
     const smallField = {
       field: { width: 5, height: 5, winLength: 4 },
       players: [player(0), player(1)],
@@ -394,7 +406,7 @@ describe('who is there', () => {
     ])
     const empty = new FakeWorldHost()
     empty.connect('lost')
-    await new WorldSession(empty, MAP).message(
+    await new WorldSession(empty, MAP, SHAPES).message(
       'lost',
       JSON.stringify({ type: 'join', token: ANNA }),
     )
@@ -558,6 +570,8 @@ describe('the challenge', () => {
       level: iran?.level,
       character: iran?.character,
     })
+    // The bot of Iran plays with its primary shape, the infinity sign (IRN in shapes.ts).
+    expect(host.lastState('anna').attack?.shapes).toEqual(['cross', 'infinity'])
   })
 
   it('costs the attacker a life, and not the defender the country, when the bot standing in wins', async () => {

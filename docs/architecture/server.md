@@ -171,7 +171,10 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 - With `helper: null` or a squire, the defender's helper comes with the rules' `helpersOf`; any other `helper`, or one against a player's country, is `helper`.
 - `helpers` in the answer is per side `null` or `{ country, level, character }` as `helperBot` gives it, and is left out when nobody helps; a helper has no shape, it plays its side's.
 - The attack is kept with its helpers, and so is the fight in the world, so the hand-in uses the same ones even when the world changes meanwhile: a squire taken by somebody else still helps this battle to its end.
-- The attacker plays their own shape and moves first; the bot plays the first shape in the order of `SHAPE_IDS` that the attacker doesn't have (`botShape`).
+- The attacker plays their own shape and moves first; the bot plays its country's primary shape from `COUNTRY_SHAPES` (`shared/world/shapes.ts`), and its secondary shape when the attacker has the primary one (`botShapeFor`), for an attack on a bot country and for the bot that stands in for a player who is away.
+- A country a bot country took plays with the shapes of the bot country that holds it (`attack.defender.country`); a squire plays its side's shape, never one of its own country's.
+- An attack stores its `shapes`, so attacks and games from before keep theirs; nothing is migrated.
+- `WorldSession` takes the shape table as its third argument, so a test with a small map of made-up codes brings its own (`world-session.test.ts`).
 - A refusal is the rules' code (`world-over`, `out`, `own`, `not-neighbour`, `busy`, `locked`, and `helper` for a helper that isn't the attacker's squire, 409), or `not-player` (403) for a token that isn't in the world.
 - A new attack by the same player replaces one of theirs against a bot that was never handed in; handing that one in is `no-battle` and changes nothing.
 - An attacker whose challenge waits or whose battle against a player is on can't attack (`busy`): a battle with a player is never dropped.

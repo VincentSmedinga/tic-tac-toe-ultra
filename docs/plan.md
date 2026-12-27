@@ -1224,6 +1224,25 @@ Issue #156, part of #151. How it works is in [architecture/world.md](architectur
   Alternative: a card with a separate button.
 - **Assumed, until Vincent says otherwise** (2026-12-09, #157): a world that ended shows the day it ended and no lives; in the playful look the cards of the worlds stay in one column on a wide screen, since the page is one card there.
 
+## A shape for every country
+
+Issue #262. How it works is in [architecture/world.md](architecture/world.md), Rules and A battle, and [architecture/server.md](architecture/server.md), A room for a world.
+Decided with Vincent on 2026-12-27.
+
+- **Every country has a primary and a secondary shape, from a hand-made table by country code** (2026-12-27, #262).
+  Why: it is the way the characters are done, the family can correct a pair, and a derived choice has no meaning.
+  Alternative: a rule from the code or the neighbours.
+- **All 36 shapes may be used, each as primary at most four times** (2026-12-27, #262).
+  Why: their colours already pass the palette test; more than 93 countries on 36 shapes can't be unique, so the spread is bounded instead.
+- **The bot plays the primary shape unless the attacker has it, and then the secondary** (2026-12-27, #262).
+  Why: only the attacker holds a shape in a battle against a bot, so two shapes always suffice.
+- **A taken country plays with the holder's shapes** (2026-12-27, #262).
+  Why: it already plays as the holder, with its level and character.
+- **Existing attacks and games keep their shapes** (2026-12-27, #262).
+  Why: an attack stores its shapes, and a replay must look as it was played.
+- **The card shows the two shapes; the map and Lijst show none** (2026-12-27, #262).
+  Why: the map keeps its level colours, which say what you can win; the shapes are for the moment you choose to attack.
+
 ## Milestones
 
 - **0 · Foundation:** project, CI, deploy.
