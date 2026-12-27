@@ -690,7 +690,7 @@ describe('a world', () => {
     expect(attack).toMatchObject({
       country: 'BEL',
       defender: { country: 'BEL', level: 'easy', character: 'balanced' },
-      shapes: ['cross', 'circle'],
+      shapes: ['cross', 'diamond'],
     })
     const [cross, circle] = attack.shapes
     const moves = [0, 1, 2, 3, 4].flatMap((x) => [

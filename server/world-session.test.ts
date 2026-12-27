@@ -6,6 +6,7 @@ import { ASIA } from '../shared/world/asia.ts'
 import { EUROPE } from '../shared/world/europe.ts'
 import { createWorld } from '../shared/world/rules.ts'
 import type { WorldMap } from '../shared/world/rules.ts'
+import type { ShapeTable } from '../shared/world/shapes.ts'
 import {
   attackSchema,
   battleAnswerSchema,
@@ -16,7 +17,7 @@ import type { Attack, NewWorld, WorldErrorCode, WorldSummary } from '../shared/w
 import type { Owner as WorldOwner } from '../shared/world/rules.ts'
 import type { Owner } from './archive-store.ts'
 import type { Finished } from './room-logic.ts'
-import { botShape, WorldSession } from './world-session.ts'
+import { WorldSession } from './world-session.ts'
 import type { WorldData } from './world-session.ts'
 
 /** A small map: AAA – BBB – CCC over land, and the island DDD over sea from AAA. */
@@ -29,6 +30,17 @@ const MAP: WorldMap = [
 
 const TOKEN = 'token-of-anna-0001'
 const OTHER = 'token-of-somebody-else'
+/** The shapes of the small map's countries: the bots of BBB and DDD play the circle first. */
+const SHAPES: ShapeTable = {
+  AAA: ['star', 'plus'],
+  BBB: ['circle', 'heart'],
+  CCC: ['circle', 'fort'],
+  DDD: ['circle', 'moon'],
+  ZZA: ['circle', 'heart'],
+  ZZB: ['circle', 'heart'],
+  ZZC: ['circle', 'heart'],
+}
+
 const FIELD = { width: 7, height: 7, winLength: 5 }
 const NEW: NewWorld = { field: FIELD, country: 'AAA', shape: 'cross' }
 const WORLD_ID = 'world00000000001'
@@ -68,6 +80,7 @@ function fakeWorld(map: WorldMap | null = MAP) {
       makeRoom: () => Promise.resolve(null),
     },
     map ?? undefined,
+    map === null ? undefined : SHAPES,
   )
   return {
     session,
@@ -445,10 +458,29 @@ describe('an attack', () => {
     expect((await attacked(world, 'DDD')).defender.country).toBe('DDD')
   })
 
-  it('gives the bot the first shape the attacker does not have', () => {
-    expect(botShape('cross')).toBe('circle')
-    expect(botShape('circle')).toBe('cross')
-    expect(botShape('heart')).toBe('cross')
+  it("gives the bot its country's primary shape, and its secondary when the attacker has the primary", async () => {
+    const circle = await madeWorld(MAP, { ...NEW, shape: 'circle' })
+    expect((await attacked(circle, 'BBB')).shapes).toEqual(['circle', 'heart'])
+    const heart = await madeWorld(MAP, { ...NEW, shape: 'heart' })
+    expect((await attacked(heart, 'BBB')).shapes).toEqual(['heart', 'circle'])
+    const cross = await madeWorld()
+    expect((await attacked(cross, 'BBB')).shapes).toEqual(['cross', 'circle'])
+  })
+
+  it('plays a country a bot country has taken with the shapes of the bot country that holds it', async () => {
+    const world = await madeWorld()
+    const data = world.data()
+    if (data === null) throw new Error('no world')
+    world.setData({
+      ...data,
+      world: {
+        ...data.world,
+        owners: { ...data.world.owners, DDD: { kind: 'bot', country: 'BBB' } },
+      },
+    })
+    const attack = await attacked(world, 'DDD')
+    expect(attack.defender.country).toBe('BBB')
+    expect(attack.shapes).toEqual(['cross', 'circle'])
   })
 
   it('is replaced by a new attack of the same player, and the old one then changes nothing', async () => {

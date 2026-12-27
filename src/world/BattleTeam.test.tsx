@@ -173,7 +173,7 @@ describe.each(LANGUAGES)('a battle with squires in %s', (language) => {
       text(language, 'board.cellSquire', {
         row: '7',
         column: '2',
-        content: text(language, 'shape.circle'),
+        content: text(language, 'shape.heart'),
         name: country(language, 'LUX'),
         leader: country(language, 'FRA'),
       }),
