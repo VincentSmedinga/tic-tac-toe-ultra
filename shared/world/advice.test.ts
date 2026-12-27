@@ -54,22 +54,27 @@ function advise(world: World, map: WorldMap, id = 'ann', present = everybody) {
 describe('adviseAttack', () => {
   it('advises the easy country that opens the most, and says it is easy', () => {
     const map = build()
-    expect(advise(make(map), map)).toEqual({ level: 'easy', country: 'BBB', opens: 2 })
+    expect(advise(make(map), map)).toEqual({ level: 'easy', country: 'BBB', opens: 2, count: 2 })
   })
 
   it('counts an easy neighbour 2, a medium one 1 and a hard one 0', () => {
     // BBB opens EEE (medium, 1) and FFF (hard, 0); CCC opens GGG (easy, 2).
     const map = build({ EEE: 'medium' })
-    expect(advise(make(map), map)).toEqual({ level: 'easy', country: 'CCC', opens: 2 })
+    expect(advise(make(map), map)).toEqual({ level: 'easy', country: 'CCC', opens: 2, count: 1 })
     const flat = build({ EEE: 'hard', GGG: 'hard' })
-    expect(advise(make(flat), flat)).toEqual({ level: 'easy', country: 'BBB', opens: 0 })
+    expect(advise(make(flat), flat)).toEqual({
+      level: 'easy',
+      country: 'BBB',
+      opens: 0,
+      count: 2,
+    })
   })
 
   it('counts a neighbour the player holds, can attack already or a player holds for nothing', () => {
     const map = build()
     // EEE is Bob's, so BBB opens only FFF (hard, 0): CCC wins with GGG.
     const world = owned(make(map), { EEE: bob })
-    expect(advise(world, map)).toEqual({ level: 'easy', country: 'CCC', opens: 2 })
+    expect(advise(world, map)).toEqual({ level: 'easy', country: 'CCC', opens: 2, count: 1 })
     // SSS is attackable already, so it opens nothing for DDD-side countries and isn't counted twice.
     const sea = build({ BBB: 'medium', CCC: 'medium', SSS: 'easy' })
     expect(advise(make(sea), sea)?.country).toBe('SSS')
@@ -77,7 +82,12 @@ describe('adviseAttack', () => {
 
   it('breaks a tie by the lower country code', () => {
     const map = build({ EEE: 'hard', GGG: 'hard', FFF: 'hard' })
-    expect(advise(make(map), map)).toEqual({ level: 'easy', country: 'BBB', opens: 0 })
+    expect(advise(make(map), map)).toEqual({
+      level: 'easy',
+      country: 'BBB',
+      opens: 0,
+      count: 2,
+    })
     const swapped = build({ BBB: 'easy', CCC: 'easy', EEE: 'easy', FFF: 'easy', GGG: 'hard' })
     // BBB opens 2 + 2, CCC opens 0.
     expect(advise(make(swapped), swapped)?.country).toBe('BBB')
@@ -85,19 +95,24 @@ describe('adviseAttack', () => {
 
   it('goes to medium when nothing easy can be attacked, and says so', () => {
     const map = build({ BBB: 'medium', CCC: 'hard', SSS: 'hard' })
-    expect(advise(make(map), map)).toEqual({ level: 'medium', country: 'BBB', opens: 2 })
+    expect(advise(make(map), map)).toEqual({
+      level: 'medium',
+      country: 'BBB',
+      opens: 2,
+      count: 2,
+    })
   })
 
   it('advises nothing but says hard when every country to attack is hard', () => {
     const map = build({ BBB: 'hard', CCC: 'hard', DDD: 'hard', SSS: 'hard' })
-    expect(advise(make(map), map)).toEqual({ level: 'hard', country: null, opens: 0 })
+    expect(advise(make(map), map)).toEqual({ level: 'hard', country: null, opens: 0, count: 0 })
   })
 
   it('raises the level of a country to that of its defender’s squire', () => {
     // GGG (hard) is a squire of CCC's holder, so CCC, an easy country, defends at hard.
     const map = build({ GGG: 'hard', BBB: 'hard', SSS: 'hard', DDD: 'hard' })
     const world = owned(make(map), { GGG: { kind: 'bot', country: 'CCC' } })
-    expect(advise(world, map)).toEqual({ level: 'hard', country: null, opens: 0 })
+    expect(advise(world, map)).toEqual({ level: 'hard', country: null, opens: 0, count: 0 })
     // Without the squire CCC is easy and advised.
     expect(advise(make(map), map)?.country).toBe('CCC')
   })
@@ -112,7 +127,7 @@ describe('adviseAttack', () => {
       EEE: 'hard',
     })
     const world = owned(make(map), { BBB: { kind: 'bot', country: 'CCC' } })
-    expect(advise(world, map)).toEqual({ level: 'hard', country: null, opens: 0 })
+    expect(advise(world, map)).toEqual({ level: 'hard', country: null, opens: 0, count: 0 })
   })
 
   it('never advises a country a player holds, and counts none of theirs as opened', () => {
@@ -122,7 +137,7 @@ describe('adviseAttack', () => {
       { id: 'bob', shape: 'circle', name: 'Bob', country: 'ZZZ' },
     ])
     const world = owned(two, { BBB: bob })
-    expect(advise(world, map)).toEqual({ level: 'hard', country: null, opens: 0 })
+    expect(advise(world, map)).toEqual({ level: 'hard', country: null, opens: 0, count: 0 })
   })
 
   it('names nothing checkAttack would refuse', () => {
@@ -157,6 +172,7 @@ describe('adviseAttack', () => {
       level: 'hard',
       country: null,
       opens: 0,
+      count: 0,
     })
   })
 

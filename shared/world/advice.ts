@@ -9,10 +9,18 @@ import type { CountryCode, World, WorldMap } from './rules.ts'
 
 /** The advice for one player: how sure the win is, and which country opens the most. */
 export type Advice =
-  /** `easy`: a sure win; `medium`: a draw is likely and a win possible. */
-  | { readonly level: 'easy' | 'medium'; readonly country: CountryCode; readonly opens: number }
+  /**
+   * `easy`: a sure win; `medium`: a draw is likely and a win possible. `opens` is the weighted sum
+   * that picks the country; `count` is how many countries the conquest opens, for the screen to say.
+   */
+  | {
+      readonly level: 'easy' | 'medium'
+      readonly country: CountryCode
+      readonly opens: number
+      readonly count: number
+    }
   /** Every country the player can attack is hard: no good choice yet. */
-  | { readonly level: 'hard'; readonly country: null; readonly opens: 0 }
+  | { readonly level: 'hard'; readonly country: null; readonly opens: 0; readonly count: 0 }
 
 const RANK: Record<BotLevel, number> = { easy: 0, medium: 1, hard: 2 }
 
@@ -61,30 +69,39 @@ export function adviseAttack(
   const best = candidates.filter(({ level }) => RANK[level] === lowest)
   const level = best[0]?.level
   if (level === undefined) return null
-  if (level === 'hard') return { level, country: null, opens: 0 }
+  if (level === 'hard') return { level, country: null, opens: 0, count: 0 }
 
   // What a conquest opens: neighbours the player can't attack yet that a bot country holds.
   const attackable = new Set(candidates.map(({ code }) => code))
   const opened = (code: CountryCode) =>
-    map.reduce((sum, other) => {
-      if (!areNeighbours(map, code, other.code) || held(other.code) || attackable.has(other.code)) {
-        return sum
-      }
-      if (mine.some((own) => areNeighbours(map, own, other.code))) return sum
-      const there = effective(other.code)
-      return there === null ? sum : sum + OPENS[there]
-    }, 0)
+    map.reduce(
+      (sum, other) => {
+        if (
+          !areNeighbours(map, code, other.code) ||
+          held(other.code) ||
+          attackable.has(other.code)
+        ) {
+          return sum
+        }
+        if (mine.some((own) => areNeighbours(map, own, other.code))) return sum
+        const there = effective(other.code)
+        return there === null ? sum : { opens: sum.opens + OPENS[there], count: sum.count + 1 }
+      },
+      { opens: 0, count: 0 },
+    )
 
-  let advised: { code: CountryCode; opens: number } | undefined
+  let advised: { code: CountryCode; opens: number; count: number } | undefined
   for (const { code } of best) {
-    const opens = opened(code)
+    const { opens, count } = opened(code)
     if (
       advised === undefined ||
       opens > advised.opens ||
       (opens === advised.opens && code < advised.code)
     ) {
-      advised = { code, opens }
+      advised = { code, opens, count }
     }
   }
-  return advised === undefined ? null : { level, country: advised.code, opens: advised.opens }
+  return advised === undefined
+    ? null
+    : { level, country: advised.code, opens: advised.opens, count: advised.count }
 }

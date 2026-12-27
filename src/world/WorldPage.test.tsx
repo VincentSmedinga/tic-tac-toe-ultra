@@ -238,6 +238,24 @@ describe('a battle', () => {
     expect(land('BEL')).toHaveAttribute('data-holder', 'me')
   })
 
+  it('moves the mark of the advice to another country once the battle is won', async () => {
+    const fake = going()
+    const { user } = await opened(fake, bot(BOT_LOSING))
+    const marked = () => document.querySelector('path.world-target[aria-label$=", advies"]')
+    // The advice for a player with only the Netherlands is Belgium, the easy country that opens most.
+    expect(marked()).toHaveAttribute('data-code', 'BEL')
+    await attack(user, 'BEL', 'België')
+    await screen.findByRole('heading', { name: 'Aanval op België' })
+    await playOut(user, WIN)
+    await screen.findByRole('heading', { name: 'België is van jou!' })
+    await user.click(button('Terug naar de kaart'))
+    await waitFor(() => {
+      expect(marked()).not.toHaveAttribute('data-code', 'BEL')
+    })
+    expect(marked()).not.toBeNull()
+    expect(document.querySelectorAll('path.world-advice-line')).toHaveLength(1)
+  })
+
   it('costs a life and no country when you lose, and says how many lives are left', async () => {
     const fake = going()
     const { user } = await opened(fake, bot(BOT_WINNING))

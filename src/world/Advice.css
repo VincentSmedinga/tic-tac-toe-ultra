@@ -1,0 +1,108 @@
+/*
+ * The advice on the world screen (issue #275): the gold outline and the pin "Advies" on the advised
+ * country, the block on its card and the button on the map's edge when it is off screen. The gold
+ * is the same in the three looks (they differ in shape and type, not in colour) and has a light and a
+ * dark version; the text on it passes 4.5:1 and the lines 3:1 (`adviceColours.test.ts`).
+ */
+:root {
+  --world-advice-fill: #fff3d0;
+  --world-advice-line: #8a5a00;
+  --world-advice-ink: #3d2800;
+  /* Under the dashed line, so that it shows on every colour of land. */
+  --world-advice-halo: #ffffff;
+}
+
+:root[data-scheme='dark'] {
+  --world-advice-fill: #3a2c08;
+  --world-advice-line: #ffd36b;
+  --world-advice-ink: #ffe9b0;
+  --world-advice-halo: #14161c;
+}
+
+.world-advice-halo,
+.world-advice-line {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.world-advice-halo {
+  stroke: var(--world-advice-halo);
+  stroke-width: 5px;
+}
+
+.world-advice-line {
+  stroke: var(--world-advice-line);
+  stroke-width: 2.5px;
+  stroke-dasharray: 9 5;
+}
+
+.world-advice-pin {
+  pointer-events: none;
+  user-select: none;
+}
+
+.world-advice-pin rect,
+.world-advice-pin .world-advice-tip {
+  fill: var(--world-advice-fill);
+  stroke: var(--world-advice-line);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+}
+
+.world-advice-pin .world-advice-flag {
+  fill: var(--world-advice-line);
+  stroke: var(--world-advice-line);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.world-advice-pin text {
+  fill: var(--world-advice-ink);
+  font-family: var(--font-body);
+  font-weight: 700;
+  stroke: none;
+}
+
+.world .world-card .world-card-advice {
+  margin-top: 0.5rem;
+  padding: 0.375rem 0.625rem;
+  border: 2px solid var(--world-advice-line);
+  border-radius: calc(var(--radius) * 0.6);
+  background: var(--world-advice-fill);
+  color: var(--world-advice-ink);
+}
+
+.world-advice-go {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  max-width: 8.75rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  border: 2px solid var(--world-advice-line);
+  border-radius: var(--radius);
+  background: var(--world-advice-fill);
+  color: var(--world-advice-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.world-advice-go:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.world-advice-go svg {
+  flex: none;
+}

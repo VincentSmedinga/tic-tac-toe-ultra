@@ -131,7 +131,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 
 ## The advice
 
-- `adviseAttack` of `shared/world/advice.ts` (#274) says which country a player had best attack next; it shows nothing itself, the screen of #275 does.
+- `adviseAttack` of `shared/world/advice.ts` (#274) says which country a player had best attack next; it shows nothing itself, the world screen does (The advice on the screen, below).
 - It takes what `checkAttack` takes and never names a country `checkAttack` would refuse (`advice.test.ts` checks it from every start on all three maps).
 - Only countries a bot country holds can be advised, never one a player holds: nothing measured says how strong a person is.
 - A candidate's level is that of the bot that defends it (`defenderOf`, so a country another bot country took plays as that one), raised to the level of its defender's helper when that is higher (`helpersOf`).
@@ -139,6 +139,7 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - Within that level it is the country that opens the most: each neighbour (over land or sea) that the player doesn't hold, can't attack yet and a bot country holds counts 2 if `easy`, 1 if `medium` and 0 if `hard`, by the same effective level.
 - "Can't attack yet" means it borders none of the player's countries: a neighbour that is only busy or locked is already attackable and counts for nothing.
 - The highest sum wins and a tie goes to the lower country code, so two runs give the same answer.
+- It also returns `count`, how many countries that conquest opens (the same neighbours, each once, whatever their level), since `opens` is a weighted sum and the screen says a number of countries (`advice.test.ts` has a case where the two differ).
 - It is null when there is nothing to attack (the world is over, the player is out, or every border is a player's, busy or locked).
 - It ignores the bots' characters (#269 found none that stands out), the player's shape, their own squire, lives and earlier games.
 
@@ -189,6 +190,20 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - The + and − buttons animate the transform for about 200 ms with the Web Animations API, and jump when `useMotion` isn't `full`. There is no inertia.
 - The screen opens before anything is drawn on `opening` (your countries and what you can attack, with a margin), so the whole map is never seen first; "Naar jouw landen" goes back to it.
 - Tests: `mapView.test.ts`, `useMapView.test.tsx`, `WorldScreen.test.tsx` (Dutch, English and Frisian, on every map) and the stories "Wereld" in the style guide, those on Asia named `Asia…` and on Eurasia `Eurasia…`.
+
+### The advice on the screen
+
+- `WorldScreen` works the advice out from the world it has (`adviseAttack`, in the app, nothing goes through the server), so it moves after a battle, a squire or another player's move without a reload (`WorldPage.test.tsx`, `WorldAdvice.test.tsx`).
+- There is none in choose mode, in a world that is over, for somebody who is no player of it, when nothing can be attacked, while the world isn't loaded and while the connection is lost.
+- The advised country has a dashed gold outline on a halo and the pin "Advies" with a flag, drawn in screen pixels like the labels and made again from the zoom (`AdvicePin` in `WorldMapView.tsx`); both are `pointer-events: none` and the country's own `path.world-target` stays the button, whose name ends with ", advies".
+- The pin points down at the middle of the country, just above its name, so it never covers it.
+- Only the card of the advised country has the gold block: level, then "Het opent {count} landen erna." (one country in the singular, nothing for none, never a percentage); the card's button is unchanged.
+- When every country that can be attacked is hard there is no mark, and `world.advice.hard` is a line of the `world-strip`.
+- When the advised country is off the picture (`isOnScreen` of `adviceMark.ts`, most likely zoomed in on Eurasia) a button on the map's edge, after the zoom buttons, moves the map to it (the zoom stays) and chooses it, as a tap on it does: the keyboard puts the focus on the card's button, and nothing is attacked.
+- `edgeSpot` of `adviceMark.ts` puts that button on the line from the middle of the map to the country, clear of the bar, the zoom buttons and the card, with an arrow in that direction (`adviceMark.test.ts`).
+- The gold has its own tokens per scheme in `Advice.css`; the three looks share them, and `adviceColours.test.ts` holds the text on them at 4.5:1 and the lines at 3:1.
+- No motion; a later pulse may use only opacity or stroke ([motion.md](motion.md)).
+- Lijst has no row or tag for it: the country's name for a screen reader already says "advies".
 
 ## Playing a world
 
