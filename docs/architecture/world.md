@@ -129,6 +129,18 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - 0 is an easy start, 1 or 2 a medium one, 3 or more a hard one, on every map: Europe has 17, 18 and 12, Asia 5, 21 and 22 (`start.test.ts`).
 - It ignores squires, other players and the bots' characters, and it doesn't change while a world is played.
 
+## The advice
+
+- `adviseAttack` of `shared/world/advice.ts` (#274) says which country a player had best attack next; it shows nothing itself, the screen of #275 does.
+- It takes what `checkAttack` takes and never names a country `checkAttack` would refuse (`advice.test.ts` checks it from every start on all three maps).
+- Only countries a bot country holds can be advised, never one a player holds: nothing measured says how strong a person is.
+- A candidate's level is that of the bot that defends it (`defenderOf`, so a country another bot country took plays as that one), raised to the level of its defender's helper when that is higher (`helpersOf`).
+- The advice comes from the lowest level among the candidates and says which it is: `easy` is a sure win, `medium` a likely draw with a win possible, `hard` no good choice yet, and then no country is advised.
+- Within that level it is the country that opens the most: each neighbour (over land or sea) that the player doesn't hold, can't attack yet and a bot country holds counts 2 if `easy`, 1 if `medium` and 0 if `hard`, by the same effective level.
+- The highest sum wins and a tie goes to the lower country code, so two runs give the same answer.
+- It is null when there is nothing to attack (the world is over, the player is out, or every border is a player's, busy or locked).
+- It ignores the bots' characters (#269 found none that stands out), the player's shape, their own squire, lives and earlier games.
+
 ## The world screen
 
 - `src/world/WorldScreen.tsx` is the whole screen, a full-screen layer for a world (`mode: 'play'`) and for choosing the country you begin in (`mode: 'choose'`); it takes a world of the rules and calls back with `onAttack`, `onChoose` and `onClose`, and asks the server nothing.
