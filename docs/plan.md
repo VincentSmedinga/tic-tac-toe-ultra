@@ -1184,6 +1184,22 @@ Decided with Vincent on 2026-12-22.
 - **The rule applies when choosing and when a world is made, not to worlds that exist** (2026-12-22, #258).
   Why: nothing is migrated, and a player in a running world can't be moved.
 
+### The advice (#274)
+
+How it works is in [architecture/world.md](architecture/world.md), The advice. It shows nothing yet: #275 shows it.
+
+- **Advise a country you are likely to win, then the one that opens the most** (2026-12-27, #274).
+  Why: the map already shows the level, so the advice must add what it can't, what the conquest opens.
+  Alternatives: the easiest country only, which adds nothing; the cheapest route to all countries, which is large and hard to explain.
+- **Bot countries only, the same advice for every player** (2026-12-27, #274).
+  Why: nothing measured says how strong a person is, as defender or attacker.
+  Alternative: the play style card, which needs eight games and is a guess.
+- **The defender's character is ignored** (2026-12-27, #274).
+  Why: #269 (pull request #273) found no character that stands out beyond the margin.
+- **A neighbour that opens counts 2 if easy, 1 if medium, 0 if hard** (2026-12-27, #274).
+  Why: `startDifficulty` weighs 0, 1, 3 the other way round as costs; an easy neighbour is worth about twice a medium one that mostly ends in a draw.
+  Alternative: count neighbours only.
+
 ## The world screen
 
 Issue #155, part of #151. How it works is in [architecture/world.md](architecture/world.md), The world screen.
