@@ -103,6 +103,19 @@ describe('adviseAttack', () => {
     })
   })
 
+  it('advises a country as medium in an easier world, where hard ones play as medium', () => {
+    const map = build({ BBB: 'hard', CCC: 'hard', DDD: 'hard', SSS: 'hard' })
+    const made = createWorld(map, {
+      players: [{ id: 'ann', shape: 'cross', name: 'Ann', country: 'AAA' }],
+      now: START,
+      easier: true,
+    })
+    if (!made.ok) throw new Error(`refused: ${made.error}`)
+    const advice = advise(made.world, map)
+    expect(advice?.level).toBe('medium')
+    expect(advice?.country).not.toBeNull()
+  })
+
   it('advises nothing but says hard when every country to attack is hard', () => {
     const map = build({ BBB: 'hard', CCC: 'hard', DDD: 'hard', SSS: 'hard' })
     expect(advise(make(map), map)).toEqual({ level: 'hard', country: null, opens: 0, count: 0 })

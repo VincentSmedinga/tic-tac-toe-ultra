@@ -122,6 +122,41 @@ describe('a new world', () => {
     expect(getLastWorld()).toBe(WORLD_ID)
   })
 
+  it('makes an easier world only when "Makkelijkere wereld" is ticked, unticked at first', async () => {
+    const { user, fake } = shown()
+    const box = screen.getByRole('checkbox', { name: 'Makkelijkere wereld' })
+    expect(box).not.toBeChecked()
+    expect(box).toHaveAccessibleDescription('De Moeilijke landen spelen als Gemiddelde landen.')
+    await user.click(box)
+    expect(box).toBeChecked()
+    await choose(user, 'NLD', 'Nederland')
+    await user.click(button('Start de wereld'))
+    await waitFor(() => {
+      expect(fake.calls).toEqual(['createWorld'])
+    })
+    expect(fake.world().easier).toBe(true)
+  })
+
+  it('makes an ordinary world without the tick', async () => {
+    const { user, fake } = shown()
+    await choose(user, 'NLD', 'Nederland')
+    await user.click(button('Start de wereld'))
+    await waitFor(() => {
+      expect(fake.calls).toEqual(['createWorld'])
+    })
+    expect(fake.world().easier).toBeUndefined()
+  })
+
+  it.each([
+    ['en', 'Easier world', 'The Hard countries play as Medium ones.'],
+    ['fy', 'Makliker wrâld', 'De Dreeche lannen spylje as Gemiddelde lannen.'],
+  ] as const)('offers the tick in %s', (language, label, hint) => {
+    setLanguage(language)
+    shown()
+    expect(screen.getByRole('checkbox', { name: label })).toHaveAccessibleDescription(hint)
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
   it('plays with the shape you picked', async () => {
     const { user, fake } = shown()
     await choose(user, 'NLD', 'Nederland')

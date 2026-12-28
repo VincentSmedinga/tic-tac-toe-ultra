@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { botPause } from '../../shared/bots.ts'
 import type { Attack, WorldView } from '../../shared/world-protocol.ts'
-import { isIn } from '../../shared/world/rules.ts'
+import { isIn, playedMap } from '../../shared/world/rules.ts'
 import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import { useText } from '../i18n/store.ts'
 import type { Text } from '../i18n/types.ts'
@@ -267,7 +267,7 @@ export function WorldPage({
   /** A new attack on the same country goes as one tap on its card would. */
   const again = (country: string) => {
     if (!view || me === undefined) return
-    const helper = defaultHelper(worldOf(view), WORLD_MAPS[view.map], me, country)
+    const helper = defaultHelper(worldOf(view), playedMap(view, WORLD_MAPS[view.map]), me, country)
     attack(country, helper ?? undefined)
   }
 

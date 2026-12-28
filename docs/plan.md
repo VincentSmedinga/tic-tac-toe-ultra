@@ -1066,6 +1066,14 @@ Issue #201: reading a battle with squires again. What it does is in [replay-and-
   Why: the counts are the leader's alone (#195), and without a line they look like the side's.
   Alternatives: no line, so the counts look like the side's; counting both, which #195 decided against.
 
+## An easier world (#280)
+
+- **A world can be made easier: its Moeilijke countries play as Gemiddelde ones** (2026-12-28, #280).
+  The choice is the checkbox "Makkelijkere wereld", unticked by default, where a world is made (Nieuwe wereld, a room for a world, a house's invitation); it is stored on the world as `easier` and never changes, and every place that needs a country's level asks `playedLevel`.
+  Why: the family plays a big world today and the hard countries (Russia, China) make it too hard; the smallest change that surprises no world from before, and a stored choice can't change under a running world.
+  Alternatives: every country Makkelijk (too easy to be a game, said the owner); more lives; a constant that makes every new world easier (a pull request to switch off).
+  Left out: easy countries, more lives, a weaker squire rule, changing a world after it is made.
+
 ## The rules of a world
 
 Issue #153, part of #151. How they work is in [architecture/world.md](architecture/world.md), Rules.

@@ -86,6 +86,7 @@ function fakeEnv(existing: readonly string[] = []) {
   const seatCounts: number[] = []
   const forWorlds: (MapId | undefined)[] = []
   const forTools: (true | undefined)[] = []
+  const forEasier: (true | undefined)[] = []
   const listed: { token: string; limit: number; before?: string | undefined }[] = []
   const worldsAsked: string[] = []
   const env = {
@@ -139,13 +140,21 @@ function fakeEnv(existing: readonly string[] = []) {
     },
     ROOM: {
       getByName: (code: string) => ({
-        create: (newCode: string, field: unknown, seats: number, world?: MapId, tools?: true) => {
+        create: (
+          newCode: string,
+          field: unknown,
+          seats: number,
+          world?: MapId,
+          tools?: true,
+          easier?: true,
+        ) => {
           if (rooms.has(code)) return Promise.resolve(false)
           rooms.add(newCode)
           fields.push(field)
           seatCounts.push(seats)
           forWorlds.push(world)
           forTools.push(tools)
+          forEasier.push(easier)
           return Promise.resolve(true)
         },
         exists: () => Promise.resolve(rooms.has(code)),
@@ -168,6 +177,7 @@ function fakeEnv(existing: readonly string[] = []) {
     seatCounts,
     forWorlds,
     forTools,
+    forEasier,
   }
 }
 
@@ -262,6 +272,17 @@ describe('making a room with a field of its own', () => {
     // A map that isn't one, or a map for one game.
     expect((await post(JSON.stringify({ ...field, map: 'africa' }), env)).status).toBe(400)
     expect((await post(JSON.stringify({ ...game, map: 'asia' }), env)).status).toBe(400)
+  })
+
+  it('makes a room for an easier world, and refuses easier for one game', async () => {
+    const { env, forEasier } = fakeEnv()
+    const game = { width: 7, height: 7, winLength: 5 }
+    const field = { ...game, world: true }
+    expect((await post(JSON.stringify({ ...field, easier: true }), env)).status).toBe(201)
+    expect((await post(JSON.stringify(field), env)).status).toBe(201)
+    expect(forEasier).toEqual([true, undefined])
+    expect((await post(JSON.stringify({ ...game, easier: true }), env)).status).toBe(400)
+    expect((await post(JSON.stringify({ ...field, easier: false }), env)).status).toBe(400)
   })
 
   it('makes the room for two when nothing is said about how many play', async () => {

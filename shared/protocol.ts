@@ -90,6 +90,8 @@ export const roomSettingsSchema = fieldShape
     world: z.literal(true).optional(),
     /** The map of that world (#182); Europe without one, so an app from before still makes the worlds it did. */
     map: worldMapIdSchema.optional(),
+    /** The world is an easier one: its hard countries play as medium (`playedLevel`); only for a world. */
+    easier: z.literal(true).optional(),
     /** The game is played with the eraser and the bomb: only where `allowsTools`, never a world. */
     tools: z.literal(true).optional(),
   })
@@ -97,18 +99,21 @@ export const roomSettingsSchema = fieldShape
   .refine(({ world, map }) => map === undefined || world === true, {
     error: 'a map only for a world',
   })
+  .refine(({ world, easier }) => easier === undefined || world === true, {
+    error: 'easier only for a world',
+  })
   .refine(
-    ({ players, world: _world, map: _map, tools: _tools, ...field }) =>
+    ({ players, world: _world, map: _map, easier: _easier, tools: _tools, ...field }) =>
       (players ?? DEFAULT_PLAYERS) <= maxPlayers(field),
     { error: 'no more players than the field takes' },
   )
   .refine(
-    ({ players, world, map: _map, tools: _tools, ...field }) =>
+    ({ players, world, map: _map, easier: _easier, tools: _tools, ...field }) =>
       world !== true || (isWorldField(field) && (players ?? DEFAULT_PLAYERS) <= WORLD_PLAYERS.max),
     { error: 'a world takes a field of more than 36 cells and at most eight players' },
   )
   .refine(
-    ({ tools, world, players: _players, map: _map, ...field }) =>
+    ({ tools, world, players: _players, map: _map, easier: _easier, ...field }) =>
       tools !== true || (world !== true && allowsTools(field)),
     { error: 'tools only on a field of more than 36 cells, and never for a world' },
   )
@@ -496,6 +501,8 @@ export const stateMessageSchema = z.object({
   lobby: z
     .object({
       map: worldMapIdSchema.default(DEFAULT_MAP),
+      /** An easier world (`playedLevel`); absent for a room that didn't ask for one. */
+      easier: z.literal(true).optional(),
       countries: z.record(z.string(), countrySchema),
       world: gameIdSchema.optional(),
     })

@@ -62,6 +62,8 @@ export interface Invitation {
   world?: true
   /** The map of that world; an invitation kept before maps (#182) has none and is Europe. */
   map?: MapId
+  /** The world is an easier one (`playedLevel`). */
+  easier?: true
   /** The game is played with the eraser and the bomb. */
   tools?: true
   invited: (Person & { answer: Answer })[]
@@ -302,6 +304,7 @@ export function invite(
   world?: MapId,
   bots: readonly HouseBot[] = [],
   tools?: true,
+  easier?: true,
 ): Changed {
   const people: Present[] = []
   for (const id of ids) {
@@ -330,6 +333,7 @@ export function invite(
     from: inviter,
     field,
     ...(world === undefined ? {} : { world: true as const, map: world }),
+    ...(world !== undefined && easier === true ? { easier } : {}),
     invited,
     ...(tools === true ? { tools } : {}),
     ...(bots.length === 0
@@ -618,7 +622,11 @@ export function stateFor(
             from: idOf(invitation.from),
             field: { ...invitation.field },
             ...(invitation.world === true
-              ? { world: true as const, map: invitation.map ?? DEFAULT_MAP }
+              ? {
+                  world: true as const,
+                  map: invitation.map ?? DEFAULT_MAP,
+                  ...(invitation.easier === true ? { easier: true as const } : {}),
+                }
               : {}),
             people: invitation.invited.map((person) => ({
               id: idOf(person),

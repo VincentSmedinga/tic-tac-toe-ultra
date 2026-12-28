@@ -24,6 +24,7 @@ import { countryName } from './countryNames.ts'
 import { Hearts } from './Hearts.tsx'
 import { loadWorldMap } from './loadMap.ts'
 import type { LoadMap } from './loadMap.ts'
+import { EasierChoice } from './EasierChoice.tsx'
 import { MapPicker } from './MapPicker.tsx'
 import { START_NAMES } from './startNames.ts'
 import { WorldScreen } from './WorldScreen.tsx'
@@ -77,6 +78,7 @@ export function WorldSetup({ api = worldApi, load = loadWorldMap }: WorldSetupPr
   const going = useWorldGoing(api)
   // Europa first, every time: the choice isn't remembered.
   const [mapId, setMapId] = useState<MapId>('europe')
+  const [easier, setEasier] = useState(false)
   const [country, setCountry] = useState<CountryCode | null>(null)
   const [field, setField] = useState<FieldSettings>(DEFAULT_WORLD_FIELD)
   const [shape, setShape] = useState<ShapeId>(() => getShape() ?? 'cross')
@@ -108,7 +110,13 @@ export function WorldSetup({ api = worldApi, load = loadWorldMap }: WorldSetupPr
     }
     setStarting(true)
     setFailed(false)
-    const made = await api.createWorld(getToken(), { map: mapId, field, country, shape })
+    const made = await api.createWorld(getToken(), {
+      map: mapId,
+      field,
+      country,
+      shape,
+      ...(easier ? { easier: true as const } : {}),
+    })
     if (!made.ok) {
       setStarting(false)
       setFailed(true)
@@ -152,6 +160,7 @@ export function WorldSetup({ api = worldApi, load = loadWorldMap }: WorldSetupPr
       <section className="world-new" aria-labelledby="world-new-title">
         <h2 id="world-new-title">{t('world.setup.new.title')}</h2>
         <MapPicker value={mapId} onChange={chooseMap} load={load} />
+        <EasierChoice value={easier} onChange={setEasier} />
         <div className="world-country">
           <div>
             <p className="world-country-label">{t('world.setup.country')}</p>

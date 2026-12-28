@@ -327,8 +327,8 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
   for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
     const code = newRoomCode()
     const room = env.ROOM.getByName(code)
-    const { field, players, world, tools } = settings
-    if (await room.create(code, field, players, world, tools)) {
+    const { field, players, world, tools, easier } = settings
+    if (await room.create(code, field, players, world, tools, easier)) {
       return Response.json({ code }, { status: 201 })
     }
   }
@@ -336,9 +336,13 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
 }
 
 /** What a request asks for: a classic room for two without a body; null when it is no room. */
-async function settingsOfRequest(
-  request: Request,
-): Promise<{ field: FieldSettings; players: number; world?: MapId; tools?: true } | null> {
+async function settingsOfRequest(request: Request): Promise<{
+  field: FieldSettings
+  players: number
+  world?: MapId
+  tools?: true
+  easier?: true
+} | null> {
   const text = await request.text()
   if (text.trim() === '') return { field: CLASSIC_FIELD, players: DEFAULT_PLAYERS }
   let json: unknown
@@ -349,11 +353,12 @@ async function settingsOfRequest(
   }
   const parsed = roomSettingsSchema.safeParse(json)
   if (!parsed.success) return null
-  const { players, world, map = DEFAULT_MAP, tools, ...field } = parsed.data
+  const { players, world, map = DEFAULT_MAP, easier, tools, ...field } = parsed.data
   return {
     field,
     players: players ?? DEFAULT_PLAYERS,
     ...(world === true ? { world: map } : {}),
+    ...(easier === true ? { easier } : {}),
     ...(tools === true ? { tools } : {}),
   }
 }

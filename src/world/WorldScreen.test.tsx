@@ -235,6 +235,24 @@ describe('the world screen in Dutch', () => {
 })
 
 describe('Lijst', () => {
+  it('plays no country as Moeilijk in an easier world: not on the map, in the card or in the Lijst', async () => {
+    const world = { ...sampleWorld(['BEL']), easier: true as const }
+    const { user } = await shown(playing({ world }))
+    // France is hard on the map, and medium here.
+    expect(screen.getByRole('button', { name: 'Frankrijk, Gemiddeld' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Moeilijk/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Lijst' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Aanvallen' }))
+    const key = within(sheet.getByRole('list', { name: 'Kleuren op de kaart' }))
+    expect(key.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Van jou',
+      'Kun je aanvallen',
+      'Makkelijk',
+      'Gemiddeld',
+    ])
+    expect(sheet.queryByText(/Moeilijk/)).toBeNull()
+  })
+
   it('lists what you can attack, easiest first, with the key and what is yours', async () => {
     const props = playing()
     const { user } = await shown(props)

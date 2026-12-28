@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Text } from '../i18n/types.ts'
 import type { GameState } from '../../shared/game/index.ts'
 import type { Attack, BattleAnswer, Helper, WorldView } from '../../shared/world-protocol.ts'
-import { START_LIVES } from '../../shared/world/rules.ts'
+import { START_LIVES, playedMap } from '../../shared/world/rules.ts'
 import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
 import { CHARACTER_NAMES, LEVEL_NAMES } from '../play/computer.ts'
@@ -416,7 +416,7 @@ function Won({
   const t = useText()
   const [back, onAnswered] = useFocusWhenAnswered()
   const format = useFormat()
-  const map = WORLD_MAPS[view.map]
+  const map = useMemo(() => playedMap(view, WORLD_MAPS[view.map]), [view])
   const model = useMemo(() => viewWorld(worldOf(view), map, view.you ?? ''), [view, map])
   const borders = useMemo(
     () =>

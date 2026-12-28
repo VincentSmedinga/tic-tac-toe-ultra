@@ -1306,6 +1306,21 @@ describe('a room for a world', () => {
     expect(worldFailed(starting).lobby?.map).toBe('asia')
   })
 
+  it('keeps an easier world through the lobby, the start and a failed start, and hands it to the world', () => {
+    const lobby = room(join(newLobbyRoom(FIELD, 2, 'asia', true), TOKEN_X, 'Anna', 'cross'))
+    const two = room(join(lobby, TOKEN_O, undefined, 'circle'))
+    const chosen = room(chooseCountry(room(chooseCountry(two, TOKEN_X, 'TUR')), TOKEN_O, 'JPN'))
+    const starting = room(startGame(chosen, TOKEN_X))
+    expect(sharedWorldOf(starting)?.easier).toBe(true)
+    expect(stateFor(starting, TOKEN_O, 'BCDF', new Set())?.lobby?.easier).toBe(true)
+    expect(worldFailed(starting).lobby?.easier).toBe(true)
+    expect(worldMade(starting, 'w'.repeat(16)).lobby?.easier).toBe(true)
+    // A room that didn't ask for it has no `easier` anywhere.
+    const plain = room(join(newLobbyRoom(FIELD, 2, 'asia'), TOKEN_X, 'Anna', 'cross'))
+    expect(plain.lobby).not.toHaveProperty('easier')
+    expect(newHouseLobbyRoom(FIELD, [], 'cor', 'asia', true).lobby?.easier).toBe(true)
+  })
+
   it('lets both halves of Eurasia choose a country and makes the world on it', () => {
     const lobby = room(join(newLobbyRoom(FIELD, 2, 'eurasia'), TOKEN_X, 'Anna', 'cross'))
     const two = room(join(lobby, TOKEN_O, undefined, 'circle'))

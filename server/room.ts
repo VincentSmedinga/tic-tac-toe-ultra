@@ -92,10 +92,13 @@ export class Room extends DurableObject<Env> {
     seats: number,
     world?: MapId,
     tools?: true,
+    easier?: true,
   ): Promise<boolean> {
     return this.make(
       code,
-      world === undefined ? newRoom(field, seats, tools) : newLobbyRoom(field, seats, world),
+      world === undefined
+        ? newRoom(field, seats, tools)
+        : newLobbyRoom(field, seats, world, easier),
     )
   }
 
@@ -113,6 +116,7 @@ export class Room extends DurableObject<Env> {
     world?: MapId,
     houseId?: string,
     tools?: true,
+    easier?: true,
   ): Promise<boolean> {
     // A world is for people: the countries are its bots.
     const people = seats.filter((seat): seat is HouseSeat => !('ai' in seat))
@@ -120,7 +124,7 @@ export class Room extends DurableObject<Env> {
       code,
       world === undefined
         ? newHouseRoom(field, seats, house, tools)
-        : newHouseLobbyRoom(field, people, house, world),
+        : newHouseLobbyRoom(field, people, house, world, easier),
     )
     if (made && houseId !== undefined) this.ctx.storage.kv.put(HOUSE_ID_KEY, houseId)
     return made

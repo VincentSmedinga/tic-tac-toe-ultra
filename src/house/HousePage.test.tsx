@@ -579,6 +579,37 @@ describe('inviting in the house', () => {
     ).toBeVisible()
   })
 
+  it('invites to an easier world only when it is ticked, and offers it only for a world', async () => {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(house([free('a', 'Anna', 'heart'), free('b', 'Bas', 'star')]))
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    expect(form.queryByRole('checkbox', { name: 'Makkelijkere wereld' })).toBeNull()
+    await user.click(form.getByRole('button', { name: 'Wereld' }))
+    const box = form.getByRole('checkbox', { name: 'Makkelijkere wereld' })
+    expect(box).not.toBeChecked()
+    expect(box).toHaveAccessibleDescription('De Moeilijke landen spelen als Gemiddelde landen.')
+    await user.click(box)
+    await user.click(form.getByRole('checkbox', { name: 'Bas' }))
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'invite', world: true, easier: true })
+  })
+
+  it.each([
+    ['en', 'World', 'Easier world', 'The Hard countries play as Medium ones.'],
+    ['fy', 'Wrâld', 'Makliker wrâld', 'De Dreeche lannen spylje as Gemiddelde lannen.'],
+  ] as const)('offers the tick for a world in %s', async (language, world, label, hint) => {
+    setLanguage(language)
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(house([free('a', 'Anna', 'heart'), free('b', 'Bas', 'star')]))
+    await user.click(screen.getByRole('button', { name: world }))
+    expect(screen.getByRole('checkbox', { name: label })).toHaveAccessibleDescription(hint)
+    expect(dutchLeaks(language)).toEqual([])
+  })
+
   it('invites to a world on Eurasia with the third tile, and says the map in the invitation', async () => {
     const { sockets } = setup()
     const user = await enter()
@@ -595,6 +626,7 @@ describe('inviting in the house', () => {
     await user.click(form.getByRole('checkbox', { name: 'Bas' }))
     await user.click(form.getByRole('button', { name: 'Nodig uit' }))
     expect(socket.sent.at(-1)).toMatchObject({ type: 'invite', world: true, map: 'eurasia' })
+    expect(socket.sent.at(-1)).not.toHaveProperty('easier')
     socket.receive({
       ...house([
         { id: 'a', name: 'Anna', shape: 'heart', status: 'invited' },

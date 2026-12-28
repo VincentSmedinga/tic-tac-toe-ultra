@@ -315,6 +315,7 @@ describe('StartScreen', () => {
         }),
       ).toBeVisible()
       await user.click(card.getByRole('button', { name: 'Nieuwe kamer' }))
+      // Not ticked: nothing about it is sent.
       expect(api.createRoom).toHaveBeenCalledWith({
         width: 7,
         height: 7,
@@ -323,6 +324,43 @@ describe('StartScreen', () => {
         world: true,
         map: 'asia',
       })
+    })
+
+    it('makes a room for an easier world only when it is ticked, and offers it only for a world', async () => {
+      const api = fakeApi()
+      const user = userEvent.setup()
+      render(<StartScreen api={api} loadMap={load} />)
+      await openOptions(user)
+      const card = within(screen.getByRole('region', { name: 'Een nieuwe kamer starten' }))
+      expect(card.queryByRole('checkbox', { name: 'Makkelijkere wereld' })).toBeNull()
+      await user.click(card.getByRole('button', { name: 'Wereld' }))
+      const box = card.getByRole('checkbox', { name: 'Makkelijkere wereld' })
+      expect(box).not.toBeChecked()
+      expect(box).toHaveAccessibleDescription('De Moeilijke landen spelen als Gemiddelde landen.')
+      await user.click(box)
+      await user.click(card.getByRole('button', { name: 'Nieuwe kamer' }))
+      expect(api.createRoom).toHaveBeenCalledWith({
+        width: 7,
+        height: 7,
+        winLength: 5,
+        players: 2,
+        world: true,
+        map: 'europe',
+        easier: true,
+      })
+    })
+
+    it.each([
+      ['en', 'World', 'Easier world', 'The Hard countries play as Medium ones.'],
+      ['fy', 'Wrâld', 'Makliker wrâld', 'De Dreeche lannen spylje as Gemiddelde lannen.'],
+    ] as const)('offers the tick for a world in %s', async (language, world, label, hint) => {
+      setLanguage(language)
+      const user = userEvent.setup()
+      render(<StartScreen api={fakeApi()} loadMap={load} />)
+      await openOptions(user)
+      await user.click(screen.getByRole('button', { name: world }))
+      expect(screen.getByRole('checkbox', { name: label })).toHaveAccessibleDescription(hint)
+      expect(dutchLeaks(language)).toEqual([])
     })
 
     it('makes a room for a world on Eurasia with a third tile, Europa still first', async () => {

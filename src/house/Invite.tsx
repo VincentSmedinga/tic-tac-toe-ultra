@@ -20,6 +20,7 @@ import { ShapeIcon } from '../shapes/ShapeIcon.tsx'
 import type { ShapeId } from '../shapes/shapes.ts'
 import { loadWorldMap } from '../world/loadMap.ts'
 import type { LoadMap } from '../world/loadMap.ts'
+import { EasierChoice } from '../world/EasierChoice.tsx'
 import { MapPicker } from '../world/MapPicker.tsx'
 import { withFreeShapes } from './invite-bots.ts'
 import type { BotsFull, HouseBots } from './invite-bots.ts'
@@ -71,6 +72,7 @@ export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteF
   const [tools, setTools] = useState(() => getRoomChoice()?.tools === true)
   // The map of that world: Europa first, as in Nieuwe wereld (#181).
   const [map, setMap] = useState<MapId>(DEFAULT_MAP)
+  const [easier, setEasier] = useState(false)
   // Bots play along in one game, never in a world (the countries are its bots).
   const [chosenBots, setBots] = useState<HouseBots>([])
   // Why "Nodig uit" sent nothing: nobody is ticked (with bots or without), or more than the field
@@ -136,7 +138,7 @@ export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteF
       type: 'invite',
       people,
       field,
-      ...(world ? { world: true as const, map } : {}),
+      ...(world ? { world: true as const, map, ...(easier ? { easier: true as const } : {}) } : {}),
       ...(tools && !world && allowsTools(field) ? { tools: true as const } : {}),
       ...(bots.length === 0
         ? {}
@@ -213,6 +215,7 @@ export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteF
             }}
           />
           {world && <MapPicker value={map} onChange={setMap} load={loadMap} />}
+          {world && <EasierChoice value={easier} onChange={setEasier} />}
           <FieldPicker
             value={field}
             onChange={(next) => {

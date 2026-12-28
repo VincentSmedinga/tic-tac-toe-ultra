@@ -23,6 +23,7 @@ import { PlayerCount } from '../play/PlayerCount.tsx'
 import { ToolsChoice } from '../play/ToolsChoice.tsx'
 import { loadWorldMap } from '../world/loadMap.ts'
 import type { LoadMap } from '../world/loadMap.ts'
+import { EasierChoice } from '../world/EasierChoice.tsx'
 import { MapPicker } from '../world/MapPicker.tsx'
 import { fieldLabel, isClassic } from '../play/field.ts'
 import type { HouseApi } from '../house/api.ts'
@@ -96,6 +97,7 @@ export function StartScreen({
   const withTools = tools && !world && allowsTools(field)
   // The map of that world: Europa first, every time, as in Nieuwe wereld (#181).
   const [map, setMap] = useState<MapId>(DEFAULT_MAP)
+  const [easier, setEasier] = useState(false)
   // The way to change them is behind a line that says what they are.
   const [adjusting, setAdjusting] = useState(false)
   // The room this browser last sat in, when it is still there: a way back after going to the start.
@@ -177,7 +179,9 @@ export function StartScreen({
       const settings = {
         ...field,
         players,
-        ...(world ? { world: true as const, map } : {}),
+        ...(world
+          ? { world: true as const, map, ...(easier ? { easier: true as const } : {}) }
+          : {}),
         ...(withTools ? { tools: true as const } : {}),
       }
       navigate(roomPath(await api.createRoom(settings)))
@@ -304,6 +308,7 @@ export function StartScreen({
               }}
             />
             {world && <MapPicker value={map} onChange={setMap} load={loadMap} />}
+            {world && <EasierChoice value={easier} onChange={setEasier} />}
             <PlayerCount
               id="player-count"
               value={players}
