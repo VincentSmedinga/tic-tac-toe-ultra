@@ -8,6 +8,8 @@ import {
   createWorld,
   finishBattle,
   helperBot,
+  playedLevel,
+  playedMap,
   nameSquire,
   startBattle,
   WORLD_PLAYERS,
@@ -196,7 +198,7 @@ export class WorldSession {
   async create(
     id: string,
     token: string,
-    { map = DEFAULT_MAP, field, country, shape }: NewWorld,
+    { map = DEFAULT_MAP, easier, field, country, shape }: NewWorld,
   ): Promise<{ readonly ok: true } | Refused | { readonly ok: false; readonly error: 'taken' }> {
     const hash = await this.host.hash(token)
     if (this.host.load() !== null) return { ok: false, error: 'taken' }
@@ -204,6 +206,7 @@ export class WorldSession {
       field,
       players: [{ id: SOLO_PLAYER, shape, name: '', country }],
       now: this.host.now(),
+      easier,
     })
     if (!made.ok) return { ok: false, error: 'bad-world' }
     this.keep({ id, map, world: made.world, tokens: { [SOLO_PLAYER]: hash }, attacks: [] })
@@ -217,7 +220,7 @@ export class WorldSession {
    */
   async createTogether(
     id: string,
-    { map = DEFAULT_MAP, field, players }: SharedWorld,
+    { map = DEFAULT_MAP, easier, field, players }: SharedWorld,
   ): Promise<{ readonly ok: true } | Refused | { readonly ok: false; readonly error: 'taken' }> {
     if (players.length < 2 || players.length > WORLD_PLAYERS.max) {
       return { ok: false, error: 'bad-world' }
@@ -234,6 +237,7 @@ export class WorldSession {
         country,
       })),
       now: this.host.now(),
+      easier,
     })
     if (!made.ok) return { ok: false, error: 'bad-world' }
     this.keep({
@@ -296,7 +300,9 @@ export class WorldSession {
     // An app from before squires cannot play a team battle: it never meets one, on either side.
     const alone = helper === undefined
     const world = alone ? withoutHelpers(begun.world, player.id) : begun.world
-    const helpers = alone ? undefined : helperBots(map, defender, begun.helpers)
+    const helpers = alone
+      ? undefined
+      : helperBots(playedMap(data.world, map), defender, begun.helpers)
     const attacks = data.attacks.filter(({ attacker }) => attacker !== player.id)
 
     if (defender.kind === 'player') {
@@ -652,7 +658,11 @@ export class WorldSession {
     const attack: OpenAttack = {
       id: challenge.id,
       country: country.code,
-      defender: { country: country.code, level: country.level, character: country.character },
+      defender: {
+        country: country.code,
+        level: playedLevel(data.world, country),
+        character: country.character,
+      },
       shapes: [attacker.shape, botShapeFor(country.code, attacker.shape, this.shapes)],
       attacker: attacker.id,
     }

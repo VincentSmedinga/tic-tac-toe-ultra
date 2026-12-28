@@ -28,6 +28,7 @@ function fakeHouse() {
     seats: HouseRoomSeat[]
     world: MapId | undefined
     tools?: true
+    easier?: true
   }[] = []
   let roomsFail = false
   let ids = 0
@@ -55,9 +56,15 @@ function fakeHouse() {
     save: (next) => {
       data = next
     },
-    makeRoom: (field, seats, world, tools) => {
+    makeRoom: (field, seats, world, tools, easier) => {
       if (roomsFail) return Promise.resolve(null)
-      rooms.push({ field, seats, world, ...(tools === undefined ? {} : { tools }) })
+      rooms.push({
+        field,
+        seats,
+        world,
+        ...(tools === undefined ? {} : { tools }),
+        ...(easier === undefined ? {} : { easier }),
+      })
       return Promise.resolve(`BCD${'FGHJKLMNPQRSTVWXZ'[rooms.length - 1] ?? 'Z'}`)
     },
     newId: () => `new-${(ids += 1).toString()}`,
@@ -452,6 +459,23 @@ describe('an invitation to a world', () => {
     expect(house.data().games[0]).toMatchObject({ world: true, map: 'asia' })
     house.session.report('BCDF', { kind: 'world', world: 'a-world' })
     expect(house.lastState(anna)?.worlds?.[0]).toMatchObject({ id: 'a-world', map: 'asia' })
+  })
+
+  it('invites to an easier world: the invitation says it and so does the room it makes', async () => {
+    const { house, anna, bas } = await family()
+    await house.say(anna, {
+      type: 'invite',
+      people: ['2'],
+      field: WORLD_FIELD,
+      world: true,
+      easier: true,
+    })
+    expect(house.lastState(bas)?.invitation).toMatchObject({ world: true, easier: true })
+    await house.say(bas, { type: 'answer', yes: true })
+    expect(house.rooms[0]).toMatchObject({ world: 'europe', easier: true })
+    // Not for one game, and not unless asked for.
+    await house.say(anna, { type: 'invite', people: ['2'], field: WORLD_FIELD, easier: true })
+    expect(house.lastState(bas)?.invitation).toBeUndefined()
   })
 
   it('is off, like any invitation, when nobody says yes', async () => {

@@ -302,6 +302,15 @@ describe('making a world together', () => {
     expect(attackSchema.parse(begun.answer).defender.country).toBe('GEO')
     expect(await session.attack(ANNA, 'GRC')).toEqual({ ok: false, error: 'not-neighbour' })
 
+    expect(host.data?.world.easier).toBeUndefined()
+    const easier = new FakeWorldHost()
+    expect(
+      await new WorldSession(easier).createTogether(WORLD_ID, { ...asia, easier: true }),
+    ).toEqual({
+      ok: true,
+    })
+    expect(easier.data?.world.easier).toBe(true)
+
     const inEurope = new WorldSession(new FakeWorldHost())
     expect(
       await inEurope.createTogether(WORLD_ID, {

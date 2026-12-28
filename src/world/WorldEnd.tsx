@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { WorldView } from '../../shared/world-protocol.ts'
 import { WORLD_MAPS } from '../../shared/world/maps.ts'
-import { worldDays } from '../../shared/world/rules.ts'
+import { playedMap, worldDays } from '../../shared/world/rules.ts'
 import type { Owner } from '../../shared/world/rules.ts'
 import type { ShapeId } from '../shapes/shapes.ts'
 import { useText } from '../i18n/store.ts'
@@ -141,7 +141,7 @@ function WonMap({ view, load, shape }: { view: WorldView; load: LoadMap; shape: 
     }
   }, [load, view.map])
   const states = useMemo(
-    () => viewWorld(worldOf(view), WORLD_MAPS[view.map], view.you ?? '').states,
+    () => viewWorld(worldOf(view), playedMap(view, WORLD_MAPS[view.map]), view.you ?? '').states,
     [view],
   )
   if (!geometry) return null

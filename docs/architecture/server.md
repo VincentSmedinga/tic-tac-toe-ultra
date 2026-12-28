@@ -157,6 +157,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 ### Routes
 
 - `POST /api/worlds` with a token and `{ map?, field, country, shape }`: makes a world for one player on the map (Europe without one) and answers `{ id }`.
+- The body may say `easier: true` (#280): an easier world, where hard countries play as medium (`playedLevel`, [world.md](world.md), Rules); it is kept on the world and sent in its view (`worldViewSchema`); without it, and for every world stored before it, nothing changes (`world-session.test.ts`).
 - A field of 36 cells or fewer, a field the engine doesn't play, an unknown map, a country not on the map or an unknown shape is `bad-world`; no token is `no-token`.
 - `GET /api/worlds` with a token: the worlds this browser plays in (`worldListSchema`), from the archive, the one changed last first, at most 100 (`MAX_WORLDS`); `private, no-store`, and `no-token` (401) without a token.
 - A listed world is its summary (`worldSummarySchema`: the map, the field, the players with their lives and number of countries, who holds each country, `going`, `won` or `over`, and when it began and ended), with which player you are (`you`) and when it changed; never a token.
@@ -195,7 +196,8 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 ### Together
 
 - A shared world is made by a room (#159) with `World.createTogether` (no route), on the map it is given (`sharedWorldSchema`, Europe without one): two to eight players, each with a token, a name, a shape and a country of their own; anything else is `bad-world` (`world-together.test.ts`).
-- A room's world lobby makes its world on the room's map (#182), see A room for a world.
+- A room's world lobby makes its world on the room's map (#182), see A room for a world; `sharedWorldSchema` takes `easier` too (#280), and the world is easier when it is true (`world-together.test.ts`).
+- The challenge and the battle against a bot stand-in use the level played in that world (`playedLevel`).
 - `world-session.ts` gets the sockets through `WorldHost` (`sockets`, `attach`, `send`, `close`), as a room's session does; the Durable Object keeps on each socket only whether it joined and which player it is.
 - A socket says `join` with the token first: with a player's token it makes that player there, with any other token it only looks and is never counted.
 - A player is there while one of their sockets is open; the countries of a player who isn't are `locked`, which the session passes to the rules as `present`.
@@ -227,6 +229,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 
 - `POST /api/rooms` with `world: true` makes a room whose people play a world together (#159): the field must be one a world takes (`isWorldField`) and there are at most eight seats (`roomSettingsSchema`); anything else is `400`.
 - The body may name the world's map (`map`: `europe`, `asia` or `eurasia`, #182, #267), Europe without one, so an app from before maps still makes the rooms it did; a map without `world` is `400` (`index.test.ts`).
+- The body may say `easier: true` (#280) with `world` and never without it (`400`); the lobby keeps it (`lobby.easier`), the state tells it, and `sharedWorldOf` hands it to the world the room makes; a room without it is as before (`index.test.ts`, `room-logic.test.ts`).
 - The room keeps the map in its lobby (`lobby.map`) and sends it in the state; a room stored before rooms named their map has none and is Europe, and so reads the app (`protocol.test.ts`, `room-logic.test.ts`).
 - Such a room has a `lobby` and never a game: `isOn` is false however full it is, and a bot is refused (`invalid-message`).
 - `choose-country` gives a seat the country it begins in, or another one: it must be on the room's map, or it is `invalid-message`, and nobody else's (`country-taken`), and not next to another seat's country over land or sea (`country-near`, `nearbyStart` of `shared/world/rules.ts`, #258); a seat can choose its own country again, and moving frees what its old one blocked; the state tells everybody `lobby.countries`, by seat.

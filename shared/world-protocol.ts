@@ -42,6 +42,8 @@ export { DEFAULT_MAP, worldMapIdSchema }
  */
 export const newWorldSchema = z.object({
   map: worldMapIdSchema.optional(),
+  /** An easier world: its hard countries play as medium (`playedLevel`). */
+  easier: z.literal(true).optional(),
   field: fieldSchema,
   country: countryCodeSchema,
   shape: shapeSchema,
@@ -57,6 +59,7 @@ export type WorldMapId = z.infer<typeof worldMapIdSchema>
  */
 export const sharedWorldSchema = z.object({
   map: worldMapIdSchema.optional(),
+  easier: z.literal(true).optional(),
   field: fieldSchema,
   players: z.array(
     z.object({
@@ -119,6 +122,8 @@ const helpersSchema = z.object({
 export const worldViewSchema = z.object({
   id: worldIdSchema,
   map: worldMapIdSchema.default(DEFAULT_MAP),
+  /** Set for an easier world: its hard countries play as medium (`playedLevel`). */
+  easier: z.literal(true).optional(),
   field: toldFieldSchema,
   players: z.array(worldPlayerSchema),
   owners: z.record(countryCodeSchema, ownerSchema),

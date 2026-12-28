@@ -317,6 +317,26 @@ describe('the map of a world', () => {
     })
   })
 
+  it('plays Iran as medium in an easier world: the battle, its game and the view say so', async () => {
+    const world = fakeWorld(null)
+    expect(await world.session.create(WORLD_ID, TOKEN, { ...ASIAN, easier: true })).toEqual({
+      ok: true,
+    })
+    const attack = await attacked(world, 'IRN')
+    expect(attack.defender).toEqual({ ...botOf(ASIA, 'IRN'), level: 'medium' })
+    const seen = await world.session.view(TOKEN)
+    if (!seen.ok) throw new Error(seen.error)
+    expect(worldViewSchema.parse(seen.world).easier).toBe(true)
+    await handedIn(world, attack, ATTACKER_WINS)
+    expect(world.archived[0]?.game.players[1]).toMatchObject({ ai: { level: 'medium' } })
+    // Without the choice a world plays as before, and its view has no `easier`.
+    const plain = await inAsia('TUR')
+    expect((await attacked(plain, 'IRN')).defender.level).toBe('hard')
+    const plainView = await plain.session.view(TOKEN)
+    if (!plainView.ok) throw new Error(plainView.error)
+    expect(worldViewSchema.parse(plainView.world).easier).toBeUndefined()
+  })
+
   it('is won in Asia with all 48 countries', async () => {
     const world = await inAsia('TUR')
     const data = world.data()

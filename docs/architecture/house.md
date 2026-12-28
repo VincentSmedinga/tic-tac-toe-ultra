@@ -70,6 +70,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - Bots are never part of it: the countries are the bots; the schema refuses `bots` with `world` (`house-protocol.test.ts`, `house-session.test.ts`).
 - The invitation keeps `world`, and the state's `invitation` says it, to the one who invites and to the invited.
 - `invite` with `world` may name the world's map (`map`: `europe`, `asia` or `eurasia`, #182, #267), Europe without one; a map without `world` is refused by the schema (`house-protocol.test.ts`).
+- `invite` with `world` may say `easier: true` (#280), an easier world, and never without `world` (`house-protocol.test.ts`); the invitation keeps it, the state tells it in `invitation.easier`, and the room the house makes is the lobby of an easier world (`house-session.test.ts`).
 - The invitation and the game of the house keep the map, and the state says it in `invitation.map` and in each of `worlds`; an invitation or a game stored before maps has none and is Europe (`mapOf` in `house-logic.ts`, `house-logic.test.ts`).
 - When it is over (the same rules as above) the house makes the room with `createForHouse(…, world)`, where `world` is the map: the lobby of a world on that map with every seat taken and its shape (`newHouseLobbyRoom` in `room-logic.ts`); the first seat is the one who invited.
 - In that lobby everybody chooses a country, and the first seat starts the world, see [world.md](world.md), Together.
@@ -108,6 +109,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - An invitation with bots says "met één bot" up to "met vier bots" (`house.invited.bodyBots.1` to `.4`).
 - "Spellen in het huis" lists a game's bots after its people, as "Bot" or "Bot 1", "Bot 2" … (`HouseGames.test.tsx`).
 - "Een spel beginnen" starts with the choice "Eén spel" or "Wereld" (`Choices`, as on the start screen); Wereld offers only fields of more than 36 cells (`allowed: isWorldField`), puts 7 × 7 with five in a row in place of a smaller field, and stops the checkboxes at eight people, saying "In een wereld kunnen hooguit 8 spelers." when more are ticked.
+- With "Wereld", "Een spel beginnen" has the checkbox "Makkelijkere wereld" under the tiles, unticked at first, and sends `easier` only when it is ticked (`HousePage.test.tsx`).
 - With "Wereld", "Een spel beginnen" has the tiles "Kaart" (`MapPicker`, as in Nieuwe wereld), Europa first every time, and sends the chosen map (`HousePage.test.tsx`).
 - An invitation to a world says its map: "<naam> nodigt je uit voor een wereld in Azië" and "Voor een wereld in Azië op 7 × 7…" ("in Europa" for Europe, and for an invitation without a map), and the line after a yes says the world starts.
 - An invitation shows "<naam> nodigt je uit" with "Speel mee" and "Nee, dank je"; after yes, and for the one who invited, a line says the house waits for the others.

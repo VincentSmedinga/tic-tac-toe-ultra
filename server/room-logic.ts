@@ -149,6 +149,8 @@ export interface RoomState {
 export interface WorldLobby {
   /** The map the world is played on; a room made before rooms named their map has none and is Europe. */
   map?: MapId
+  /** The world is an easier one (`playedLevel`); absent for a room that didn't ask for one. */
+  easier?: true
   /** The country each seat begins in, by seat; a seat that hasn't chosen is not in it. */
   countries: Record<string, CountryCode>
   /** The one who made the room has said "start", and the world is being made: nothing changes meanwhile. */
@@ -181,8 +183,12 @@ export function newLobbyRoom(
   field: FieldSettings,
   seatCount: number,
   map: MapId = DEFAULT_MAP,
+  easier?: true,
 ): RoomState {
-  return { ...newRoom(field, seatCount), lobby: { map, countries: {} } }
+  return {
+    ...newRoom(field, seatCount),
+    lobby: { map, ...(easier === true ? { easier } : {}), countries: {} },
+  }
 }
 
 /** Who a house seats in the room it makes: a person of the house, with the shape they have there. */
@@ -232,8 +238,12 @@ export function newHouseLobbyRoom(
   seats: readonly HouseSeat[],
   house: string,
   map: MapId = DEFAULT_MAP,
+  easier?: true,
 ): RoomState {
-  return { ...newHouseRoom(field, seats, house), lobby: { map, countries: {} } }
+  return {
+    ...newHouseRoom(field, seats, house),
+    lobby: { map, ...(easier === true ? { easier } : {}), countries: {} },
+  }
 }
 
 /** How long a player of a world's battle may be away from its room before losing it. */
@@ -719,7 +729,12 @@ export function sharedWorldOf(room: RoomState): SharedWorld | null {
       : [{ token, name: name ?? '', shape, country }]
   })
   return players.length === room.seats.length
-    ? { map: lobby.map ?? DEFAULT_MAP, field: fieldOf(room), players }
+    ? {
+        map: lobby.map ?? DEFAULT_MAP,
+        ...(lobby.easier === true ? { easier: true as const } : {}),
+        field: fieldOf(room),
+        players,
+      }
     : null
 }
 
@@ -736,7 +751,11 @@ export function worldFailed(room: RoomState): RoomState {
 
 /** A lobby no longer starting: its map and countries as they are. */
 function openLobby(lobby: WorldLobby): WorldLobby {
-  return { ...(lobby.map === undefined ? {} : { map: lobby.map }), countries: lobby.countries }
+  return {
+    ...(lobby.map === undefined ? {} : { map: lobby.map }),
+    ...(lobby.easier === true ? { easier: lobby.easier } : {}),
+    countries: lobby.countries,
+  }
 }
 
 /**
@@ -1026,6 +1045,7 @@ export function stateFor(
       : {
           lobby: {
             map: room.lobby.map ?? DEFAULT_MAP,
+            ...(room.lobby.easier === true ? { easier: true as const } : {}),
             countries: { ...room.lobby.countries },
             ...(room.lobby.world === undefined ? {} : { world: room.lobby.world }),
           },

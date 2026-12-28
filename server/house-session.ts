@@ -51,6 +51,7 @@ export interface HouseHost {
     seats: HouseRoomSeat[],
     world: MapId | undefined,
     tools: true | undefined,
+    easier?: true,
   ): Promise<string | null>
   /** A fresh id for somebody in the list who has no socket to the house, such as a guest. */
   newId(): string
@@ -156,6 +157,7 @@ export class HouseSession {
             message.world === true ? (message.map ?? DEFAULT_MAP) : undefined,
             message.bots,
             message.tools,
+            message.easier,
           )
         : answer(data, self.member.token, message.yes)
     if (!changed.ok) {
@@ -192,6 +194,7 @@ export class HouseSession {
         seats,
         mapOf(invitation),
         invitation.tools,
+        invitation.world === true ? invitation.easier : undefined,
       )
       if (room === null) {
         this.tell(players, 'no-room')

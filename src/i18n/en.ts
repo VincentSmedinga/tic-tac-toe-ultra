@@ -755,6 +755,8 @@ export const en: Dictionary = {
   'world.setup.new.title': 'New world',
   'world.setup.map': 'Map',
   'world.setup.map.count': '{all} countries',
+  'world.easier.label': 'Easier world',
+  'world.easier.hint': 'The Hard countries play as Medium ones.',
   'world.setup.country': 'Your country',
   'world.setup.country.none': 'No country chosen yet',
   'world.setup.country.summary': '{country} · {start}',

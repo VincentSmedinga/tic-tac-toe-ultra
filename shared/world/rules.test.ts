@@ -9,6 +9,8 @@ import {
   isIn,
   nearbyStart,
   nameSquire,
+  playedLevel,
+  playedMap,
   squireOf,
   squiresOf,
   startBattle,
@@ -16,6 +18,7 @@ import {
   START_LIVES,
   worldDays,
 } from './rules.ts'
+import { MAP_IDS, WORLD_MAPS } from './maps.ts'
 import type { AttackError, BattleResult, NewPlayer, Owner, World, WorldMap } from './rules.ts'
 
 /**
@@ -827,5 +830,48 @@ describe('where a player may begin', () => {
     expect(nearbyStart(map, 'CCC', ['AAA'])).toBeNull()
     expect(nearbyStart(map, 'AAA', [])).toBeNull()
     expect(nearbyStart(map, 'AAA', ['AAA'])).toBeNull()
+  })
+})
+
+describe('an easier world', () => {
+  const easier = (): World => {
+    const made = createWorld(map, { players: [ann], now: START, easier: true })
+    if (!made.ok) throw new Error(`the world was refused: ${made.error}`)
+    return made.world
+  }
+
+  it('is marked only when it was made easier', () => {
+    expect(easier().easier).toBe(true)
+    expect('easier' in world()).toBe(false)
+  })
+
+  it('plays every hard country as medium and leaves the others as they are', () => {
+    const levels = (current: World) => playedMap(current, map).map(({ level }) => level)
+    expect(levels(world())).toEqual(['easy', 'medium', 'hard', 'easy', 'medium', 'hard'])
+    expect(levels(easier())).toEqual(['easy', 'medium', 'medium', 'easy', 'medium', 'medium'])
+    expect(playedMap(world(), map)).toBe(map)
+  })
+
+  it('has its defenders play as medium, a world without it as before', () => {
+    expect(defenderOf(easier(), map, 'CCC')).toMatchObject({ level: 'medium', character: 'wild' })
+    expect(defenderOf(world(), map, 'CCC')).toMatchObject({ level: 'hard' })
+    // The choice stays on the world through its battles.
+    const grown = battle(easier(), 'ann', 'BBB', 'attacker')
+    expect(grown.easier).toBe(true)
+  })
+
+  it('has no country that plays hard on any of the three maps', () => {
+    for (const id of MAP_IDS) {
+      const real = WORLD_MAPS[id]
+      const played = playedMap({ easier: true }, real)
+      expect(played.map(({ code }) => code)).toEqual(real.map(({ code }) => code))
+      real.forEach((country, index) => {
+        const level = played[index]?.level
+        expect(level).toBe(country.level === 'hard' ? 'medium' : country.level)
+        expect(playedLevel({ easier: true }, country)).toBe(level)
+        expect(playedLevel({}, country)).toBe(country.level)
+      })
+      expect(played.some(({ level }) => level === 'hard')).toBe(false)
+    }
   })
 })

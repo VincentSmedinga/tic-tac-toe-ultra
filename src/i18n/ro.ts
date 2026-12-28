@@ -802,6 +802,8 @@ export const ro: Dictionary = {
   'world.setup.new.title': 'Lume nouă',
   'world.setup.map': 'Hartă',
   'world.setup.map.count': '{all} de țări',
+  'world.easier.label': 'Lume mai ușoară',
+  'world.easier.hint': 'Țările Grele joacă ca țările Medii.',
   'world.setup.country': 'Țara ta',
   'world.setup.country.none': 'Nicio țară aleasă încă',
   'world.setup.country.summary': '{country} · {start}',

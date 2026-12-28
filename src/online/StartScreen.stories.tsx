@@ -56,6 +56,15 @@ export const World: Story = {
   },
 }
 
+/** Wereld with "Makkelijkere wereld" ticked, under the tiles: the label and its hint. */
+export const WorldEasier: Story = {
+  name: 'Een nieuwe kamer: een makkelijkere wereld',
+  args: { api, houseApi },
+  play: async ({ canvasElement }) => {
+    await clickAll(canvasElement, adjust, worldMode, '#create-options .easier-choice input')
+  },
+}
+
 /** Azië chosen: the line above the settings says the map ("Wereld · Azië · 2 spelers · …"). */
 export const WorldInAsia: Story = {
   name: 'Een nieuwe kamer: een wereld in Azië',

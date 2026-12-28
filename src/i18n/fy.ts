@@ -760,6 +760,8 @@ export const fy: Dictionary = {
   'world.setup.new.title': 'Nije wrâld',
   'world.setup.map': 'Kaart',
   'world.setup.map.count': '{all} lannen',
+  'world.easier.label': 'Makliker wrâld',
+  'world.easier.hint': 'De Dreeche lannen spylje as Gemiddelde lannen.',
   'world.setup.country': 'Dyn lân',
   'world.setup.country.none': 'Noch gjin lân keazen',
   'world.setup.country.summary': '{country} · {start}',

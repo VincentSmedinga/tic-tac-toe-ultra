@@ -134,6 +134,11 @@ export interface World {
    * when the country changes hands (`finishBattle`).
    */
   readonly squires?: readonly CountryCode[]
+  /**
+   * Chosen when the world is made: the countries that are hard on the map play as medium (see
+   * `playedLevel`). A world stored before it, or made without it, plays every level as it is.
+   */
+  readonly easier?: true
 }
 
 export interface NewPlayer {
@@ -192,10 +197,12 @@ export function createWorld(
     field = DEFAULT_WORLD_FIELD,
     players,
     now,
+    easier,
   }: {
     readonly field?: FieldSettings
     readonly players: readonly NewPlayer[]
     readonly now: number
+    readonly easier?: boolean
   },
 ):
   | { readonly ok: true; readonly world: World }
@@ -233,8 +240,24 @@ export function createWorld(
       startedAt: now,
       endedAt: null,
       winner: null,
+      ...(easier === true ? { easier: true as const } : {}),
     },
   }
+}
+
+/**
+ * The level a country plays at in this world: its own, except that in an easier world a hard
+ * country plays as medium. Every place that needs a country's level asks here (or uses
+ * `playedMap`), so none can forget the choice.
+ */
+export function playedLevel(world: Pick<World, 'easier'>, country: WorldCountry): BotLevel {
+  return world.easier === true && country.level === 'hard' ? 'medium' : country.level
+}
+
+/** The map with every country at the level it plays in this world (the same map when it is not easier). */
+export function playedMap(world: Pick<World, 'easier'>, map: WorldMap): WorldMap {
+  if (world.easier !== true) return map
+  return map.map((country) => ({ ...country, level: playedLevel(world, country) }))
 }
 
 /**
@@ -268,7 +291,12 @@ export function defenderOf(world: World, map: WorldMap, country: CountryCode): D
   if (owner.kind === 'player') return owner
   const bot = countryOf(map, owner.country)
   if (bot === undefined) return null
-  return { kind: 'bot', country: bot.code, level: bot.level, character: bot.character }
+  return {
+    kind: 'bot',
+    country: bot.code,
+    level: playedLevel(world, bot),
+    character: bot.character,
+  }
 }
 
 /**
@@ -547,7 +575,9 @@ export function helpersOf(
 function helperOfDefender(world: World, map: WorldMap, country: CountryCode): CountryCode | null {
   const owner = world.owners[country]
   if (owner?.kind !== 'bot') return null
-  return squireOf(world, country) === null ? strongestSquire(map, squiresOf(world, owner)) : country
+  return squireOf(world, country) === null
+    ? strongestSquire(playedMap(world, map), squiresOf(world, owner))
+    : country
 }
 
 /** The names that stay after a battle: those of countries that still have the same owner. */

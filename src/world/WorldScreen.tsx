@@ -4,7 +4,7 @@ import { WORLD_MAPS } from '../../shared/world/maps.ts'
 import type { MapId } from '../../shared/world/maps.ts'
 import type { CountryCode, World, WorldMap } from '../../shared/world/rules.ts'
 import { adviseAttack } from '../../shared/world/advice.ts'
-import { DEFAULT_WORLD_FIELD, helpersOf, isIn } from '../../shared/world/rules.ts'
+import { DEFAULT_WORLD_FIELD, helpersOf, isIn, playedMap } from '../../shared/world/rules.ts'
 import { useFormat } from '../i18n/format.ts'
 import { useText } from '../i18n/store.ts'
 import { useMotion } from '../motion/preference.ts'
@@ -122,7 +122,13 @@ export function WorldScreen(props: WorldScreenProps) {
   const { mode, onClose, onRetry, failed = false } = props
   const known = props.mapId !== null
   const mapId = props.mapId ?? 'europe'
-  const map = props.map ?? WORLD_MAPS[mapId]
+  // The levels as they are played in this world: no Moeilijk in an easier one (`playedMap`).
+  const drawnMap = props.map ?? WORLD_MAPS[mapId]
+  const easier = props.mode === 'play' ? props.world?.easier : undefined
+  const map = useMemo(
+    () => playedMap(easier === true ? { easier } : {}, drawnMap),
+    [easier, drawnMap],
+  )
   const maxZoom = MAX_ZOOMS[mapId]
   const t = useText()
   const format = useFormat()
@@ -880,6 +886,7 @@ export function WorldScreen(props: WorldScreenProps) {
           rows={rows}
           mine={mineByName}
           squireNote={squires && squires.size > 0 ? squireNote : undefined}
+          easier={easier === true}
           others={otherSquires}
           squires={
             mode === 'play' && world && props.onName

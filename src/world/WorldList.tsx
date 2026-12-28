@@ -26,6 +26,8 @@ interface WorldListProps {
    * one of yours "Je schildknaap". Not given in a world without any, so that the key has no entry.
    */
   squireNote?: ((code: CountryCode) => string | null) | undefined
+  /** An easier world: no country plays hard, so the key has no entry for it (`playedLevel`). */
+  easier?: boolean | undefined
   /** Other leaders' squires that have no row of their own, by name. */
   others?: readonly CountryCode[] | undefined
   /** Naming your countries squires from here; not given where nothing can be named. */
@@ -76,6 +78,7 @@ export function WorldList({
   rows,
   mine,
   squireNote,
+  easier,
   others = [],
   squires,
   onClose,
@@ -139,7 +142,10 @@ export function WorldList({
             {t('world.key.open')}
           </li>
         )}
-        {(['easy', 'medium', 'hard'] as const).map((level) => (
+        {(easier === true && !choosing
+          ? (['easy', 'medium'] as const)
+          : (['easy', 'medium', 'hard'] as const)
+        ).map((level) => (
           <li key={level}>
             <Swatch level={level} />
             {t(choosing ? START_NAMES[level] : LEVEL_NAMES[level])}

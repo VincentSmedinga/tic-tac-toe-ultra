@@ -4,7 +4,7 @@
  * `docs/architecture/world.md`, The advice, has the rules and their reasons.
  */
 import type { BotLevel } from '../game/index.ts'
-import { areNeighbours, checkAttack, defenderOf, helpersOf } from './rules.ts'
+import { areNeighbours, checkAttack, defenderOf, helpersOf, playedMap } from './rules.ts'
 import type { CountryCode, World, WorldMap } from './rules.ts'
 
 /** The advice for one player: how sure the win is, and which country opens the most. */
@@ -34,10 +34,11 @@ const OPENS: Record<BotLevel, number> = { easy: 2, medium: 1, hard: 0 }
  */
 export function adviseAttack(
   world: World,
-  map: WorldMap,
+  rawMap: WorldMap,
   playerId: string,
   present: ReadonlySet<string>,
 ): Advice | null {
+  const map = playedMap(world, rawMap)
   const held = (code: CountryCode) => {
     const owner = world.owners[code]
     return owner?.kind === 'player' && owner.id === playerId

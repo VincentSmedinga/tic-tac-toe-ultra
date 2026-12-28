@@ -766,6 +766,8 @@ export const nl = {
   'world.setup.new.title': 'Nieuwe wereld',
   'world.setup.map': 'Kaart',
   'world.setup.map.count': '{all} landen',
+  'world.easier.label': 'Makkelijkere wereld',
+  'world.easier.hint': 'De Moeilijke landen spelen als Gemiddelde landen.',
   'world.setup.country': 'Je land',
   'world.setup.country.none': 'Nog geen land gekozen',
   'world.setup.country.summary': '{country} · {start}',

@@ -70,6 +70,8 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
       field: fieldSchema,
       world: z.literal(true).optional(),
       map: worldMapIdSchema.optional(),
+      /** An easier world (`playedLevel`); only with `world`. */
+      easier: z.literal(true).optional(),
       bots: z
         .array(houseBotSchema)
         .min(1)
@@ -92,6 +94,9 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
     )
     .refine(({ world, map }) => world !== undefined || map === undefined, {
       error: 'a map only for a world',
+    })
+    .refine(({ world, easier }) => world !== undefined || easier === undefined, {
+      error: 'easier only for a world',
     })
     .refine(({ world, bots }) => world === undefined || bots === undefined, {
       error: 'no bots in a world: the countries are the bots',
@@ -162,6 +167,8 @@ export const houseStateSchema = z.object({
       world: z.literal(true).optional(),
       /** The map of that world; Europe from a house that kept the invitation before maps (#182). */
       map: worldMapIdSchema.optional(),
+      /** The world is an easier one (`playedLevel`). */
+      easier: z.literal(true).optional(),
       people: z.array(z.object({ id: z.string(), answer: z.enum(ANSWERS) })),
       /** The game is played with the eraser and the bomb. */
       tools: z.literal(true).optional(),
