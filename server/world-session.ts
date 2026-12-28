@@ -215,9 +215,10 @@ export class WorldSession {
   }
 
   /**
-   * Makes a world shared by two players or more (at most `worldPlayersMax` of its map), made by a room for its players: the players are
-   * `1`, `2`, … in the order given. Fewer or more players, two with one token, shape or country, or
-   * a field too small is `bad-world`; `taken` when this id already has a world.
+   * Makes a world shared by two players or more (at most `worldPlayersMax` of its map), made by a
+   * room for its players: the players are `1`, `2`, … in the order given. Fewer or more players, two
+   * with one token, shape or country, or a field too small is `bad-world`; `taken` when this id
+   * already has a world.
    */
   async createTogether(
     id: string,

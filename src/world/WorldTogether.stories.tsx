@@ -125,6 +125,12 @@ export const SixteenPlayersPhone: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
 }
 
+/** The card of a country of another of the sixteen: whose it is, as in a world of three. */
+export const SixteenPlayersCard: Story = {
+  args: sixteen,
+  decorators: pressing(`path.world-land[data-code="${sixteenView().players[1]?.country ?? ''}"]`),
+}
+
 /** Lijst with sixteen players: who is where, and what you can attack. */
 export const SixteenPlayersList: Story = {
   args: sixteen,

@@ -7,7 +7,7 @@ import { ComputerGame } from '../play/ComputerGame.tsx'
 import { getToken, setLastWorld } from '../online/identity.ts'
 import { Screen } from '../styleguide/Screen.tsx'
 import { Battle, BattleEnd, BattleLapsed } from './Battle.tsx'
-import { afterBattle, fakeWorld, viewOf, WORLD_ID, worldWith } from './testApi.ts'
+import { afterBattle, fakeWorld, sixteenView, viewOf, WORLD_ID, worldWith } from './testApi.ts'
 import { loadWorldMap } from './loadMap.ts'
 import { WorldEnd } from './WorldEnd.tsx'
 import './Battle.css'
@@ -181,6 +181,48 @@ export const SaveFailed: Story = {
       />
     </Under>
   ),
+}
+
+/** A battle in a world of sixteen on Eurasia (#281): the title, the bot and your lives, as with one player. */
+export const FightOfSixteen: Story = {
+  name: 'Een aanval, zestien spelers',
+  render: () => (
+    <Battle
+      view={sixteenView()}
+      attack={{
+        id: 'attack000000002',
+        country: 'POL',
+        defender: { country: 'POL', level: 'medium', character: 'balanced' },
+        shapes: ['cross', 'circle'],
+      }}
+      token="a-token-for-the-story"
+      think={() => new Promise(() => undefined)}
+      pause={() => 0}
+      onAnswer={() => undefined}
+      onBack={() => undefined}
+      onAgain={() => undefined}
+      onStale={() => undefined}
+    />
+  ),
+}
+
+/** The end of a world of sixteen (#281): somebody else won, and it says who, among the sixteen. */
+export const WorldOverOfSixteen: Story = {
+  name: 'Wereld voorbij, zestien spelers',
+  render: () => {
+    const view = sixteenView()
+    const winner = view.players[1]
+    return (
+      <div className="world-end-page">
+        <WorldEnd
+          view={{ ...view, winner: winner?.id ?? null, endedAt: view.startedAt + 6 * 86_400_000 }}
+          onLook={noop}
+          onReplay={noop}
+          load={loadWorldMap}
+        />
+      </div>
+    )
+  },
 }
 
 /** Europe is won: all 47 countries are yours, with a small map in your colour. */
