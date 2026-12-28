@@ -400,7 +400,7 @@ describe('StartScreen', () => {
           .map((option) => option.value)
           .at(-1),
       ).toBe('8')
-      expect(screen.getByText('Een wereld in Europa heeft ten hoogste 8 spelers.')).toBeVisible()
+      expect(screen.getByText('In een wereld kunnen hooguit 8 spelers.')).toBeVisible()
       const maps = within(card.getByRole('group', { name: 'Kaart' }))
       await user.click(maps.getByRole('button', { name: 'Eurazië 93 landen' }))
       expect(
@@ -408,7 +408,7 @@ describe('StartScreen', () => {
           .map((option) => option.value)
           .at(-1),
       ).toBe('16')
-      expect(screen.queryByText(/heeft ten hoogste/)).toBeNull()
+      expect(screen.queryByText(/In een wereld kunnen hooguit/)).toBeNull()
       await user.selectOptions(screen.getByLabelText('Aantal spelers'), '16')
       await user.click(card.getByRole('button', { name: 'Nieuwe kamer' }))
       expect(api.createRoom).toHaveBeenCalledWith(
@@ -417,7 +417,7 @@ describe('StartScreen', () => {
       // Back to a map that takes eight brings the number down, and says why.
       await user.click(maps.getByRole('button', { name: 'Azië 48 landen' }))
       expect(screen.getByLabelText('Aantal spelers')).toHaveValue('8')
-      expect(screen.getByText('Een wereld in Azië heeft ten hoogste 8 spelers.')).toBeVisible()
+      expect(screen.getByText('In een wereld kunnen hooguit 8 spelers.')).toBeVisible()
       // A game keeps twelve at most.
       await user.click(card.getByRole('button', { name: 'Eén spel' }))
       expect(count().length).toBeLessThanOrEqual(11)

@@ -289,14 +289,15 @@ html[data-world] body {
 
 .world-heading {
   flex: 1 1 auto;
-  min-width: 0;
+
+  /* With sixteen players the counts crowd the title: it keeps room for "Wereld met 16". */
+  min-width: min(8rem, 45%);
 }
 
 .world-heading h2 {
   overflow: hidden;
   margin: 0;
   text-overflow: ellipsis;
-  white-space: nowrap;
   font-family: var(--font-title);
   font-size: 1.25rem;
   font-weight: 700;

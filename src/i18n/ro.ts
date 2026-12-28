@@ -880,7 +880,7 @@ export const ro: Dictionary = {
   'world.error.over': 'Această lume s-a terminat.',
   'world.missing': 'Această lume nu există.',
   // A world together, from a room (docs/architecture/world.md, Together).
-  'play.worldMaxPlayers': 'O lume în {map} are cel mult {count} jucători.',
+  'play.worldMaxPlayers': 'O lume are cel mult {count} jucători.',
   'start.create.summaryWorld': 'Lume · {map} · {count} jucători · {field}',
   'room.world.field': 'Lume · {map} · teren: {field} · {seats} jucători',
   'room.world.choosing': 'Încă alege o țară',

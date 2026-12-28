@@ -46,11 +46,11 @@ export const Big: Story = {
 /** A world on Europe or Asia takes eight, and says which map it is (#281). */
 export const WorldEurope: Story = {
   name: 'Wereld in Europa: hooguit acht',
-  args: { value: 8, max: 8, limitedBy: { map: 'europe' }, ceiling: 16 },
+  args: { value: 8, max: 8, limitedBy: 'world', ceiling: 16 },
 }
 
 /** A world on Eurasia takes sixteen, the most there is: nothing is said. */
 export const WorldEurasia: Story = {
   name: 'Wereld in Eurazië: zestien',
-  args: { value: 12, max: 16, limitedBy: { map: 'eurasia' }, ceiling: 16 },
+  args: { value: 12, max: 16, limitedBy: 'world', ceiling: 16 },
 }

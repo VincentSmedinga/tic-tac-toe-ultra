@@ -828,7 +828,7 @@ export const en: Dictionary = {
   'world.error.over': 'This world has ended.',
   'world.missing': 'This world doesn’t exist.',
   // A world together, from a room (docs/architecture/world.md, Together).
-  'play.worldMaxPlayers': 'A world in {map} takes at most {count} players.',
+  'play.worldMaxPlayers': 'A world takes at most {count} players.',
   'start.create.summaryWorld': 'World · {map} · {count} players · {field}',
   'room.world.field': 'World · {map} · field: {field} · {seats} players',
   'room.world.choosing': 'Still choosing a country',

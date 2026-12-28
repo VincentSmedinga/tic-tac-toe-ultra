@@ -489,9 +489,7 @@ describe('inviting in the house', () => {
     await user.click(form.getByRole('button', { name: 'Wereld' }))
     const sent = socket.sent.length
     await user.click(form.getByRole('button', { name: 'Nodig uit' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Een wereld in Europa heeft ten hoogste 8 spelers.',
-    )
+    expect(screen.getByRole('alert')).toHaveTextContent('In een wereld kunnen hooguit 8 spelers.')
     expect(socket.sent).toHaveLength(sent)
     await user.click(form.getByRole('checkbox', { name: 'Speler 7' }))
     // Seven others and the one who invites are eight; nobody else can be ticked.
@@ -1133,7 +1131,7 @@ describe.each([
     asia: 'Asia 48 countries',
     invitedWorld: 'Bas invites you to a world in Asia',
     worldBody: /To a world in Asia on/,
-    worldLimit: 'A world in Asia takes at most 8 players.',
+    worldLimit: 'A world takes at most 8 players.',
     worldWaits: /the world starts/,
     botTaken: 'cross, taken by Bot 1',
   },
@@ -1162,7 +1160,7 @@ describe.each([
     asia: 'Aazje 48 lannen',
     invitedWorld: 'Bas noeget dy út foar in wrâld yn Aazje',
     worldBody: /Foar in wrâld yn Aazje op/,
-    worldLimit: 'In wrâld yn Aazje hat op syn heechst 8 spilers.',
+    worldLimit: 'Yn in wrâld kinne op syn heechst 8 spilers.',
     worldWaits: /begjint de wrâld/,
     botTaken: 'krús, fan Bot 1',
   },

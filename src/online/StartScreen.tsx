@@ -330,7 +330,7 @@ export function StartScreen({
               id="player-count"
               value={players}
               max={most(field, world)}
-              limitedBy={world ? { map } : 'field'}
+              limitedBy={world ? 'world' : 'field'}
               ceiling={world ? WORLD_PLAYERS_LIMIT : PLAYER_LIMITS.max}
               onChange={(count) => {
                 choose({ players: count })

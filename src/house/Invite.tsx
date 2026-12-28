@@ -232,7 +232,7 @@ export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteF
                 : problem === 'alone'
                   ? t('house.invite.botsAlone')
                   : world
-                    ? t('play.worldMaxPlayers', { count: most, map: t(`world.map.name.${map}`) })
+                    ? t('play.worldMaxPlayers', { count: most })
                     : t('play.fieldMaxPlayers', { count: most })}
             </p>
           )}
