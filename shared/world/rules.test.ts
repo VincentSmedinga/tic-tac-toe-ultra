@@ -888,19 +888,17 @@ describe('how many players a world takes (#281)', () => {
   it('leaves a free country for the sixteenth, however the first fifteen were chosen on Eurasia', () => {
     const map = WORLD_MAPS.eurasia
     const next = random(281)
-    // Whoever chooses, in any order and anywhere: the countries that don't touch another start.
+    // Whoever chooses, in any order and anywhere: the countries that touch no other start. A start
+    // takes its own country and its neighbours off the list, so each choice looks at 93 countries once.
     for (let attempt = 0; attempt < 2000; attempt++) {
-      const starts: string[] = []
+      let free = map.map(({ code }) => code)
       for (let player = 0; player < 16; player++) {
-        const free = map.filter(
-          ({ code }) => !starts.includes(code) && nearbyStart(map, code, starts) === null,
-        )
         expect(
           free.length,
           `attempt ${String(attempt)}, player ${String(player + 1)}`,
         ).toBeGreaterThan(0)
-        const pick = free[Math.floor(next() * free.length)]
-        if (pick) starts.push(pick.code)
+        const pick = free[Math.floor(next() * free.length)] ?? ''
+        free = free.filter((code) => code !== pick && nearbyStart(map, code, [pick]) === null)
       }
     }
   })
