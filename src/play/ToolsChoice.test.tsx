@@ -31,7 +31,7 @@ describe.each([
   {
     language: 'fy',
     name: 'Bom en gom',
-    off: 'Ut',
+    off: 'Út',
     on: 'Oan',
     explain: 'Elkenien hat ien gom en ien bom. Brûkst ien, dan is dat dyn beurt.',
     tooSmall: 'Op in fjild mei mear as 36 fakjes.',
