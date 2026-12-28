@@ -98,6 +98,30 @@ describe('a message from a person in a house', () => {
     expect(parse({ type: 'invite', people: ['b'], field, world: false })).toBeNull()
   })
 
+  it('invites sixteen to a world on Eurasia and eight to one on Europe or Asia (#281)', () => {
+    const big = { width: 7, height: 7, winLength: 5 }
+    const people = (count: number) =>
+      Array.from({ length: count }, (_, index) => `p${String(index)}`)
+    const on = (others: number, map?: string) =>
+      parse({
+        type: 'invite',
+        people: people(others),
+        field: big,
+        world: true,
+        ...(map ? { map } : {}),
+      })
+    expect(on(15, 'eurasia')).not.toBeNull()
+    expect(on(16, 'eurasia')).toBeNull()
+    for (const map of ['europe', 'asia', undefined]) {
+      expect(on(7, map)).not.toBeNull()
+      expect(on(8, map)).toBeNull()
+    }
+    // A game still takes the one who invites and at most eleven, and what the field takes.
+    expect(
+      parse({ type: 'invite', people: people(12), field: { width: 19, height: 19, winLength: 5 } }),
+    ).toBeNull()
+  })
+
   it('invites to a world on a map, and names a map only for a world (#182)', () => {
     const field = { width: 7, height: 7, winLength: 5 }
     expect(parse({ type: 'invite', people: ['b'], field, world: true, map: 'asia' })).toEqual({

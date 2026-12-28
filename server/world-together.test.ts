@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { Move } from '../shared/game/index.ts'
 import type { FieldSettings } from '../shared/room.ts'
 import type { ShapeId } from '../shared/shapes.ts'
+import { SHAPE_IDS } from '../shared/shapes.ts'
 import { ASIA } from '../shared/world/asia.ts'
+import { WORLD_MAPS } from '../shared/world/maps.ts'
+import { nearbyStart } from '../shared/world/rules.ts'
 import type { WorldMap } from '../shared/world/rules.ts'
 import type { ShapeTable } from '../shared/world/shapes.ts'
 import {
@@ -368,6 +371,70 @@ describe('making a world together', () => {
   it('is taken when the id has a world already', async () => {
     const { session } = await shared()
     expect(await session.createTogether(WORLD_ID, THREE)).toEqual({ ok: false, error: 'taken' })
+  })
+})
+
+describe('a world of sixteen on Eurasia (#281)', () => {
+  /** Sixteen players with a shape and a country each, none beginning next to another. */
+  function sixteen(): SharedWorld['players'] {
+    const map = WORLD_MAPS.eurasia
+    const starts: string[] = []
+    for (const { code } of map) {
+      if (starts.length < 17 && nearbyStart(map, code, starts) === null) starts.push(code)
+    }
+    return starts.map((country, index) => ({
+      token: `token-of-player-${String(index).padStart(4, '0')}`,
+      name: `Speler ${String(index + 1)}`,
+      shape: SHAPE_IDS[index] ?? 'cross',
+      country,
+    }))
+  }
+
+  it('is made with sixteen players, each with a token, a shape and a country, and not with seventeen', async () => {
+    const players = sixteen()
+    const host = new FakeWorldHost()
+    const session = new WorldSession(host)
+    const world = { map: 'eurasia' as const, field: FIELD }
+    expect(await session.createTogether(WORLD_ID, { ...world, players })).toEqual({
+      ok: false,
+      error: 'bad-world',
+    })
+    expect(
+      await session.createTogether(WORLD_ID, { ...world, players: players.slice(0, 16) }),
+    ).toEqual({
+      ok: true,
+    })
+    expect(host.data?.world.players).toHaveLength(16)
+    expect(Object.keys(host.data?.tokens ?? {})).toHaveLength(16)
+    expect(new Set(host.data?.world.players.map(({ shape }) => shape)).size).toBe(16)
+    // The same sixteen in Europe, which takes eight, is refused.
+    expect(
+      await new WorldSession(new FakeWorldHost()).createTogether(WORLD_ID, {
+        ...world,
+        map: 'europe',
+        players: players.slice(0, 16),
+      }),
+    ).toEqual({ ok: false, error: 'bad-world' })
+  })
+
+  it('lets all sixteen join, and the last one attack', async () => {
+    const players = sixteen().slice(0, 16)
+    const host = new FakeWorldHost()
+    const session = new WorldSession(host)
+    await session.createTogether(WORLD_ID, { map: 'eurasia', field: FIELD, players })
+    const world = { host, session }
+    for (const [index, { token }] of players.entries())
+      await join(world, `s${String(index)}`, token)
+    for (let index = 0; index < 16; index++) {
+      expect(host.lastState(`s${String(index)}`).world.players).toHaveLength(16)
+    }
+    const last = players[15]
+    const home = WORLD_MAPS.eurasia.find(({ code }) => code === last?.country)
+    const target = home?.land[0] ?? home?.sea[0]
+    if (!last || !target) throw new Error('no neighbour to attack')
+    const begun = await session.attack(last.token, target)
+    if (!begun.ok) throw new Error(begun.error)
+    expect(attackSchema.parse(begun.answer)).toMatchObject({ defender: { country: target } })
   })
 })
 

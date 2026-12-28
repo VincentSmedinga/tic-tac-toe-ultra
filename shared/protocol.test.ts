@@ -141,6 +141,11 @@ describe('a message from the server', () => {
     })
   })
 
+  it('tells a room of sixteen seats, the most a world has, and no more (#281)', () => {
+    expect(parseServerMessage(JSON.stringify({ ...state, seats: 16 }))).toMatchObject({ seats: 16 })
+    expect(parseServerMessage(JSON.stringify({ ...state, seats: 17 }))).toBeNull()
+  })
+
   it('says the map of a room for a world, and one from a server before maps is Europe', () => {
     const lobby = { ...state, config: undefined, moves: [], lobby: { countries: { X: 'JPN' } } }
     expect(parseServerMessage(JSON.stringify(lobby))).toMatchObject({
@@ -311,6 +316,26 @@ describe('what a room is made with', () => {
     expect(roomSettingsSchema.safeParse({ ...field, players: 9, world: true }).success).toBe(false)
     expect(roomSettingsSchema.safeParse({ ...world, width: 5, height: 5 }).success).toBe(false)
     expect(roomSettingsSchema.safeParse({ ...world, world: false }).success).toBe(false)
+  })
+
+  it('takes sixteen players to a world on Eurasia, whatever its field, and eight on the other maps (#281)', () => {
+    const world = { width: 7, height: 7, winLength: 5, world: true }
+    // 7 × 7 takes nine players in a game; a world's battles are two, so the field doesn't count.
+    expect(roomSettingsSchema.parse({ ...world, map: 'eurasia', players: 16 })).toEqual({
+      ...world,
+      map: 'eurasia',
+      players: 16,
+    })
+    expect(roomSettingsSchema.safeParse({ ...world, map: 'eurasia', players: 17 }).success).toBe(
+      false,
+    )
+    for (const map of ['europe', 'asia', undefined]) {
+      expect(roomSettingsSchema.safeParse({ ...world, map, players: 8 }).success).toBe(true)
+      expect(roomSettingsSchema.safeParse({ ...world, map, players: 9 }).success).toBe(false)
+    }
+    // A game keeps two to twelve, and the rule of its field.
+    expect(roomSettingsSchema.safeParse({ ...field, players: 13 }).success).toBe(false)
+    expect(roomSettingsSchema.safeParse({ ...field, players: 12 }).success).toBe(true)
   })
 
   it('names the map of a world, and only of a world (#182)', () => {

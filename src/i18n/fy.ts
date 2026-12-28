@@ -833,7 +833,7 @@ export const fy: Dictionary = {
   'world.error.over': 'Dizze wrâld is ôfrûn.',
   'world.missing': 'Dizze wrâld bestiet net.',
   // A world together, from a room (docs/architecture/world.md, Together).
-  'play.worldMaxPlayers': 'Yn in wrâld kinne op syn heechst {count} spilers.',
+  'play.worldMaxPlayers': 'In wrâld yn {map} hat op syn heechst {count} spilers.',
   'start.create.summaryWorld': 'Wrâld · {map} · {count} spilers · {field}',
   'room.world.field': 'Wrâld · {map} · fjild: {field} · {seats} spilers',
   'room.world.choosing': 'Kiest noch in lân',

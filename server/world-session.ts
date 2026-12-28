@@ -12,7 +12,7 @@ import {
   playedMap,
   nameSquire,
   startBattle,
-  WORLD_PLAYERS,
+  worldPlayersMax,
 } from '../shared/world/rules.ts'
 import type {
   BattleResult,
@@ -204,6 +204,7 @@ export class WorldSession {
     if (this.host.load() !== null) return { ok: false, error: 'taken' }
     const made = createWorld(this.mapOf(map), {
       field,
+      mapId: map,
       players: [{ id: SOLO_PLAYER, shape, name: '', country }],
       now: this.host.now(),
       easier,
@@ -214,7 +215,7 @@ export class WorldSession {
   }
 
   /**
-   * Makes a world shared by two to eight players, made by a room for its players: the players are
+   * Makes a world shared by two players or more (at most `worldPlayersMax` of its map), made by a room for its players: the players are
    * `1`, `2`, … in the order given. Fewer or more players, two with one token, shape or country, or
    * a field too small is `bad-world`; `taken` when this id already has a world.
    */
@@ -222,7 +223,7 @@ export class WorldSession {
     id: string,
     { map = DEFAULT_MAP, easier, field, players }: SharedWorld,
   ): Promise<{ readonly ok: true } | Refused | { readonly ok: false; readonly error: 'taken' }> {
-    if (players.length < 2 || players.length > WORLD_PLAYERS.max) {
+    if (players.length < 2 || players.length > worldPlayersMax(map)) {
       return { ok: false, error: 'bad-world' }
     }
     const hashes = await Promise.all(players.map(({ token }) => this.host.hash(token)))
@@ -230,6 +231,7 @@ export class WorldSession {
     if (new Set(hashes).size !== hashes.length) return { ok: false, error: 'bad-world' }
     const made = createWorld(this.mapOf(map), {
       field,
+      mapId: map,
       players: players.map(({ name, shape, country }, index) => ({
         id: playerId(index),
         name,

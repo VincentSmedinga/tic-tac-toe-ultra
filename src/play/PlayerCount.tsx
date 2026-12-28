@@ -1,4 +1,5 @@
 import { PLAYER_LIMITS } from '../../shared/room.ts'
+import type { MapId } from '../../shared/world/maps.ts'
 import { useText } from '../i18n/store.ts'
 import './PlayerCount.css'
 
@@ -8,8 +9,13 @@ interface PlayerCountProps {
   value: number
   /** The most players the field takes (`maxPlayers`): the choice goes from two up to it. */
   max: number
-  /** What sets the most players: the field, or a world, which never has more than eight. */
-  limitedBy?: 'field' | 'world'
+  /**
+   * What sets the most players: the field, or the map of a world (`worldPlayersMax`), whose name
+   * the text gives as its reason.
+   */
+  limitedBy?: 'field' | { readonly map: MapId }
+  /** The most there can ever be here: twelve for a game, sixteen for a world; the note shows below it. */
+  ceiling?: number
   onChange: (count: number) => void
 }
 
@@ -17,9 +23,16 @@ interface PlayerCountProps {
  * "Aantal spelers", on the start screens: from two up to what the field takes, and under it how
  * many that is when the field takes fewer than twelve.
  */
-export function PlayerCount({ id, value, max, limitedBy = 'field', onChange }: PlayerCountProps) {
+export function PlayerCount({
+  id,
+  value,
+  max,
+  limitedBy = 'field',
+  ceiling = PLAYER_LIMITS.max,
+  onChange,
+}: PlayerCountProps) {
   const t = useText()
-  const limited = max < PLAYER_LIMITS.max
+  const limited = max < ceiling
   const note = `${id}-limit`
   return (
     <>
@@ -46,9 +59,9 @@ export function PlayerCount({ id, value, max, limitedBy = 'field', onChange }: P
       </div>
       {limited && (
         <p id={note} className="player-count-limit">
-          {t(limitedBy === 'world' ? 'play.worldMaxPlayers' : 'play.fieldMaxPlayers', {
-            count: max,
-          })}
+          {limitedBy === 'field'
+            ? t('play.fieldMaxPlayers', { count: max })
+            : t('play.worldMaxPlayers', { count: max, map: t(`world.map.name.${limitedBy.map}`) })}
         </p>
       )}
     </>

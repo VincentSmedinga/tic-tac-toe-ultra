@@ -8,12 +8,18 @@ import {
   CLASSIC_FIELD,
   DEFAULT_PLAYERS,
   maxPlayers,
+  PLAYER_LIMITS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
 } from '../../shared/room.ts'
 import type { FieldSettings } from '../../shared/room.ts'
 import type { MapId } from '../../shared/world/maps.ts'
-import { DEFAULT_WORLD_FIELD, WORLD_PLAYERS, isWorldField } from '../../shared/world/rules.ts'
+import {
+  DEFAULT_WORLD_FIELD,
+  WORLD_PLAYERS_LIMIT,
+  isWorldField,
+  worldPlayersMax,
+} from '../../shared/world/rules.ts'
 import { Rich } from '../i18n/Rich.tsx'
 import { useText } from '../i18n/store.ts'
 import type { PlainKey } from '../i18n/types.ts'
@@ -143,9 +149,9 @@ export function StartScreen({
     }
   }, [houseApi])
 
-  /** The most players: what the field takes, and in a world never more than eight. */
-  const most = (of: FieldSettings, inWorld: boolean) =>
-    inWorld ? Math.min(maxPlayers(of), WORLD_PLAYERS.max) : maxPlayers(of)
+  /** The most players: what the field takes, or in a world what its map takes (not the field). */
+  const most = (of: FieldSettings, inWorld: boolean, onMap: MapId = map) =>
+    inWorld ? worldPlayersMax(onMap) : maxPlayers(of)
 
   function choose(next: {
     field?: FieldSettings
@@ -307,13 +313,25 @@ export function StartScreen({
                 choose({ world: mode === 'world' })
               }}
             />
-            {world && <MapPicker value={map} onChange={setMap} load={loadMap} />}
+            {world && (
+              <MapPicker
+                value={map}
+                onChange={(next) => {
+                  setMap(next)
+                  // A map that takes fewer players than are chosen brings the number down.
+                  const fits = Math.min(players, worldPlayersMax(next))
+                  if (fits !== players) choose({ players: fits })
+                }}
+                load={loadMap}
+              />
+            )}
             {world && <EasierChoice value={easier} onChange={setEasier} />}
             <PlayerCount
               id="player-count"
               value={players}
               max={most(field, world)}
-              limitedBy={world && maxPlayers(field) > WORLD_PLAYERS.max ? 'world' : 'field'}
+              limitedBy={world ? { map } : 'field'}
+              ceiling={world ? WORLD_PLAYERS_LIMIT : PLAYER_LIMITS.max}
               onChange={(count) => {
                 choose({ players: count })
               }}

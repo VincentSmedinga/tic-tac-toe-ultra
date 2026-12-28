@@ -839,7 +839,7 @@ export const nl = {
   'world.error.over': 'Deze wereld is afgelopen.',
   'world.missing': 'Deze wereld bestaat niet.',
   // A world together, from a room (docs/architecture/world.md, Together).
-  'play.worldMaxPlayers': 'In een wereld kunnen hooguit {count} spelers.',
+  'play.worldMaxPlayers': 'Een wereld in {map} heeft ten hoogste {count} spelers.',
   'start.create.summaryWorld': 'Wereld · {map} · {count} spelers · {field}',
   'room.world.field': 'Wereld · {map} · veld: {field} · {seats} spelers',
   'room.world.choosing': 'Kiest nog een land',

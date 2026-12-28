@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HouseMember, HouseServerMessage, HouseState } from '../../shared/house-protocol.ts'
 import type { GameSummary } from '../../shared/protocol.ts'
+import { SHAPE_IDS } from '../../shared/shapes.ts'
 import { setLanguage } from '../i18n/store.ts'
 import { dutchLeaks } from '../i18n/testing.ts'
 import {
@@ -488,7 +489,9 @@ describe('inviting in the house', () => {
     await user.click(form.getByRole('button', { name: 'Wereld' }))
     const sent = socket.sent.length
     await user.click(form.getByRole('button', { name: 'Nodig uit' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('In een wereld kunnen hooguit 8 spelers.')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Een wereld in Europa heeft ten hoogste 8 spelers.',
+    )
     expect(socket.sent).toHaveLength(sent)
     await user.click(form.getByRole('checkbox', { name: 'Speler 7' }))
     // Seven others and the one who invites are eight; nobody else can be ticked.
@@ -525,6 +528,37 @@ describe('inviting in the house', () => {
     expect(socket.sent.at(-1)).toEqual({ type: 'answer', yes: true })
     socket.receive(invited('yes'))
     expect(screen.getByRole('status')).toHaveTextContent('Na een minuut begint de wereld')
+  })
+
+  it('invites fifteen others to a world on Eurasia (#281)', async () => {
+    const { sockets } = setup()
+    const user = await enter()
+    const socket = await connected(sockets)
+    socket.receive(
+      house([
+        free('a', 'Anna', 'heart'),
+        ...SHAPE_IDS.filter((shape) => shape !== 'heart')
+          .slice(0, 16)
+          .map((shape, index) => free(`p${index.toString()}`, `Speler ${index.toString()}`, shape)),
+      ]),
+    )
+    const form = within(screen.getByRole('form', { name: 'Een spel beginnen' }))
+    await user.click(form.getByRole('button', { name: 'Wereld' }))
+    const maps = within(form.getByRole('group', { name: 'Kaart' }))
+    await user.click(maps.getByRole('button', { name: 'Eurazië 93 landen' }))
+    for (const box of form.getAllByRole('checkbox', { name: /^Speler/ })) {
+      if (!(box as HTMLInputElement).disabled) await user.click(box)
+    }
+    // Fifteen others and the one who invites are sixteen: nobody else can be ticked.
+    expect(
+      form
+        .getAllByRole('checkbox', { name: /^Speler/ })
+        .filter((box) => (box as HTMLInputElement).checked),
+    ).toHaveLength(15)
+    await user.click(form.getByRole('button', { name: 'Nodig uit' }))
+    const message = socket.sent.at(-1) as { people: string[]; world: boolean; map: string }
+    expect(message).toMatchObject({ world: true, map: 'eurasia' })
+    expect(message.people).toHaveLength(15)
   })
 
   it('invites to a world in Asia with the tiles "Kaart", and says the map in the invitation (#182)', async () => {
@@ -1099,7 +1133,7 @@ describe.each([
     asia: 'Asia 48 countries',
     invitedWorld: 'Bas invites you to a world in Asia',
     worldBody: /To a world in Asia on/,
-    worldLimit: 'A world takes at most 8 players.',
+    worldLimit: 'A world in Asia takes at most 8 players.',
     worldWaits: /the world starts/,
     botTaken: 'cross, taken by Bot 1',
   },
@@ -1128,7 +1162,7 @@ describe.each([
     asia: 'Aazje 48 lannen',
     invitedWorld: 'Bas noeget dy út foar in wrâld yn Aazje',
     worldBody: /Foar in wrâld yn Aazje op/,
-    worldLimit: 'Yn in wrâld kinne op syn heechst 8 spilers.',
+    worldLimit: 'In wrâld yn Aazje hat op syn heechst 8 spilers.',
     worldWaits: /begjint de wrâld/,
     botTaken: 'krús, fan Bot 1',
   },

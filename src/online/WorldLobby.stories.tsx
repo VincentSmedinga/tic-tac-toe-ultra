@@ -1,5 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { StateMessage } from '../../shared/protocol.ts'
+import { seatId } from '../../shared/room.ts'
+import { SHAPE_IDS } from '../../shared/shapes.ts'
+import { WORLD_MAPS } from '../../shared/world/maps.ts'
+import { nearbyStart } from '../../shared/world/rules.ts'
 import type { MapId } from '../../shared/world/maps.ts'
 import { Screen } from '../styleguide/Screen.tsx'
 import { dominatingCountries } from './testCountries.ts'
@@ -79,6 +83,52 @@ export const AsiaWithCountries: Story = {
 /** A room for a world on Eurasia: countries of both halves, and the map's own line. */
 export const EurasiaWithCountries: Story = {
   args: { state: lobby([anna, sanne, ties], { X: 'NLD', O: 'JPN' }, 'X', 'eurasia') },
+}
+
+/** Sixteen seats in a world on Eurasia (#281): all of them have a shape and a country, and the first can start. */
+export const Sixteen: Story = {
+  args: {
+    state: (() => {
+      const names = [
+        'Anna',
+        'Sanne',
+        'Ties',
+        'Bas',
+        'Fenna',
+        'Jelmer',
+        'Marije',
+        'Pieter',
+        'Lisanne',
+        'Thomas',
+        'Geertje',
+        'Sjoerd',
+        'Aukje',
+        'Douwe',
+        'Wytske',
+        'Nynke',
+      ]
+      const map = WORLD_MAPS.eurasia
+      const starts: string[] = []
+      for (const { code } of map) {
+        if (starts.length < 16 && nearbyStart(map, code, starts) === null) starts.push(code)
+      }
+      const players: Player[] = names.map((name, index) => ({
+        id: seatId(index),
+        name,
+        shape: SHAPE_IDS[index] ?? 'cross',
+        connected: true,
+      }))
+      return {
+        ...lobby(
+          players,
+          Object.fromEntries(starts.map((code, index) => [seatId(index), code])),
+          'X',
+          'eurasia',
+        ),
+        seats: 16,
+      }
+    })(),
+  },
 }
 
 /** Somebody else was a moment earlier with the country you picked. */

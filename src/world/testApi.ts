@@ -1,6 +1,13 @@
 import type { Move } from '../../shared/game/index.ts'
 import { EUROPE } from '../../shared/world/europe.ts'
-import { createWorld, finishBattle, START_LIVES, startBattle } from '../../shared/world/rules.ts'
+import { SHAPE_IDS } from '../../shared/shapes.ts'
+import {
+  createWorld,
+  finishBattle,
+  nearbyStart,
+  START_LIVES,
+  startBattle,
+} from '../../shared/world/rules.ts'
 import type { BattleResult, World, WorldMap } from '../../shared/world/rules.ts'
 import type { WorldMapId, WorldView } from '../../shared/world-protocol.ts'
 import { WORLD_MAPS } from '../../shared/world/maps.ts'
@@ -293,6 +300,37 @@ export function viewOf(world: World, map: WorldMapId = 'europe'): WorldView {
     squires: [...(world.squires ?? [])],
     you: '1',
   }
+}
+
+/** The names of the sixteen players of `sixteenView`, the first one is you (id `1`). */
+export const SIXTEEN_NAMES = [
+  'Anna', 'Sanne', 'Ties', 'Bas', 'Fenna', 'Jelmer', 'Marije', 'Pieter',
+  'Lisanne', 'Thomas', 'Geertje', 'Sjoerd', 'Aukje', 'Douwe', 'Wytske', 'Nynke',
+] as const // prettier-ignore
+
+/**
+ * A world of sixteen on Eurasia (#281), as the server tells it to the first player: everybody began
+ * in a country that touches no other start, you (a cross) hold Poland as well.
+ */
+export function sixteenView(): WorldView {
+  const map = WORLD_MAPS.eurasia
+  const starts: string[] = []
+  for (const { code } of map) {
+    if (starts.length < 16 && nearbyStart(map, code, starts) === null) starts.push(code)
+  }
+  const made = createWorld(map, {
+    mapId: 'eurasia',
+    field: { width: 7, height: 7, winLength: 5 },
+    players: starts.map((country, index) => ({
+      id: String(index + 1),
+      shape: SHAPE_IDS[index] ?? 'cross',
+      name: SIXTEEN_NAMES[index] ?? '',
+      country,
+    })),
+    now: Date.UTC(2026, 11, 28, 12),
+  })
+  if (!made.ok) throw new Error(`the world was not made: ${made.error}`)
+  return viewOf(made.world, 'eurasia')
 }
 
 /**

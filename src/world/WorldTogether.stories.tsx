@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { worldOf } from './model.ts'
-import { SANNE, TIES, togetherView, YOU } from './testApi.ts'
+import { SANNE, sixteenView, TIES, togetherView, YOU } from './testApi.ts'
 import { WorldScreen } from './WorldScreen.tsx'
 
 /**
@@ -106,6 +106,29 @@ export const Locked: Story = {
 export const ConnectionLost: Story = {
   args: { ...playing, lost: true },
   decorators: pressing('path.world-target[data-code="FRA"]'),
+}
+
+const sixteen = {
+  mode: 'play',
+  mapId: 'eurasia',
+  world: worldOf(sixteenView()),
+  me: YOU,
+  onAttack: () => undefined,
+} as const
+
+/** Sixteen players on Eurasia (#281): the bar, the map and the colours of sixteen shapes. */
+export const SixteenPlayers: Story = { args: sixteen }
+
+/** The same on a phone: the bar still shows everybody, and nothing overflows. */
+export const SixteenPlayersPhone: Story = {
+  args: sixteen,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+}
+
+/** Lijst with sixteen players: who is where, and what you can attack. */
+export const SixteenPlayersList: Story = {
+  args: sixteen,
+  decorators: pressing('.world-list-button'),
 }
 
 /** A bot defended Belgium for you while you were looking at the map, and lost it. */

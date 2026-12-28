@@ -386,6 +386,43 @@ describe('StartScreen', () => {
       expect(api.createRoom).toHaveBeenCalledWith(expect.objectContaining({ map: 'eurasia' }))
     })
 
+    it('offers up to eight players in a world on Europe and Asia and sixteen on Eurasia (#281)', async () => {
+      const api = fakeApi()
+      const user = userEvent.setup()
+      render(<StartScreen api={api} loadMap={load} />)
+      await openOptions(user)
+      const card = within(screen.getByRole('region', { name: 'Een nieuwe kamer starten' }))
+      await user.click(card.getByRole('button', { name: 'Wereld' }))
+      const count = () => [...screen.getByLabelText('Aantal spelers').querySelectorAll('option')]
+      // 7 × 7 takes nine players in a game: a world's players don't depend on the field.
+      expect(
+        count()
+          .map((option) => option.value)
+          .at(-1),
+      ).toBe('8')
+      expect(screen.getByText('Een wereld in Europa heeft ten hoogste 8 spelers.')).toBeVisible()
+      const maps = within(card.getByRole('group', { name: 'Kaart' }))
+      await user.click(maps.getByRole('button', { name: 'Eurazië 93 landen' }))
+      expect(
+        count()
+          .map((option) => option.value)
+          .at(-1),
+      ).toBe('16')
+      expect(screen.queryByText(/heeft ten hoogste/)).toBeNull()
+      await user.selectOptions(screen.getByLabelText('Aantal spelers'), '16')
+      await user.click(card.getByRole('button', { name: 'Nieuwe kamer' }))
+      expect(api.createRoom).toHaveBeenCalledWith(
+        expect.objectContaining({ map: 'eurasia', players: 16, world: true }),
+      )
+      // Back to a map that takes eight brings the number down, and says why.
+      await user.click(maps.getByRole('button', { name: 'Azië 48 landen' }))
+      expect(screen.getByLabelText('Aantal spelers')).toHaveValue('8')
+      expect(screen.getByText('Een wereld in Azië heeft ten hoogste 8 spelers.')).toBeVisible()
+      // A game keeps twelve at most.
+      await user.click(card.getByRole('button', { name: 'Eén spel' }))
+      expect(count().length).toBeLessThanOrEqual(11)
+    })
+
     it('has the field to choose in the card of the new room, and makes the room with it', async () => {
       const api = fakeApi()
       const user = userEvent.setup()
