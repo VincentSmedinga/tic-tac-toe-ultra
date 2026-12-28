@@ -90,7 +90,8 @@ The decisions are in [docs/plan.md](../plan.md), World and The rules of a world.
 - Players of a shared world don't begin next to each other (#258): `nearbyStart` names the country of another player that a country borders over land or sea, and `createWorld` refuses such a set with `country`, as it refuses two players in one country (`rules.test.ts`).
   It only looks at who begins where, so a world that exists is never looked at again, and a world played alone has no other player.
 - A world's field is one the engine plays with more than 36 cells (`isWorldField`), 7 × 7 with five in a row by default; `createWorld` refuses a smaller one with `field`.
-- A world has one to eight players, each with an id and a shape of their own, and no two begin in the same country (`players`, `country`).
+- A world has one player alone and, together, two up to `worldPlayersMax(map)`: sixteen on Eurasia, eight on Europe and Asia (and on a world that names no map); each has an id and a shape of their own, and no two begin in the same country (`players`, `country`; `createWorld` takes the map's id as `mapId`).
+- Sixteen starts that touch no other start can always be completed on Eurasia, however they were chosen (`rules.test.ts`, random orders); Europe and Asia leave room for fewer, which is why they stay at eight.
 - At the start every country is its own bot country, except where the players begin, and every player has three lives (`START_LIVES`).
 - An owner is a player or a bot country.
 - A player is out without lives or without a country, which a player can lose while defending (`isIn`); their lives stay as they are.
