@@ -701,7 +701,7 @@ describe.each([
     lost: 'België wint. Do ferliest in libben, mar gjin lân.',
     over: 'Dyn libbens binne op. België wûn it lêste spul en krijt al dyn lannen.',
     back: 'Werom nei de kaart',
-    draw: 'Gelikspul! Der feroaret neat',
+    draw: 'Lykspul! Der feroaret neat',
     again: 'Noch ien kear',
   },
 ] as const)(
