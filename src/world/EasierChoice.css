@@ -6,6 +6,8 @@
   align-items: center;
   column-gap: 0.75rem;
   row-gap: 0.25rem;
+  justify-content: center;
+  text-align: start;
 }
 
 .easier-choice input {
