@@ -809,7 +809,7 @@ Issue #151, milestone `7 · Wereld`. An idea from the family: you choose your co
   `worlds` and `world_players` tables in the archive, and `GET /api/worlds`, give "Werelden" in Spellen.
   Why: one place for both, replays and statistics as for any game, and no bot's CPU on the server for every request on the Free plan.
   Alternatives: bots on the server; worlds inside the archive; a solo world only in the browser (no replay, and Safari clears its storage after seven days).
-- **Any number of worlds per browser, and two to eight players in a shared world** (2026-12-08). "Tegen een bot" shows the world played last, Spellen all of them.
+- **Any number of worlds per browser, and two to eight players in a shared world** (2026-12-08; sixteen on Eurasia since #281). "Tegen een bot" shows the world played last, Spellen all of them.
   Why: a family plays more than one world and a world is never deleted, so a limit of one would force an end to a world nobody decided to end; eight players, not the twelve of a room, because eight different starting countries leave most of the 47 to conquer and keep a challenge answerable within a minute.
   Alternatives: one solo world at a time; up to twelve players.
 - **Battles are kept, can be watched again and count in Statistieken** like any game with bots, but are shown in their world, not in the list of games (2026-12-08).
@@ -1065,6 +1065,17 @@ Issue #201: reading a battle with squires again. What it does is in [replay-and-
 - **The summary says of a side whose helper moved that the helper is not counted, "Duitsland telt hier niet mee."** (2026-12-12, #201).
   Why: the counts are the leader's alone (#195), and without a line they look like the side's.
   Alternatives: no line, so the counts look like the side's; counting both, which #195 decided against.
+
+## Sixteen players on Eurasia (#281)
+
+- **A world takes up to sixteen players on Eurasia, eight on Europe and Asia, permanently** (2026-12-28, #281).
+  The most depends on the map (`worldPlayersMax`), not on a constant.
+  Why: the countries leave room for sixteen starts that touch no other start only on Eurasia (any set of such starts can still be completed to at least 20: random orders, 20,000 tries, worst 20; Europe 9 and Asia 10, which is why they stay at eight); nothing is gained by taking it away after the party.
+  Alternatives: twelve everywhere (the room's limit, a smaller change); raising `PLAYER_LIMITS` for every game (changes every game's field rule and bots).
+- **A world's room is not limited by its field or by the room limit of twelve** (2026-12-28, #281).
+  Why: its battles are between two players and the field only decides how they play; the 7 × 7 field of a world would otherwise cap its room at nine.
+  A world played alone is still one player, together at least two.
+  Left out: more than twelve in an ordinary game, bots in a world, more than sixteen, raising Europe and Asia, teams or splitting sixteen over two worlds.
 
 ## An easier world (#280)
 

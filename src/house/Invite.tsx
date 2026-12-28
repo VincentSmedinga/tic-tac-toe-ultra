@@ -6,7 +6,7 @@ import { allowsTools, CLASSIC_FIELD, maxPlayers, PLAYER_LIMITS } from '../../sha
 import type { FieldSettings } from '../../shared/room.ts'
 import { DEFAULT_MAP } from '../../shared/protocol.ts'
 import type { MapId } from '../../shared/world/maps.ts'
-import { DEFAULT_WORLD_FIELD, WORLD_PLAYERS, isWorldField } from '../../shared/world/rules.ts'
+import { DEFAULT_WORLD_FIELD, isWorldField, worldPlayersMax } from '../../shared/world/rules.ts'
 import { useText } from '../i18n/store.ts'
 import { getRoomChoice } from '../online/identity.ts'
 import { Link } from '../online/Link.tsx'
@@ -95,7 +95,7 @@ export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteF
   const bots = world ? [] : withFreeShapes(chosenBots, held)
   // The one who invites plays too. People and bots chosen before a smaller field stay chosen.
   const fieldMax = maxPlayers(field)
-  const most = world ? Math.min(fieldMax, WORLD_PLAYERS.max) : fieldMax
+  const most = world ? worldPlayersMax(map) : fieldMax
   const others = people.length + bots.length
   const full = others >= most - 1
   const moreBots = Math.max(0, Math.min(MAX_BOTS - bots.length, most - 1 - others))
@@ -231,12 +231,9 @@ export function InviteForm({ state, send, ref, loadMap = loadWorldMap }: InviteF
                 ? t('house.invite.pickSomeone')
                 : problem === 'alone'
                   ? t('house.invite.botsAlone')
-                  : t(
-                      world && maxPlayers(field) > WORLD_PLAYERS.max
-                        ? 'play.worldMaxPlayers'
-                        : 'play.fieldMaxPlayers',
-                      { count: most },
-                    )}
+                  : world
+                    ? t('play.worldMaxPlayers', { count: most })
+                    : t('play.fieldMaxPlayers', { count: most })}
             </p>
           )}
           <button type="submit" className="button button-primary">

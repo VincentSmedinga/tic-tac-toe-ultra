@@ -195,7 +195,7 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 
 ### Together
 
-- A shared world is made by a room (#159) with `World.createTogether` (no route), on the map it is given (`sharedWorldSchema`, Europe without one): two to eight players, each with a token, a name, a shape and a country of their own; anything else is `bad-world` (`world-together.test.ts`).
+- A shared world is made by a room (#159) with `World.createTogether` (no route), on the map it is given (`sharedWorldSchema`, Europe without one): two to `worldPlayersMax(map)` players (sixteen on Eurasia, eight on the other maps), each with a token, a name, a shape and a country of their own; anything else is `bad-world` (`world-together.test.ts`).
 - A room's world lobby makes its world on the room's map (#182), see A room for a world; `sharedWorldSchema` takes `easier` too (#280), and the world is easier when it is true (`world-together.test.ts`).
 - The challenge and the battle against a bot stand-in use the level played in that world (`playedLevel`).
 - `world-session.ts` gets the sockets through `WorldHost` (`sockets`, `attach`, `send`, `close`), as a room's session does; the Durable Object keeps on each socket only whether it joined and which player it is.
@@ -227,7 +227,9 @@ The decisions and their reasons are in [docs/plan.md](../plan.md), Decisions (ro
 
 ### A room for a world
 
-- `POST /api/rooms` with `world: true` makes a room whose people play a world together (#159): the field must be one a world takes (`isWorldField`) and there are at most eight seats (`roomSettingsSchema`); anything else is `400`.
+- `POST /api/rooms` with `world: true` makes a room whose people play a world together (#159): the field must be one a world takes (`isWorldField`) and there are at most `worldPlayersMax(map)` seats, sixteen on Eurasia and eight on Europe and Asia (`roomSettingsSchema`); anything else is `400`.
+- The seats of a world's room count neither the field nor `PLAYER_LIMITS.max` (twelve): a world's battles are two players, so `maxPlayers(field)` doesn't apply to it; an ordinary room keeps two to twelve and the field's rule (`protocol.test.ts`, `room-logic.test.ts`).
+- `state.seats` may be up to sixteen, for such a room.
 - The body may name the world's map (`map`: `europe`, `asia` or `eurasia`, #182, #267), Europe without one, so an app from before maps still makes the rooms it did; a map without `world` is `400` (`index.test.ts`).
 - The body may say `easier: true` (#280) with `world` and never without it (`400`); the lobby keeps it (`lobby.easier`), the state tells it, and `sharedWorldOf` hands it to the world the room makes; a room without it is as before (`index.test.ts`, `room-logic.test.ts`).
 - The room keeps the map in its lobby (`lobby.map`) and sends it in the state; a room stored before rooms named their map has none and is Europe, and so reads the app (`protocol.test.ts`, `room-logic.test.ts`).

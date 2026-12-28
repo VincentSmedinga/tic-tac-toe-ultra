@@ -15,8 +15,8 @@ import {
   tokenSchema,
   worldMapIdSchema,
 } from './protocol.ts'
-import { allowsTools, maxPlayers, PLAYER_LIMITS } from './room.ts'
-import { WORLD_PLAYERS, isWorldField } from './world/rules.ts'
+import { allowsTools, maxPlayers } from './room.ts'
+import { WORLD_PLAYERS_LIMIT, isWorldField, worldPlayersMax } from './world/rules.ts'
 
 /** What goes over the WebSocket between a person and a house: JSON, validated on both sides. */
 
@@ -52,7 +52,7 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
    * plays too, so a room holds at most one fewer than its limit of others, and the field at most
    * one fewer than it takes (`maxPlayers`). With `world` they play a world together (the room
    * opens in the world's lobby): the field must be one a world is played on (`isWorldField`) and
-   * at most `WORLD_PLAYERS.max` play, the one who invites counted; the countries are the bots.
+   * at most `worldPlayersMax(map)` play, the one who invites counted; the countries are the bots.
    * `map` is the map of that world (#182), Europe without one, and only with `world`.
    * `bots` play along in one game (#139): at most `MAX_BOTS`, each with a shape of its own, and
    * counted with the people against what the room and the field take. Never without a person.
@@ -65,7 +65,7 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
       people: z
         .array(z.string().min(1).max(64))
         .min(1)
-        .max(PLAYER_LIMITS.max - 1)
+        .max(WORLD_PLAYERS_LIMIT - 1)
         .refine((ids) => new Set(ids).size === ids.length, { error: 'everybody once' }),
       field: fieldSchema,
       world: z.literal(true).optional(),
@@ -89,7 +89,8 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
       error: 'tools only on a field of more than 36 cells',
     })
     .refine(
-      ({ people, bots = [], field }) => people.length + bots.length + 1 <= maxPlayers(field),
+      ({ world, people, bots = [], field }) =>
+        world !== undefined || people.length + bots.length + 1 <= maxPlayers(field),
       { error: 'no more players than the field takes' },
     )
     .refine(({ world, map }) => world !== undefined || map === undefined, {
@@ -104,9 +105,10 @@ export const houseClientMessageSchema = z.discriminatedUnion('type', [
     .refine(({ world, field }) => world === undefined || isWorldField(field), {
       error: 'a world is played on a field of more than 36 cells',
     })
-    .refine(({ world, people }) => world === undefined || people.length + 1 <= WORLD_PLAYERS.max, {
-      error: 'no more players than a world takes',
-    }),
+    .refine(
+      ({ world, map, people }) => world === undefined || people.length + 1 <= worldPlayersMax(map),
+      { error: 'no more players than its map takes' },
+    ),
   /** Answers the invitation this person has: yes ("Speel mee") or no ("Nee, dank je"). */
   z.object({ type: z.literal('answer'), yes: z.boolean() }),
   /**

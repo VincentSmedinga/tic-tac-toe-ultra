@@ -24,7 +24,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 ## Inviting
 
 - `invite` names people by their ids and a field (`fieldSchema`, as a room); everybody in it, the one who invites too, must have the house open, be `free` and have a shape, or it answers `not-free` or `shape-needed`.
-- At most eleven are invited: the one who invites plays too, and a room holds twelve (`PLAYER_LIMITS`).
+- At most eleven are invited to a game: the one who invites plays too, and a room holds twelve (`PLAYER_LIMITS`); a world on Eurasia has up to fifteen invited.
 - With the one who invites, no more are invited than the field takes (`maxPlayers`): the message is refused otherwise (`house-protocol.test.ts`).
 - Somebody invited isn't free until they answer no, so nobody is invited twice at once; `choose` answers `not-free` while someone is not free, since the room is played with the shape of the invitation.
 - `answer` (yes or no) is for the open invitation of the sender, once; otherwise `no-invitation`.
@@ -66,7 +66,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 
 ## Inviting to a world
 
-- `invite` takes `world: true` for a world its people play together (#160, [world.md](world.md)) instead of one game: the field must be one a world is played on (`isWorldField`: more than 36 cells) and at most eight play, the one who invites counted (`WORLD_PLAYERS`); both are checked by the schema (`house-protocol.test.ts`).
+- `invite` takes `world: true` for a world its people play together (#160, [world.md](world.md)) instead of one game: the field must be one a world is played on (`isWorldField`: more than 36 cells) and at most `worldPlayersMax(map)` play, the one who invites counted (sixteen on Eurasia, eight on Europe and Asia; the field's `maxPlayers` and the twelve of a room don't apply); both are checked by the schema (`house-protocol.test.ts`).
 - Bots are never part of it: the countries are the bots; the schema refuses `bots` with `world` (`house-protocol.test.ts`, `house-session.test.ts`).
 - The invitation keeps `world`, and the state's `invitation` says it, to the one who invites and to the invited.
 - `invite` with `world` may name the world's map (`map`: `europe`, `asia` or `eurasia`, #182, #267), Europe without one; a map without `world` is refused by the schema (`house-protocol.test.ts`).
@@ -108,7 +108,7 @@ The decisions are in [docs/plan.md](../plan.md), House; the guests of a room are
 - The part is hidden with "Wereld", and no bots are sent then (`HousePage.test.tsx`, in Dutch, English and Frisian).
 - An invitation with bots says "met één bot" up to "met vier bots" (`house.invited.bodyBots.1` to `.4`).
 - "Spellen in het huis" lists a game's bots after its people, as "Bot" or "Bot 1", "Bot 2" … (`HouseGames.test.tsx`).
-- "Een spel beginnen" starts with the choice "Eén spel" or "Wereld" (`Choices`, as on the start screen); Wereld offers only fields of more than 36 cells (`allowed: isWorldField`), puts 7 × 7 with five in a row in place of a smaller field, and stops the checkboxes at eight people, saying "In een wereld kunnen hooguit 8 spelers." when more are ticked.
+- "Een spel beginnen" starts with the choice "Eén spel" or "Wereld" (`Choices`, as on the start screen); Wereld offers only fields of more than 36 cells (`allowed: isWorldField`), puts 7 × 7 with five in a row in place of a smaller field, and stops the checkboxes at the most of the chosen map (sixteen on Eurasia, eight on Europe and Asia), saying "In een wereld kunnen hooguit 8 spelers." when more are ticked.
 - With "Wereld", "Een spel beginnen" has the checkbox "Makkelijkere wereld" under the tiles, unticked at first, and sends `easier` only when it is ticked (`HousePage.test.tsx`).
 - With "Wereld", "Een spel beginnen" has the tiles "Kaart" (`MapPicker`, as in Nieuwe wereld), Europa first every time, and sends the chosen map (`HousePage.test.tsx`).
 - An invitation to a world says its map: "<naam> nodigt je uit voor een wereld in Azië" and "Voor een wereld in Azië op 7 × 7…" ("in Europa" for Europe, and for an invitation without a map), and the line after a yes says the world starts.

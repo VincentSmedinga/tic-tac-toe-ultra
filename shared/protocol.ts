@@ -13,7 +13,7 @@ import { BOT_CHARACTERS, BOT_LEVELS, OUTLINE_IDS, TOOLS } from './game/index.ts'
 import { HOUSE_CODE_PATTERN } from './house.ts'
 import { SHAPE_IDS } from './shapes.ts'
 import { MAP_IDS } from './world/maps.ts'
-import { WORLD_PLAYERS, isWorldField } from './world/rules.ts'
+import { WORLD_PLAYERS_LIMIT, isWorldField, worldPlayersMax } from './world/rules.ts'
 
 /** What goes over the WebSocket between a player and a room: JSON, validated on both sides. */
 
@@ -80,7 +80,8 @@ export const DEFAULT_MAP = 'europe' satisfies z.infer<typeof worldMapIdSchema>
  */
 export const roomSettingsSchema = fieldShape
   .extend({
-    players: z.number().int().min(PLAYER_LIMITS.min).max(PLAYER_LIMITS.max).optional(),
+    /** Up to what a world takes (`worldPlayersMax`); an ordinary room is held to `PLAYER_LIMITS.max` below. */
+    players: z.number().int().min(PLAYER_LIMITS.min).max(WORLD_PLAYERS_LIMIT).optional(),
     /** A room never has a team: a request that names helpers is refused, not read without them. */
     helpers: z.never().optional(),
     /**
@@ -103,14 +104,18 @@ export const roomSettingsSchema = fieldShape
     error: 'easier only for a world',
   })
   .refine(
-    ({ players, world: _world, map: _map, easier: _easier, tools: _tools, ...field }) =>
-      (players ?? DEFAULT_PLAYERS) <= maxPlayers(field),
+    ({ players, world, map: _map, easier: _easier, tools: _tools, ...field }) =>
+      world === true || (players ?? DEFAULT_PLAYERS) <= maxPlayers(field),
     { error: 'no more players than the field takes' },
   )
   .refine(
-    ({ players, world, map: _map, easier: _easier, tools: _tools, ...field }) =>
-      world !== true || (isWorldField(field) && (players ?? DEFAULT_PLAYERS) <= WORLD_PLAYERS.max),
-    { error: 'a world takes a field of more than 36 cells and at most eight players' },
+    ({ players, world, map, easier: _easier, tools: _tools, ...field }) =>
+      world !== true ||
+      (isWorldField(field) && (players ?? DEFAULT_PLAYERS) <= worldPlayersMax(map)),
+    {
+      error:
+        'a world takes a field of more than 36 cells and at most as many players as its map (eight, sixteen on Eurasia)',
+    },
   )
   .refine(
     ({ tools, world, players: _players, map: _map, easier: _easier, ...field }) =>
@@ -459,7 +464,7 @@ export const stateMessageSchema = z.object({
   /** The field of this room, from the moment it is made: how big, and how many in a row win. */
   field: toldFieldSchema,
   /** How many seats the room has, taken or not: the first one is the one who may start the game. */
-  seats: z.number().int().min(PLAYER_LIMITS.min).max(PLAYER_LIMITS.max),
+  seats: z.number().int().min(PLAYER_LIMITS.min).max(WORLD_PLAYERS_LIMIT),
   /** Which round of the evening this is; the starting player alternates with it. */
   round: z.number().int().min(0),
   /** The room plays with the eraser and the bomb, also before its game starts. */

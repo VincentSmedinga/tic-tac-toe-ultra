@@ -10,7 +10,7 @@ import { isValidField, isValidPlayerCount, maxPlayers } from '../../shared/room.
 import type { FieldSettings } from '../../shared/room.ts'
 import type { ShapeId } from '../../shared/shapes.ts'
 import { worldIdSchema } from '../../shared/world-protocol.ts'
-import { WORLD_PLAYERS, isWorldField } from '../../shared/world/rules.ts'
+import { WORLD_PLAYERS_LIMIT, isWorldField, worldPlayersMax } from '../../shared/world/rules.ts'
 
 const TOKEN_KEY = 'tic-tac-toe-ultra.token'
 const NAME_KEY = 'tic-tac-toe-ultra.name'
@@ -194,6 +194,10 @@ export interface RoomChoice {
   world?: boolean
 }
 
+function isValidWorldPlayerCount(count: number): boolean {
+  return Number.isInteger(count) && count >= 2 && count <= WORLD_PLAYERS_LIMIT
+}
+
 /** The last choice for a new room, or null when there is none yet or it is no longer a good one. */
 export function getRoomChoice(): RoomChoice | null {
   const store = storage()
@@ -210,13 +214,21 @@ export function getRoomChoice(): RoomChoice | null {
     const { players, field, world, tools } = JSON.parse(raw) as RoomChoice
     const { width, height, winLength, outline } = field
     const checked = { width, height, winLength, ...(outline === undefined ? {} : { outline }) }
-    if (!isValidPlayerCount(players) || !isValidField(checked)) return null
-    // A choice from before fields had a limit may be for more players than its field takes.
-    const fits = Math.min(players, maxPlayers(checked))
-    // A world needs a field a world takes; a choice that isn't one is a choice for a game.
+    // A world's choice may be for sixteen (Eurasia); the start screen opens on Europe, which takes eight.
+    const valid = world === true ? isValidWorldPlayerCount(players) : isValidPlayerCount(players)
+    if (!valid || !isValidField(checked)) return null
     const kept = tools === true ? { tools } : {}
-    if (world !== true || !isWorldField(checked)) return { players: fits, field: checked, ...kept }
-    return { players: Math.min(fits, WORLD_PLAYERS.max), field: checked, world: true, ...kept }
+    // A world needs a field a world takes; a choice that isn't one is a choice for a game.
+    if (world !== true || !isWorldField(checked)) {
+      // A choice from before fields had a limit may be for more players than its field takes.
+      return { players: Math.min(players, maxPlayers(checked)), field: checked, ...kept }
+    }
+    return {
+      players: Math.min(players, worldPlayersMax(undefined)),
+      field: checked,
+      world: true,
+      ...kept,
+    }
   } catch {
     return null
   }

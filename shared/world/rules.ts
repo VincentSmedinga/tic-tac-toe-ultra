@@ -9,6 +9,7 @@ import type { BotCharacter, BotLevel } from '../game/index.ts'
 import { isValidField } from '../room.ts'
 import type { FieldSettings } from '../room.ts'
 import type { ShapeId } from '../shapes.ts'
+import type { MapId } from './maps.ts'
 import { dayNumber } from '../stats.ts'
 
 /** A country, by its ISO 3166 alpha-3 code (`KOS` for Kosovo). */
@@ -33,8 +34,19 @@ export type WorldMap = readonly WorldCountry[]
 /** The lives of a player when a world begins. */
 export const START_LIVES = 3
 
-/** How many players a world takes: one alone, two to eight together. */
-export const WORLD_PLAYERS = { min: 1, max: 8 } as const
+/** The fewest players a world takes: one alone, two together. */
+export const WORLD_PLAYERS = { min: 1 } as const
+
+/**
+ * The most players a world takes together, by its map: Eurasia has room for sixteen starts that
+ * don't touch (#281, docs/plan.md), Europe and Asia for eight. A map from before maps named is Europe.
+ */
+export function worldPlayersMax(map: MapId | undefined): number {
+  return map === 'eurasia' ? 16 : 8
+}
+
+/** The most players any world takes: what a schema allows before the map is known. */
+export const WORLD_PLAYERS_LIMIT = 16
 
 /** A world's field has more cells than this: on smaller ones the bot can't be beaten. */
 export const SMALLEST_CELLS = 36
@@ -195,11 +207,14 @@ export function createWorld(
   map: WorldMap,
   {
     field = DEFAULT_WORLD_FIELD,
+    mapId,
     players,
     now,
     easier,
   }: {
     readonly field?: FieldSettings
+    /** The id of the map, which sets how many players the world takes; Europe without one. */
+    readonly mapId?: MapId
     readonly players: readonly NewPlayer[]
     readonly now: number
     readonly easier?: boolean
@@ -211,7 +226,7 @@ export function createWorld(
   const distinct = (values: readonly string[]) => new Set(values).size === values.length
   if (
     players.length < WORLD_PLAYERS.min ||
-    players.length > WORLD_PLAYERS.max ||
+    players.length > worldPlayersMax(mapId) ||
     !distinct(players.map(({ id }) => id)) ||
     !distinct(players.map(({ shape }) => shape))
   ) {

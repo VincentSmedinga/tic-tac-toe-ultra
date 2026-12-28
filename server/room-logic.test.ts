@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { stateMessageSchema } from '../shared/protocol.ts'
+import { SHAPE_IDS } from '../shared/shapes.ts'
+import { WORLD_MAPS } from '../shared/world/maps.ts'
+import { nearbyStart } from '../shared/world/rules.ts'
 import { CLASSIC_FIELD as CLASSIC_3, OUTLINE_FIELDS, roomConfig } from '../shared/room.ts'
 import {
   addBot,
@@ -1329,6 +1332,40 @@ describe('a room for a world', () => {
     const starting = room(startGame(both, TOKEN_X))
     expect(sharedWorldOf(starting)?.map).toBe('eurasia')
     expect(worldMade(starting, 'w'.repeat(16)).lobby?.map).toBe('eurasia')
+  })
+
+  it('seats sixteen in a lobby on Eurasia, all choose a country and the first seat starts (#281)', () => {
+    // 7 × 7 takes nine in a game: a world's room doesn't count the field.
+    const tokens = SHAPE_IDS.slice(0, 16).map((shape) => `token-of-${shape}-0000`)
+    let lobby = newLobbyRoom(FIELD, 16, 'eurasia')
+    tokens.forEach((token, index) => {
+      lobby = room(join(lobby, token, `P${String(index)}`, SHAPE_IDS[index]))
+    })
+    expect(lobby.seats).toHaveLength(16)
+    expect(join(lobby, 'token-of-a-late-one', 'Late', SHAPE_IDS[16])).toEqual({
+      ok: false,
+      error: 'room-full',
+    })
+    // Whoever chooses next gets a country that doesn't touch the others: always one is left.
+    const map = WORLD_MAPS.eurasia
+    const starts: string[] = []
+    for (const token of tokens) {
+      const country = map.find(
+        ({ code }) => !starts.includes(code) && nearbyStart(map, code, starts) === null,
+      )
+      if (!country) throw new Error('no country left')
+      lobby = room(chooseCountry(lobby, token, country.code))
+      starts.push(country.code)
+    }
+    const [first, second] = starts
+    expect(chooseCountry(lobby, tokens[1] ?? '', first ?? '')).toEqual({
+      ok: false,
+      error: 'country-taken',
+    })
+    expect(second).toBeDefined()
+    const starting = room(startGame(lobby, tokens[0] ?? ''))
+    expect(sharedWorldOf(starting)?.players.map(({ country }) => country)).toEqual(starts)
+    expect(sharedWorldOf(starting)?.map).toBe('eurasia')
   })
 
   it('is on Europe when it was kept before rooms named their map', () => {

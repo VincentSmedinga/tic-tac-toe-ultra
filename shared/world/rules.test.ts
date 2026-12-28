@@ -17,7 +17,9 @@ import {
   strongestSquire,
   START_LIVES,
   worldDays,
+  worldPlayersMax,
 } from './rules.ts'
+import { SHAPE_IDS } from '../shapes.ts'
 import { MAP_IDS, WORLD_MAPS } from './maps.ts'
 import type { AttackError, BattleResult, NewPlayer, Owner, World, WorldMap } from './rules.ts'
 
@@ -830,6 +832,75 @@ describe('where a player may begin', () => {
     expect(nearbyStart(map, 'CCC', ['AAA'])).toBeNull()
     expect(nearbyStart(map, 'AAA', [])).toBeNull()
     expect(nearbyStart(map, 'AAA', ['AAA'])).toBeNull()
+  })
+})
+
+describe('how many players a world takes (#281)', () => {
+  it('is sixteen on Eurasia, eight on Europe and Asia and on a map that is not named', () => {
+    expect(worldPlayersMax('eurasia')).toBe(16)
+    expect(worldPlayersMax('europe')).toBe(8)
+    expect(worldPlayersMax('asia')).toBe(8)
+    expect(worldPlayersMax(undefined)).toBe(8)
+  })
+
+  /** A tiny deterministic random number generator, so a failure can be replayed. */
+  function random(seed: number) {
+    let state = seed
+    return () => {
+      state = (state * 1_664_525 + 1_013_904_223) % 4_294_967_296
+      return state / 4_294_967_296
+    }
+  }
+
+  it('lets sixteen begin on Eurasia, and refuses a seventeenth, and a ninth on Europe', () => {
+    const codes = WORLD_MAPS.eurasia.map(({ code }) => code)
+    const starts: string[] = []
+    for (const code of codes) {
+      if (starts.length < 17 && nearbyStart(WORLD_MAPS.eurasia, code, starts) === null) {
+        starts.push(code)
+      }
+    }
+    const shapes = SHAPE_IDS
+    const players = (count: number): NewPlayer[] =>
+      starts.slice(0, count).map((country, index) => ({
+        id: String(index + 1),
+        shape: shapes[index] ?? 'cross',
+        name: `P${String(index + 1)}`,
+        country,
+      }))
+    const make = (count: number, mapId?: 'europe' | 'asia' | 'eurasia') => {
+      const made = createWorld(WORLD_MAPS[mapId ?? 'europe'], {
+        ...(mapId === undefined ? {} : { mapId }),
+        players: players(count),
+        now: START,
+      })
+      return made.ok ? 'ok' : made.error
+    }
+    expect(starts).toHaveLength(17)
+    expect(make(16, 'eurasia')).toBe('ok')
+    expect(make(17, 'eurasia')).toBe('players')
+    // Europe has no countries for these starts, but too many players is refused first.
+    expect(make(9, 'europe')).toBe('players')
+    expect(make(9)).toBe('players')
+    expect(make(9, 'asia')).toBe('players')
+  })
+
+  it('leaves a free country for the sixteenth, however the first fifteen were chosen on Eurasia', () => {
+    const map = WORLD_MAPS.eurasia
+    const next = random(281)
+    // Whoever chooses, in any order and anywhere: the countries that touch no other start. A start
+    // takes its own country and its neighbours off the list, so each choice looks at 93 countries once.
+    for (let attempt = 0; attempt < 2000; attempt++) {
+      let free = map.map(({ code }) => code)
+      for (let player = 0; player < 16; player++) {
+        expect(
+          free.length,
+          `attempt ${String(attempt)}, player ${String(player + 1)}`,
+        ).toBeGreaterThan(0)
+        const pick = free[Math.floor(next() * free.length)] ?? ''
+        free = free.filter((code) => code !== pick && nearbyStart(map, code, [pick]) === null)
+      }
+    }
   })
 })
 
